@@ -39,13 +39,7 @@ namespace Butterfly
 		}
 	}
 
-	RefPtr<CommandList> DX12GraphicsAPI::CreateCommandList(QueueType type) const
-	{
-		RefPtr<D3D12CommandList> list = MakeRef<D3D12CommandList>(DXQueueTypeFromQueueType(type));
-		return std::dynamic_pointer_cast<CommandList>(list);
-	}
-
-	void DX12GraphicsAPI::_Init(bool enableDebug)
+	void D3D12GraphicsAPI::_Init(bool enableDebug)
 	{
 		BF_PROFILE_EVENT();
 
@@ -156,9 +150,9 @@ namespace Butterfly
 		ThrowIfFailed(m_device->CreateRootSignature(0, rootSignatureBlob->GetBufferPointer(), rootSignatureBlob->GetBufferSize(), IID_PPV_ARGS(&m_bindlessRootSignature)));
 	}
 
-	DX12GraphicsAPI::~DX12GraphicsAPI()
+	D3D12GraphicsAPI::~D3D12GraphicsAPI()
 	{
-		BF_CORE_LOG_WARN("Shutting down Direct X 12 context.");
+		BF_CORE_LOG_WARN("Shutting down D3D12 context.");
 
 		for (uint32_t i = 0; i < static_cast<uint32_t>(QueueType::Num); i++)
 		{

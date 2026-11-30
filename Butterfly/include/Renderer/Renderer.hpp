@@ -21,6 +21,8 @@ namespace Butterfly
 	class IScene;
 	class IViewportClient;
 
+	class ImGUIRenderer;
+
 	class Renderer : public NonCopyable
 	{
 	public:
@@ -36,12 +38,11 @@ namespace Butterfly
 		ViewData* GetViewportDateTemporary(IViewportClient* client);
 
 		const SharedRenderResources& GetSharedRenderResources() const { return *m_sharedRenderResources; }
-		
-		EventDispatcher<> ImGuiRender;
+
+		ImGUIRenderer& GetImGUIRenderer() const { return *m_imGUIRenderer; }
 
 	private:
 		uint32_t m_frameIndex = 0;
-		uint32_t m_previousFrame = 0;
 
 		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
 		EventReceiver<> m_windowRefreshReceiver;
@@ -53,7 +54,9 @@ namespace Butterfly
 		std::unordered_map<const IScene*, RefPtr<SceneData>> m_sceneData;
 		std::unordered_map<IViewportClient*, RefPtr<ViewData>> m_viewData;
 
-		PerFrame<RefPtr<D3D12Fence>> m_fences;
+		PerFrame<uint32_t> m_fenceValues;
+		RefPtr<D3D12Fence> m_fence;
 		PerFrame<RefPtr<D3D12CommandList>> m_cmdList;
+		RefPtr<ImGUIRenderer> m_imGUIRenderer;
 	};
 }

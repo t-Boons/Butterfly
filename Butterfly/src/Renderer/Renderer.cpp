@@ -1,8 +1,5 @@
 #include "Renderer/Renderer.hpp"
 
-#include "imgui/imgui_impl_dx12.h"
-#include "imgui/imgui_impl_glfw.h"
-
 #include "Core/Application.hpp"
 #include "Renderer/D3D12Texture.hpp"
 #include "Renderer/RenderPipeline/RenderPipeline.hpp"
@@ -21,6 +18,7 @@
 #include "Renderer/Graph/GraphBuilder.hpp"
 #include "Renderer/Graph/Graph.hpp"
 #include "Renderer/Graph/GraphTransientResourceCache.hpp"
+#include "Renderer/ImGUIRenderer.hpp"
 
 namespace Butterfly
 {	
@@ -82,15 +80,21 @@ namespace Butterfly
 		data.Frames.Get(frameIndex).Materials.Validate();
 	}
 
-	inline void UpdateViewport(const IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
+	inline void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
 	{
 		BF_PROFILE_EVENT();
 
-		if(!data.ColorTarget)
+		glm::ivec2 viewportSize = client->GetViewportSize();
+		viewportSize = glm::max(viewportSize, glm::ivec2(1, 1));
+
+		if(!data.ColorTarget || data.ColorTarget->Width() != viewportSize.x || data.ColorTarget->Height() != viewportSize.y)
 		{
+			data.ColorTarget.reset();
+			data.DepthTarget.reset();
+
 			TextureDesc desc;
-			desc.Width = client->GetViewportSize().x;
-			desc.Height = client->GetViewportSize().y;
+			desc.Width = viewportSize.x;
+			desc.Height = viewportSize.y;
 			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 			data.ColorTarget = MakeRef<Texture>(desc);
@@ -99,11 +103,13 @@ namespace Butterfly
 			desc.Format = DXGI_FORMAT_D32_FLOAT;
 			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
 			data.DepthTarget = MakeRef<Texture>(desc);
+
+			client->OnResize(viewportSize);
 		}
 
 		data.FrameIndex = frameIndex;
 		data.FenceValue = fenceValue;
-		data.Size = client->GetViewportSize();
+		data.Size = viewportSize;
 
 		CameraData cameraData = client->GetCamera();
 
@@ -192,84 +198,16 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		TextureDesc desc;
-		desc.Width = Application::Get().GetWindow().Width();
-		desc.Height = Application::Get().GetWindow().Height();
-		desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-		desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
-		m_outputTexture = MakeRef<Texture>(desc);
-
 		for (int i = 0; i < NUM_RENDER_BUFFERS; ++i)
 		{
-			m_fences.Get(i) = MakeRef<D3D12Fence>();
+			m_fenceValues.Get(i) = i;
 			m_cmdList.Get(i) = MakeRef<D3D12CommandList>();
 		}
 
+		m_fence = MakeRef<D3D12Fence>();
 		m_sharedRenderResources = MakeRef<SharedRenderResources>();
 
-		ImGui::CreateContext();
-
-		ImGuizmo::SetImGuiContext(ImGui::GetCurrentContext());
-
-		ImGuiIO& io = ImGui::GetIO();
-		io.IniFilename = "Editor/DefaultLayout.ini";
-
-		{
-			ImFontConfig config;
-			config.PixelSnapH = true;
-
-			const std::filesystem::path filepath = FileSystem::EngineAssetDirectory() / "Fonts/Roboto-Regular.ttf";
-
-			BF_CORE_ASSERT(
-				FileSystem::Exists(filepath),
-				"Renderer::Renderer: Font file does not exist: %s",
-				filepath.c_str()
-			);
-
-			io.Fonts->AddFontFromFileTTF(filepath.string().c_str(), 14.0f, &config);
-		}
-
-		{
-			ImFontConfig config;
-			config.PixelSnapH = true;
-
-			static const ImWchar iconRanges[] = { 0xf000, 0xf8ff, 0 };
-
-			const std::filesystem::path filepath = FileSystem::EngineAssetDirectory() / "Fonts/Font_Awesome_7_Free-Solid-900.otf";
-			BF_CORE_ASSERT(std::filesystem::exists(filepath), "Renderer::Renderer: Font file does not exist: %s", filepath.c_str());
-
-			io.Fonts->AddFontFromFileTTF(filepath.string().c_str(), 9.0f, &config, iconRanges);
-			io.Fonts->AddFontFromFileTTF(filepath.string().c_str(), 128.0f, &config, iconRanges);
-		}
-
-		io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-		io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-		ImGui_ImplGlfw_InitForOther(Application::Get().GetWindow().GLFWWindow(), true);
-
-		ImGui_ImplDX12_InitInfo init_info{};
-		init_info.Device = D3D12API()->Device();
-		init_info.NumFramesInFlight = NUM_RENDER_BUFFERS;
-		init_info.RTVFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
-		init_info.SrvDescriptorHeap = D3D12API()->DescriptorAllocatorSrvCbvUav()->Heap().Get();
-		init_info.CommandQueue = D3D12API()->Queue(QueueType::Direct)->D3D12Queue();
-
-		init_info.SrvDescriptorAllocFn =
-			[](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* cpu, D3D12_GPU_DESCRIPTOR_HANDLE* gpu)
-			{
-				const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav()->Allocate();
-				*cpu = D3D12API()->DescriptorAllocatorSrvCbvUav()->CpuHandleFromHandle(handle);
-				*gpu = D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(handle);
-			};
-
-		init_info.SrvDescriptorFreeFn =
-			[](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu, D3D12_GPU_DESCRIPTOR_HANDLE gpu)
-			{
-				const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav()->HandleFromGpuHandle(gpu);
-				D3D12API()->DescriptorAllocatorSrvCbvUav()->FreeHandle(handle);
-			};
-
-		ImGui_ImplDX12_Init(&init_info);
+		m_imGUIRenderer = MakeRef<ImGUIRenderer>();
 	}
 
 	void Renderer::RegisterScene(const IScene* scene)
@@ -311,8 +249,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_FRAME("Renderer::Render");
 
-		D3D12Fence& fence = *m_fences.Get(m_frameIndex);
-		fence.Wait();
+		m_fence->WaitForValue(m_fenceValues.Get(m_frameIndex));
 
 		D3D12CommandList& cmdList = *m_cmdList.Get(m_frameIndex);
 		cmdList.Reset();
@@ -328,113 +265,74 @@ namespace Butterfly
 			{
 				if(scene == viewClient->GetScene())
 				{
-					UpdateViewport(viewClient, *viewData, *data, m_frameIndex, fence.FenceValue());
+					UpdateViewport(viewClient, *viewData, *data, m_frameIndex, m_fenceValues.Get(m_frameIndex));
 				}
 			}
 		}
 
+		for (auto &[client, data] : m_viewData)
 		{
-			BF_PROFILE_EVENT("Renderer::Render: ImGUI");
-
-			// New ImGUI Frame.
-			ImGui_ImplDX12_NewFrame();
-			ImGui_ImplGlfw_NewFrame();
-			ImGui::NewFrame();
-			ImGuizmo::BeginFrame();
-
-			ImGuiRender.Broadcast();
-
-			for (auto& [client, data] : m_viewData)
-			{
-				client->OnImGuiUpdate();
-			}
+			client->OnPreRender();
 		}
 
+		// Record all commands to render all viewports.
+		for (auto &[client, data] : m_viewData)
 		{
-			BF_PROFILE_EVENT("Renderer::Render Viewports PreRender");
+			GraphBuilder builder(*data->Frames.Get(m_frameIndex).GraphResources);
+			cmdList.BeginGPUMarker("View " + client->GetName());
 
-			// Pre-render all viewports.
-			for (auto& [client, data] : m_viewData)
-			{
-				client->OnPreRender();
-			}
+			SceneData &sceneData = *m_sceneData[client->GetScene()];
+
+			data->Pipeline->RecordPasses(builder, sceneData, *data);
+			
+			client->OnRender();
+
+			auto graph = builder.Create();
+			graph->Execute(cmdList);
+			delete graph;
+			cmdList.EndGPUMarker();
+
+			data->ColorTarget->Resource()->TransitionAll(cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}
 
+		if(!m_outputTexture || m_outputTexture->Width() != Application::Get().GetWindow().Width() || m_outputTexture->Height() != Application::Get().GetWindow().Height())
 		{
-			BF_PROFILE_EVENT("Renderer::Render Viewports Render");
-
-			// Record all commands to render all viewports.
-			for (auto& [client, data] : m_viewData)
-			{
-				GraphBuilder builder(*data->Frames.Get(m_frameIndex).GraphResources);
-
-				cmdList.BeginGPUMarker("Viewport " + client->GetName());
-
-				SceneData& sceneData = *m_sceneData[client->GetScene()];
-				data->Pipeline->RecordPasses(builder, sceneData, *data);
-				client->OnRender();
-
-
-				auto graph = builder.Create();
-				graph->Execute(cmdList);
-				delete graph;
-				cmdList.EndGPUMarker();
-
-				data->ColorTarget->Resource()->TransitionAll(cmdList, D3D12_RESOURCE_STATE_GENERIC_READ);
-			}
+			m_outputTexture.reset();
+			TextureDesc desc;
+			desc.Width = Application::Get().GetWindow().Width();
+			desc.Height = Application::Get().GetWindow().Height();
+			desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
+			m_outputTexture = MakeRef<Texture>(desc);
 		}
+
+		m_imGUIRenderer->Render(cmdList, *m_outputTexture);
 
 		{
 			// Submit all ImGUI and viewport render commands to the GPU.
 			BF_PROFILE_EVENT("Renderer::Render: Render Submit");
-			ImGui::Render();
-
-
-			RasterPassStartInfo passInfo;
-			passInfo.RenderTarget = m_outputTexture.get();
-			passInfo.RenderTargetLoadOp = LoadOP::Load;
-			cmdList.StartRenderPass(passInfo, "ImGUI Render");
-			ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.List());
 			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture->Resource(), cmdList);
-
-			cmdList.EndRenderPass();
-
 			cmdList.Close();
 
 			D3D12API()->Queue(QueueType::Direct)->Execute(cmdList);
-			fence.Signal(*D3D12API()->Queue(QueueType::Direct));
+			m_fenceValues.Get(m_frameIndex) = m_fence->Signal(*D3D12API()->Queue(QueueType::Direct));
 		}
 
+		for (auto &[client, data] : m_viewData)
 		{
-			BF_PROFILE_EVENT("Renderer::Render Viewports PostRender");
-
-			// Post render all viewports.
-			for (auto& [client, data] : m_viewData)
-			{
-				client->OnPostRender();
-			}
+			client->OnPostRender();
 		}
-		
+
 		// Present the final image to the screen.
+		m_imGUIRenderer->Present();
 		Application::Get().GetWindow().Context().Present();
 
-		// Update ImGUI viewports outside of the screen.
-		if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
-		{
-			ImGui::UpdatePlatformWindows();
-			ImGui::RenderPlatformWindowsDefault();
-		}
-
 		// Update the frame index for the next frame.
-		m_previousFrame = m_frameIndex;
 		m_frameIndex++;
 		m_frameIndex = m_frameIndex % NUM_RENDER_BUFFERS;
 	}
 
 	Renderer::~Renderer()
 	{
-		ImGui_ImplDX12_Shutdown();
-		ImGui_ImplGlfw_Shutdown();
-		ImGui::DestroyContext();
 	}
 }

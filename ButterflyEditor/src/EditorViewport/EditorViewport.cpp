@@ -14,7 +14,7 @@ namespace Butterfly
 {
 	EditorViewport::EditorViewport()
 	{
-		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().ImGuiRender, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
+		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
 
 		m_viewportExtentions.push_back(MakeRef<LevelViewport>());
 		m_viewportExtentions.push_back(MakeRef<LevelHierarchy>());

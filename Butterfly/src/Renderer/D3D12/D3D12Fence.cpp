@@ -29,11 +29,12 @@ namespace Butterfly
 		Wait();
 	}
 
-	void D3D12Fence::Signal(const D3D12CommandQueue& queue)
+	uint64_t D3D12Fence::Signal(const D3D12CommandQueue& queue)
 	{
 		BF_PROFILE_EVENT();
 		m_fenceValue++;
 		ThrowIfFailed(queue.D3D12Queue()->Signal(m_fence, m_fenceValue));
+		return m_fenceValue;
 	}
 
 	void D3D12Fence::WaitForValue(uint64_t value)

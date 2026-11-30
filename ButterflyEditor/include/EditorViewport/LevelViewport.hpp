@@ -47,7 +47,6 @@ namespace Butterfly
 		virtual void OnTick() override;
 		virtual void OnRenderImGUI() override;
 
-		virtual void OnImGuiUpdate() override {}
 		virtual void OnRender() override {}
 		
 
@@ -58,7 +57,7 @@ namespace Butterfly
 		void RenderObjectHelpersImGui();
 		void RenderObjectBoundingBoxes();
 
-		glm::ivec2 m_viewportSize = {100, 100};
+		glm::ivec2 m_viewportSize = {0, 0};
 
 		SpectatorCamera m_spectatorCam;
 

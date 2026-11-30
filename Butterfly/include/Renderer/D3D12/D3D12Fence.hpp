@@ -13,7 +13,7 @@ namespace Butterfly
 
 		void SignalAndWait(const D3D12CommandQueue& queue);
 
-		void Signal(const D3D12CommandQueue& queue);
+		uint64_t Signal(const D3D12CommandQueue& queue);
 		void Wait();
 		void WaitForValue(uint64_t value);
 

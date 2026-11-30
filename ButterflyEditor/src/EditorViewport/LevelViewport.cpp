@@ -231,14 +231,6 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		CameraData cameraData;
-		cameraData.ViewProjection = m_spectatorCam.GetCamera()->ViewProjectionMatrix();
-		cameraData.CameraPosition = m_spectatorCam.GetCamera()->Position();
-		cameraData.InverseView = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ViewMatrix()));
-		cameraData.InverseProjection = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ProjectionMatrix()));
-		cameraData.Near = m_spectatorCam.GetCamera()->Near();
-		cameraData.Far = m_spectatorCam.GetCamera()->Far();
-
 		if (SkyboxRenderPipelineStage* srps = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<SkyboxRenderPipelineStage>())
 		{
 			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
@@ -281,8 +273,10 @@ namespace Butterfly
 			EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 		}
 
+		
 		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
 		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
 		ImGui::Image(output, ImGui::GetContentRegionAvail());
 
 		if (ImGui::IsKeyPressed(ImGuiKey_W) && !ImGui::IsMouseDown(ImGuiMouseButton_Right))

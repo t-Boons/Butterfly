@@ -5,11 +5,11 @@
 
 namespace Butterfly
 {
-	class DX12GraphicsAPI : public GraphicsAPI
+	class D3D12GraphicsAPI : public GraphicsAPI
 	{
 	public:
-		DX12GraphicsAPI() = default;
-		~DX12GraphicsAPI();
+		D3D12GraphicsAPI() = default;
+		~D3D12GraphicsAPI();
 
 		ID3D12Device4* Device() const { return m_device; }
 		IDXGIFactory7* Factory() const { return m_factory; }
@@ -25,16 +25,10 @@ namespace Butterfly
 		IDxcCompiler3* ShaderCompiler() const { return m_shaderCompiler; }
 		IDxcUtils* ShaderUtils() const { return m_utils; }
 
-	public:
-		virtual RefPtr<CommandList> CreateCommandList(QueueType type) const override;
-
-
-
-
 	protected:
 		virtual void _Init(bool enableDebug) override;
 
-	public:
+		std::queue<std::pair<ID3D12Object*, uint32_t>> m_deferredReleaseQueue;
 		ID3D12Device4* m_device;
 		IDXGIFactory7* m_factory;
 
@@ -50,8 +44,8 @@ namespace Butterfly
 		IDxcUtils* m_utils;
 	};
 
-	inline DX12GraphicsAPI* D3D12API()
+	inline D3D12GraphicsAPI* D3D12API()
 	{
-		return reinterpret_cast<DX12GraphicsAPI*>(Graphics);
+		return reinterpret_cast<D3D12GraphicsAPI*>(Graphics);
 	}
 }

@@ -30,6 +30,7 @@
 #include "Level/Registry/CameraComponent.hpp"
 
 #include "Renderer/Renderer.hpp" 
+#include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/Camera.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"

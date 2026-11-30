@@ -9,7 +9,7 @@ namespace Butterfly
 	{
 		switch (api)
 		{
-		case GraphicsAPIType::D3D12: Graphics = new DX12GraphicsAPI(); break;
+		case GraphicsAPIType::D3D12: Graphics = new D3D12GraphicsAPI(); break;
 		default: BF_CORE_LOG_CRITICAL("No valid GraphicsAPI.");
 		}
 		Graphics->_Init(enableDebug);
