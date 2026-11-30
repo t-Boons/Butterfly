@@ -14,8 +14,62 @@
 
 #include "Core/FileSystem.hpp"
 
+#include "Renderer/Renderer.hpp"
+
+#include "Renderer/Scene.hpp"
+
 namespace Butterfly
 {
+	Level::Level()
+	{
+		m_scene = MakeRef<LevelScene>(*this);
+	}
+
+	entt::entity Level::CreateEntity(const std::string &name)
+	{
+		BF_PROFILE_EVENT()
+
+		// Add the entity to the registry and add the required components.
+		entt::entity entity = m_registry.create();
+
+		IDComponent &id = AddComponent<IDComponent>(entity);
+		id.EntityUUID = UUID::Generate();
+
+		TransformComponent &tr = AddComponent<TransformComponent>(entity);
+
+		// Attach it to the level root.
+		if (m_rootEntity != entt::null)
+		{
+			TransformComponent &rootTransform = m_registry.get<TransformComponent>(m_rootEntity);
+			rootTransform.Attach(tr);
+		}
+
+		// Make sure there are no duplicate names in the level, if there are, append a number to the end of the name.
+
+		std::string newEntityName = name;
+
+		bool duplicateNameFound = true;
+		while (duplicateNameFound)
+		{
+			duplicateNameFound = false;
+			for (const auto &[entityName, existingNameComponent] : m_registry.view<NameComponent>().each())
+			{
+				if (newEntityName == existingNameComponent.Name)
+				{
+					newEntityName = Utils::IterateDuplicateName(existingNameComponent.Name);
+					duplicateNameFound = true;
+					break;
+				}
+			}
+		}
+
+		NameComponent &nameComponent = AddComponent<NameComponent>(entity);
+		nameComponent.Tag = "Untagged";
+		nameComponent.Name = newEntityName;
+
+		return entity;
+	}
+
 	std::string Level::Serialize(const Level& level)
 	{
 		BF_PROFILE_EVENT()
@@ -113,11 +167,10 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		m_activeLevel = MakeRef<Level>();
-		m_activeLevel->m_rootEntity = CreateEntity("Root");
-		m_activeLevel->m_name = "Untitled Level";
-
-		Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
+		RefPtr<Level> emptyLevel = MakeRef<Level>();
+		emptyLevel->m_name = "Untitled Level";
+		emptyLevel->m_rootEntity = emptyLevel->CreateEntity("Root");
+		SetActiveLevel(emptyLevel);
 	}
 
 	void LevelManager::SaveCurrentLevel()
@@ -132,10 +185,18 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
+		if(m_activeLevel)
+		{
+			Application::Get().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
+		}
+
 		// Unload previous level.
 		m_activeLevel.reset();
 
 		m_activeLevel = level;
+
+		Application::Get().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
+
 		Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
 	}
 
@@ -190,46 +251,6 @@ namespace Butterfly
 	entt::entity LevelManager::CreateEntity(const std::string& name)
 	{
 		BF_PROFILE_EVENT()
-
-		// Add the entity to the registry and add the required components.
-		entt::entity entity = m_activeLevel->m_registry.create();
-
-		IDComponent& id = m_activeLevel->AddComponent<IDComponent>(entity);
-		id.EntityUUID = UUID::Generate();
-
-		TransformComponent& tr = m_activeLevel->AddComponent<TransformComponent>(entity);
-
-		// Attach it to the level root.
-		if (m_activeLevel->m_rootEntity != entt::null)
-		{
-			TransformComponent& rootTransform = m_activeLevel->m_registry.get<TransformComponent>(m_activeLevel->m_rootEntity);
-			rootTransform.Attach(tr);
-		}
-
-
-		// Make sure there are no duplicate names in the level, if there are, append a number to the end of the name.
-		
-		std::string newEntityName = name;
-
-		bool duplicateNameFound = true;
-		while (duplicateNameFound)
-		{
-			duplicateNameFound = false;
-			for (const auto& [entityName, existingNameComponent] : m_activeLevel->m_registry.view<NameComponent>().each())
-			{
-				if (newEntityName == existingNameComponent.Name)
-				{
-					newEntityName = Utils::IterateDuplicateName(existingNameComponent.Name);
-					duplicateNameFound = true;
-					break;
-				}
-			}
-		}
-
-		NameComponent& nameComponent = m_activeLevel->AddComponent<NameComponent>(entity);
-		nameComponent.Tag = "Untagged";
-		nameComponent.Name = newEntityName;
-
-		return entity;
+		return m_activeLevel->CreateEntity(name);
 	}
 }

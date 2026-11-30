@@ -36,6 +36,16 @@ namespace Butterfly
 		ThrowIfFailed(queue.D3D12Queue()->Signal(m_fence, m_fenceValue));
 	}
 
+	void D3D12Fence::WaitForValue(uint64_t value)
+	{
+		BF_PROFILE_EVENT();
+		if (m_fence->GetCompletedValue() < value)
+		{
+			m_fence->SetEventOnCompletion(value, m_fenceEvent);
+			WaitForSingleObject(m_fenceEvent, INFINITE);
+		}
+	}
+
 	void D3D12Fence::Wait()
 	{
 		BF_PROFILE_EVENT();

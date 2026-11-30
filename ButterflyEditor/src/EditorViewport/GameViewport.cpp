@@ -7,72 +7,23 @@ namespace Butterfly
 {
 	GameViewport::GameViewport()
 	{
-		m_viewport = Application::Get().GetRenderer().CreateViewport("Game Viewport");
+		Application::Get().GetRenderer().RegisterViewport(this);
+	}
 
-		m_viewportPrerenderReceiver.Subscribe(m_viewport->GetEvents().OnPreRender, BF_BIND_FUNC_PARAM(&GameViewport::OnPrerender));
+	GameViewport::~GameViewport()
+	{
+		Application::Get().GetRenderer().UnRegisterViewport(this);
 	}
 
 	void GameViewport::OnTick()
 	{
 	}
 
-	void GameViewport::OnPrerender(const ViewportPrerenderEvent& event)
+	void GameViewport::OnPreRender()
 	{
 		BF_PROFILE_EVENT()
 
-		glm::mat4 viewProjection = glm::mat4(0.0f);
-		glm::mat4 view = glm::mat4(1.0f);
-		glm::mat4 projection = glm::mat4(1.0f);
-		glm::vec3 cameraPosition = glm::vec3(0.0f);
-		float zNear = 0.0f, zFar = 0.0f;
-		bool cameraFound = false;
-		for (const auto& [entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
-		{
-			if (camera.GetCameraIndex() == m_mainCameraIndex)
-			{
-				camera.SetAspectRatio(static_cast<float>(event.Viewport.Size().x) / static_cast<float>(event.Viewport.Size().y));
-
-				cameraFound = true;
-				cameraPosition = transform.GetPosition();
-				view = camera.GetViewMatrix(transform.GetPosition(), transform.GetRotation());
-				viewProjection = camera.GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation());
-				projection = camera.GetProjectionMatrix();
-				zNear = camera.GetZNear();
-				zFar = camera.GetZFar();
-				break;
-			}
-		}
-
-		if (cameraFound != m_oldCameraFound)
-		{
-			m_shouldUpdateRenderPipeline = true;
-			m_oldCameraFound = cameraFound;
-		}
-
-		if (cameraFound && m_shouldUpdateRenderPipeline)
-		{
-			m_viewport->GetRenderPipeline().SetDefaultStages();
-			m_shouldUpdateRenderPipeline = false;
-		}
-
-		if (!cameraFound && m_shouldUpdateRenderPipeline)
-		{
-			m_viewport->GetRenderPipeline().ClearStages();
-			m_viewport->GetRenderPipeline().RegisterStage<ClearRenderPipelineStage>().SetClearColor({ 0.0f, 0.0f, 0.0f, 1.0f });
-			m_shouldUpdateRenderPipeline = false;
-		}
-
-		CameraData cameraData;
-		cameraData.ViewProjection = viewProjection;
-		cameraData.CameraPosition = cameraPosition;
-		cameraData.InverseView = glm::transpose(glm::inverse(view));
-		cameraData.InverseProjection = glm::transpose(glm::inverse(projection));
-		cameraData.Near = zNear;
-		cameraData.Far = zFar;
-
-		event.Viewport.GetRenderData().Update(event.Viewport, cameraData);
-
-		if (SkyboxRenderPipelineStage* srps = event.Viewport.GetRenderPipeline().TryGetStage<SkyboxRenderPipelineStage>())
+		if (SkyboxRenderPipelineStage* srps = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<SkyboxRenderPipelineStage>())
 		{
 			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
 			auto first = view.begin();
@@ -88,17 +39,17 @@ namespace Butterfly
 		}
 	}
 
-	void GameViewport::OnRenderImGUI()
+	void GameViewport::OnImGuiUpdate()
 	{
 		BF_PROFILE_EVENT()
 
-		const std::string windowName = m_viewport->GetName();
+		const std::string windowName = GetName();
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBackground);
 
 		// Viewport rendering.
-		Application::Get().GetRenderer().ImGUIImage(m_viewport);
+		//Application::Get().GetRenderer().ImGUIImage(m_viewport);
 
 		if (!m_oldCameraFound)
 		{

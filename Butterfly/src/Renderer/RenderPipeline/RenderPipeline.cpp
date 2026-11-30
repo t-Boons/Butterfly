@@ -7,25 +7,24 @@
 
 namespace Butterfly
 {
-	RenderPipeline::RenderPipeline(Renderer& renderer)
-		: m_renderer(renderer)
+	RenderPipeline::RenderPipeline()
 	{
 		SetDefaultStages();
 	}
 
-	void RenderPipeline::PreRender(const ViewportPrerenderEvent& ev)
+	void RenderPipeline::PreRender()
 	{
 		for (auto& stage : m_renderPipelineStages)
 		{
-			stage->OnPreRender(ev);
+			stage->OnPreRender();
 		}
 	}
 		
-	void RenderPipeline::RecordPasses(const ViewportRenderEvent& ev)
+	void RenderPipeline::RecordPasses(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
 	{
 		for (auto& stage : m_renderPipelineStages)
 		{
-			stage->OnRecordPass(ev);
+			stage->OnRecordPass(builder, sceneData, viewData);
 		}
 	}
 

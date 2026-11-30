@@ -4,7 +4,9 @@
 #include "Renderer/Renderer.hpp"
 #include "Renderer/D3D12Sampler.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/RenderData.hpp"
+
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 namespace Butterfly
 {
@@ -148,15 +150,12 @@ namespace Butterfly
 		m_prefilterTexture.reset();
 	}
 
-	void SkyboxRenderPipelineStage::OnRecordPass(const ViewportRenderEvent& ev)
+	void SkyboxRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		if (!m_skyboxTexture)
 		{
 			return;
 		}
-
-		GraphBuilder& builder = ev.Builder;
-		Viewport& viewport = ev.Viewport;
 
 		SkyboxPassParams* params = builder.AllocParameters<SkyboxPassParams>();
 		params->SkyboxTexture = m_skyboxTexture.get();
@@ -164,18 +163,18 @@ namespace Butterfly
 		params->PrefilterTexture = m_prefilterTexture.get();
 
 		builder.AddPass<SkyboxPassParams>("Skybox",
-			[viewport, this](const SkyboxPassParams& params, D3D12CommandList& list)
+			[viewData, this](const SkyboxPassParams& params, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Skybox pass");
 
 				RasterPassStartInfo info;
-				info.RenderTarget = &viewport.GetRenderTarget();
-				info.DepthStencil = &viewport.GetDepthStencil();
+				info.RenderTarget = viewData.ColorTarget.get();
+				info.DepthStencil = viewData.DepthTarget.get();
 				info.RenderTargetLoadOp = LoadOP::Load;
 				info.DepthStencilLoadOp = LoadOP::Load;
 				list.StartRenderPass(info, "Skybox Pass");
 
-				list.SetViewport(RenderViewport::FromTexture(viewport.GetRenderTarget()));
+				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
 				GraphicsPSOInfo pso;
 				pso.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
@@ -189,7 +188,7 @@ namespace Butterfly
 				Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
 
 				ShaderVariableBuilder(list)
-					.Add(viewport.GetRenderData().CameraDataBuffer->CBV())
+					.Add(viewData.GetCameraDataBuffer()->CBV())
 					.Add(sampler)
 					.Add(m_skyboxTexture->SRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();

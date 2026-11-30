@@ -15,7 +15,6 @@ namespace Butterfly
 		Texture* RenderTarget;
 	};
 
-
 	glm::ivec2 WorldToViewport(const glm::vec3& worldPos, const glm::mat4& viewProjection, const glm::ivec2& viewportSize)
 	{
 		glm::vec4 clipSpacePos = viewProjection * glm::vec4(worldPos, 1.0f);
@@ -38,33 +37,30 @@ namespace Butterfly
 			}
 		}
 
-		virtual void OnRecordPass(const ViewportRenderEvent& event) override
+		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) override
 		{
 			BF_PROFILE_EVENT()
-
-			GraphBuilder& builder = event.Builder;
-			Viewport& viewport = event.Viewport;
 
 			ObjectPickerPassData* params = builder.AllocParameters<ObjectPickerPassData>();
 
 			TextureDesc desc;
 			desc.Format = DXGI_FORMAT_R32_UINT;
-			desc.Width = viewport.GetRenderTarget().Width();
-			desc.Height = viewport.GetRenderTarget().Height();
+			desc.Width = viewData.Size.x;
+			desc.Height = viewData.Size.y;
 			desc.ViewTypes = TextureDesc::ViewType::RenderTargetable;
 			desc.DebugName = "R32 Viewport objectpicker";
 			params->RenderTarget = builder.CreateTransientTexture("R32 Viewport objectpicker", desc);
 
 			TextureDesc desc2;
 			desc2.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-			desc2.Width = viewport.GetRenderTarget().Width();
-			desc2.Height = viewport.GetRenderTarget().Height();
+			desc2.Width = viewData.Size.x;
+			desc2.Height = viewData.Size.y;
 			desc2.ViewTypes = TextureDesc::ViewType::DepthStencilable;
 			desc2.DebugName = "DepthStencil Viewport objectpicker";
 			params->DepthStencil = builder.CreateTransientTexture("DepthStencil Viewport objectpicker", desc2);
 
 
-			event.Builder.AddPass<ObjectPickerPassData>("RenderObjectPickerPass", [&](const ObjectPickerPassData& data, D3D12CommandList& list)
+			builder.AddPass<ObjectPickerPassData>("RenderObjectPickerPass", [&](const ObjectPickerPassData& data, D3D12CommandList& list)
 				{
 					RasterPassStartInfo info;
 					info.RenderTarget = data.RenderTarget;
@@ -82,14 +78,13 @@ namespace Butterfly
 					psoInfo.PixelShader = ShaderCache::GetOrCreate("ObjectPicker_frag.hlsl");
 					list.SetGraphicsPSO(psoInfo);
 
-					for (const RenderObject& renderObject : viewport.GetRenderData().CulledRenderObjects)
+					for (const RenderObject& renderObject : viewData.CulledRenderObjects)
 					{
-						AssetManager& as = Application::Get().GetAssetManager();
-						MeshAsset* mesh = as.Resolve<MeshAsset>(renderObject.MeshAsset);
+						MeshAsset* mesh = renderObject.MeshAsset;
 						ShaderVariableBuilder(list)
 							.Add(mesh->GPUPositions->SRV())
-							.Add(viewport.GetRenderData().CameraDataBuffer->CBV())
-							.Add(viewport.GetRenderData().ModelDataBuffer->SRV())
+							.Add(viewData.GetCameraDataBuffer()->CBV())
+							.Add(sceneData.GetModelDataBuffer().SRV())
 							.Add(renderObject.ModelDataArrayIndex)
 							.Add(static_cast<int>(renderObject.Entity)) // uint32_t Entity ID in registry.
 							.Submit();
@@ -98,7 +93,7 @@ namespace Butterfly
 						list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 					}
 
-					m_objectPickerReadbacks[event.Viewport.GetFrameIndex()]->Readback(list, *data.RenderTarget);
+					m_objectPickerReadbacks[viewData.FrameIndex]->Readback(list, *data.RenderTarget);
 
 					list.EndRenderPass();
 				});
@@ -112,27 +107,26 @@ namespace Butterfly
 
 	LevelViewport::LevelViewport()
 	{
-		m_viewport = Application::Get().GetRenderer().CreateViewport("LevelViewport");
+		Application::Get().GetRenderer().RegisterViewport(this);
+	}
 
-		m_viewport->GetRenderPipeline().RegisterStage<DebugRendererPipelineStage>();
-		m_viewport->GetRenderPipeline().RegisterStage<ObjectPickerRenderPipelineStage>();
-
-		m_viewportResizeReceiver.Subscribe(m_viewport->GetEvents().OnResize, BF_BIND_FUNC_PARAM(&LevelViewport::OnResize));
-		m_viewportPrerenderReceiver.Subscribe(m_viewport->GetEvents().OnPreRender, BF_BIND_FUNC_PARAM(&LevelViewport::OnPrerender));
-		m_viewportPostRenderReceiver.Subscribe(m_viewport->GetEvents().OnPostRender, BF_BIND_FUNC(&LevelViewport::OnPostRender));
+	LevelViewport::~LevelViewport()
+	{
+		Application::Get().GetRenderer().UnRegisterViewport(this);
 	}
 
 	void LevelViewport::OnPostRender()
 	{
 		BF_PROFILE_EVENT();
 
-		ObjectPickerRenderPipelineStage* objectPickerStage = m_viewport->GetRenderPipeline().TryGetStage<ObjectPickerRenderPipelineStage>();
+		ObjectPickerRenderPipelineStage* objectPickerStage = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<ObjectPickerRenderPipelineStage>();
 		if (!objectPickerStage)
 		{
 			return;
 		}
 
-		objectPickerStage->m_objectPickerReadbacks[m_viewport->GetFrameIndex()]->SetFenceValue(Application::Get().GetRenderer().GetFrameData().GetFence().FenceValue());
+		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+		objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->SetFenceValue(viewInfo->FenceValue);
 	}
 		
 	void LevelViewport::OnTick()
@@ -226,14 +220,14 @@ namespace Butterfly
 		}
 	}
 
-	void LevelViewport::OnResize(const ViewportResizeEvent& event)
+	void LevelViewport::OnResize(const glm::ivec2& size)
 	{
 		auto p = m_spectatorCam.GetCamera()->Projection();
-		p.AspectRatio = static_cast<float>(event.Size.x) / static_cast<float>(event.Size.y);
+		p.AspectRatio = static_cast<float>(size.x) / static_cast<float>(size.y);
 		m_spectatorCam.GetCamera()->SetProjection(p);
 	}
 
-	void LevelViewport::OnPrerender(const ViewportPrerenderEvent& event)
+	void LevelViewport::OnPreRender()
 	{
 		BF_PROFILE_EVENT()
 
@@ -245,9 +239,7 @@ namespace Butterfly
 		cameraData.Near = m_spectatorCam.GetCamera()->Near();
 		cameraData.Far = m_spectatorCam.GetCamera()->Far();
 
-		event.Viewport.GetRenderData().Update(event.Viewport, cameraData);
-
-		if (SkyboxRenderPipelineStage* srps = event.Viewport.GetRenderPipeline().TryGetStage<SkyboxRenderPipelineStage>())
+		if (SkyboxRenderPipelineStage* srps = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<SkyboxRenderPipelineStage>())
 		{
 			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
 			auto first = view.begin();
@@ -289,8 +281,9 @@ namespace Butterfly
 			EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 		}
 
-		// Viewport rendering.
-		Application::Get().GetRenderer().ImGUIImage(m_viewport);
+		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		ImGui::Image(output, ImGui::GetContentRegionAvail());
 
 		if (ImGui::IsKeyPressed(ImGuiKey_W) && !ImGui::IsMouseDown(ImGuiMouseButton_Right))
 		{
@@ -393,7 +386,8 @@ namespace Butterfly
 		}
 		ImGui::SameLine(0.0f, 10);
 		{
-			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", m_viewport->GetRenderData().CulledRenderObjects.size(), m_viewport->GetRenderData().MeshesInLevel);
+			const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", viewInfo->CulledRenderObjects.size(), viewInfo->MeshesInLevel);
 		}
 		ImGui::PopFont();
 		ImGui::PopStyleColor(3);
@@ -410,7 +404,7 @@ namespace Butterfly
 
 			for (const auto& [entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
 			{
-				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), m_viewport->Size());
+				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), GetViewportSize());
 				screenPos += viewportOffset;
 
 				const char* icon = FontAwesome::VideoCamera;
@@ -423,7 +417,7 @@ namespace Butterfly
 
 			for (const auto& [entity, light, transform] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent>().each())
 			{
-				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), m_viewport->Size());
+				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), GetViewportSize());
 				screenPos += viewportOffset;
 
 				const char* icon = FontAwesome::Lightbulb;
@@ -449,25 +443,24 @@ namespace Butterfly
 			}
 		}
 
-
 		// Object selection.
 		const glm::ivec2 mousePos = glm::ivec2(ImGui::GetMousePos().x, ImGui::GetMousePos().y);
 		const glm::ivec2 contentPos = glm::ivec2(ImGui::GetWindowPos().x, ImGui::GetWindowPos().y) + glm::ivec2(ImGui::GetWindowContentRegionMin().x, ImGui::GetWindowContentRegionMin().y);
 		const glm::ivec2 relativePos = mousePos - contentPos;
 		const glm::uvec2 readPixelPos = glm::uvec2(relativePos.x, relativePos.y);
-		const bool readbackPixelInRange = readPixelPos.x >= 0 && readPixelPos.y >= 0 && readPixelPos.x < m_viewport->Size().x && readPixelPos.y < m_viewport->Size().y;
+		const bool readbackPixelInRange = readPixelPos.x >= 0 && readPixelPos.y >= 0 && readPixelPos.x < GetViewportSize().x && readPixelPos.y < GetViewportSize().y;
 
-		ObjectPickerRenderPipelineStage* objectPickerStage = m_viewport->GetRenderPipeline().TryGetStage<ObjectPickerRenderPipelineStage>();
+		ObjectPickerRenderPipelineStage* objectPickerStage = viewInfo->Pipeline->TryGetStage<ObjectPickerRenderPipelineStage>();
 		if (objectPickerStage && readbackPixelInRange)
 		{
-			const uint64_t fenceValue = Application::Get().GetRenderer().GetFrameData().GetFence().FenceValue();
+			const uint64_t fenceValue = viewInfo->FenceValue;
 
 			uint32_t readbackID = 0;
-			const bool result = objectPickerStage->m_objectPickerReadbacks[m_viewport->GetFrameIndex()]->TryGetResult(fenceValue, readbackID);
+			const bool result = objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->TryGetResult(fenceValue, readbackID);
 
 			if (result)
 			{
-				objectPickerStage->m_objectPickerReadbacks[m_viewport->GetFrameIndex()]->Flush();
+				objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->Flush();
 
 				if (readbackID > 0)
 				{
@@ -487,7 +480,7 @@ namespace Butterfly
 
 			if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGuizmo::IsOver() && !hoveringToolbar)
 			{
-				objectPickerStage->m_objectPickerReadbacks[m_viewport->GetFrameIndex()]->RequestPixel(readPixelPos);
+				objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->RequestPixel(readPixelPos);
 			}
 		}
 		ImGui::PopStyleVar(2);

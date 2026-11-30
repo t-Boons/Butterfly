@@ -8,12 +8,15 @@ namespace Butterfly
 	class D3D12Resource;
 	class D3D12CommandList;
 	class D3D12Fence;
+	class RenderTargetView;
 
 	class RenderContext : private NonCopyable
 	{
 	public:
 		RenderContext(HWND hwnd);
 		~RenderContext();
+
+		RenderTargetView& GetBackBufferRTV();
 
 		void RecordCopyToBackBuffer(D3D12Resource& toDisplay, D3D12CommandList& cmdList);
 		void Present();
@@ -27,7 +30,8 @@ namespace Butterfly
 
 		IDXGISwapChain4* m_swapChain;
 		D3D12CommandList* m_swapchainCmdList[BUFFER_COUNT];
-		D3D12Resource* m_renderTargets[BUFFER_COUNT];
+		D3D12Resource* m_backBufferResources[BUFFER_COUNT];
+		RefPtr<RenderTargetView> m_backBufferRTV[BUFFER_COUNT];
 		bool m_ctxInitialized;
 
 		HWND m_hwnd;

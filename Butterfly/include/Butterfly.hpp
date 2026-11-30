@@ -29,7 +29,6 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/CameraComponent.hpp"
 
-#include "Renderer/RenderData.hpp"
 #include "Renderer/Renderer.hpp" 
 #include "Renderer/Camera.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
@@ -48,12 +47,13 @@
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
-#include "Renderer/RenderPipeline/DebugViewRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ClearRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 
 #include "Serialization/ENTT/ComponentRegistry.hpp"
 
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 // Butterfly types.
 #include "Renderer/D3D12Sampler.hpp"

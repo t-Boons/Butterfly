@@ -14,14 +14,14 @@ namespace Butterfly
 {
 	EditorViewport::EditorViewport()
 	{
-		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().GetImGUIRenderEvent(), BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
+		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().ImGuiRender, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
 
 		m_viewportExtentions.push_back(MakeRef<LevelViewport>());
 		m_viewportExtentions.push_back(MakeRef<LevelHierarchy>());
 		m_viewportExtentions.push_back(MakeRef<EntityProperties>());
 		m_viewportExtentions.push_back(MakeRef<AssetLibrary>());
 		m_viewportExtentions.push_back(MakeRef<MenuBar>());
-		m_viewportExtentions.push_back(MakeRef<GameViewport>());
+		//m_viewportExtentions.push_back(MakeRef<GameViewport>());
 	}
 
 	void EditorViewport::Tick()

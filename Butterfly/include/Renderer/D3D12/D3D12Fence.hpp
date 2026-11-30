@@ -15,6 +15,7 @@ namespace Butterfly
 
 		void Signal(const D3D12CommandQueue& queue);
 		void Wait();
+		void WaitForValue(uint64_t value);
 
 		uint64_t FenceValue() const { return m_fenceValue; }
 	private:

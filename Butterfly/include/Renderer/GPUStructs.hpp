@@ -1,0 +1,103 @@
+#pragma once
+#include "Core/Common.hpp"
+
+#include "Asset/AssetTypes.hpp"
+
+namespace Butterfly
+{
+    namespace GPUStructs
+	{
+		struct FrameData
+		{
+			int MeshBuffer;
+			int NumMeshes;
+
+			int ModelBuffer;
+			int NumModels;
+
+			int LightBuffer;
+			int NumLights;
+
+			int ShadowMapBuffer;
+			int NumShadowMaps;
+
+			int MaterialBuffer;
+			int NumMaterials;
+			
+			int CameraConstantData;
+		};
+
+		struct Mesh
+		{
+			int PositionBuffer = -1;
+			int NormalBuffer = -1;
+			int TangentBuffer = -1;
+			int UVBuffer = -1;
+		};
+
+		struct Model
+		{
+			glm::mat4 ModelMatrix;
+			glm::mat4 InverseModelMatrix;
+			glm::mat4 NormalMatrix;
+
+			glm::vec4 SDFBoundsMin;
+			glm::vec4 SDFBoundsSize;
+			glm::vec4 SDFResolution;
+
+			int SDFTextureIndex;
+		};
+
+		struct CameraData
+		{
+			glm::mat4 ViewProjection;
+			glm::mat4 InverseProjection;
+			glm::mat4 InverseView;
+			glm::vec3 CameraPosition;
+			float Near;
+			float Far;
+		};
+
+		struct Light
+		{
+			uint32_t Type;
+			glm::vec3 Color;
+			glm::vec3 Position;
+			glm::vec3 Direction;
+			float Range;
+			float InnerConeAngleCos;
+			float OuterConeAngleCos;
+		};
+	}
+
+    	struct MeshObject
+	{
+		MeshAsset* Mesh;
+		glm::mat4 Transform;
+		entt::entity Entity;
+	};
+
+	struct LightObject
+	{
+		uint32_t Type;
+		glm::vec3 Color;
+		glm::vec3 Position;
+		glm::vec3 Direction;
+		float Range;
+		float InnerConeAngleCos;
+		float OuterConeAngleCos;
+
+		uint32_t ShadowResolution;
+		bool CastShadows;
+		int NumCascades;
+		std::array<float, 4> CascadeSplits = { 10, 30, 60, 90 };
+	};
+
+	struct RenderObject
+	{
+		MeshAsset* MeshAsset;
+		MeshAsset::SubMesh SubMesh;
+		entt::entity Entity;
+		int ModelDataArrayIndex;
+	};
+}

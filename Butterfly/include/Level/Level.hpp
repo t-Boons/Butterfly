@@ -4,12 +4,17 @@
 
 namespace Butterfly
 {
+	class LevelScene;
+	
 	class Level : public NonCopyableNonMoveable
 	{
 	public:
 		static std::string Serialize(const Level& level);
 		static RefPtr<Level> Deserialize(const std::string& text);
 		static RefPtr<Level> DeserializeFromFilePath(const std::filesystem::path& filePath);
+
+		Level();
+		entt::entity CreateEntity(const std::string& name = "New GameObject");
 
 		void CloneTo(Level& destination) const;
 
@@ -75,7 +80,8 @@ namespace Butterfly
 
 		std::string m_name;
 		entt::registry m_registry;
-		entt::entity m_rootEntity;
+		entt::entity m_rootEntity = entt::null;
+		RefPtr<LevelScene> m_scene;
 	};
 
 	class LevelManager : public NonCopyable
@@ -84,7 +90,6 @@ namespace Butterfly
 		LevelManager();
 
 		void Tick();
-
 
 		void SaveCurrentLevel();
 		void SetActiveLevel(const RefPtr<Level>& level);

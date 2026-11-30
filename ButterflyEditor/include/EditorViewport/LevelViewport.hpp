@@ -7,7 +7,7 @@
 namespace Butterfly
 {
 
-	class LevelViewport : public IEditorViewportExtention
+	class LevelViewport : public IEditorViewportExtention, public IViewportClient
 	{
 	public:
 		enum class ObjectMovementSpace
@@ -17,31 +17,55 @@ namespace Butterfly
 		};
 
 		LevelViewport();
+		~LevelViewport();
 
+		virtual const IScene* GetScene() const
+		{
+			return Application::Get().GetLevel().GetActiveLevel().m_scene.get();
+		}
+
+		virtual CameraData GetCamera() const
+		{
+			CameraData cameraData;
+			cameraData.ViewProjection = m_spectatorCam.GetCamera()->ViewProjectionMatrix();
+			cameraData.CameraPosition = m_spectatorCam.GetCamera()->Position();
+			cameraData.InverseView = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ViewMatrix()));
+			cameraData.InverseProjection = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ProjectionMatrix()));
+			cameraData.Near = m_spectatorCam.GetCamera()->Near();
+			cameraData.Far = m_spectatorCam.GetCamera()->Far();
+			return cameraData;
+		}
+
+		virtual RenderSettings GetSettings() const {return RenderSettings{}; }
+		virtual glm::ivec2 GetViewportSize() const {return m_viewportSize; }
+		virtual std::string GetName() const { return "Editor Viewport"; };
+
+		virtual void OnResize(const glm::ivec2& size) override;
+
+		virtual void OnPreRender() override;
+		virtual void OnPostRender() override;
 		virtual void OnTick() override;
 		virtual void OnRenderImGUI() override;
 
-		void OnResize(const ViewportResizeEvent& event);
-		void OnPrerender(const ViewportPrerenderEvent& event);
-		void RenderObjectPicker(const ViewportRenderEvent& event);
-		void OnPostRender();
+		virtual void OnImGuiUpdate() override {}
+		virtual void OnRender() override {}
+		
+
+		void RenderObjectPicker(const ViewportRenderEvent &event);
 
 	private:
 		void RenderGrid();
 		void RenderObjectHelpersImGui();
 		void RenderObjectBoundingBoxes();
 
+		glm::ivec2 m_viewportSize = {100, 100};
 
-		RefPtr<Viewport> m_viewport;
 		SpectatorCamera m_spectatorCam;
 
-		EventReceiver<ViewportResizeEvent> m_viewportResizeReceiver;
-		EventReceiver<ViewportPrerenderEvent> m_viewportPrerenderReceiver;
-		EventReceiver<> m_viewportPostRenderReceiver;
+
 		ObjectMovementSpace m_objectMovementSpace = ObjectMovementSpace::World;
 		ImGuizmo::OPERATION m_currentOperation = ImGuizmo::OPERATION::TRANSLATE;
-		uint32_t m_selectedViewType = 0;
-		EventReceiver<Level*> m_levelChangedReceiver;
+		EventReceiver<Level *> m_levelChangedReceiver;
 
 		bool m_boundingBoxesVisible = true;
 		bool m_gridVisible = true;

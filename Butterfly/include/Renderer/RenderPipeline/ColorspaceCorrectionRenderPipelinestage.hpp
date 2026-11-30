@@ -14,7 +14,7 @@ namespace Butterfly
 			Linear
 		};
 
-		virtual void OnRecordPass(const ViewportRenderEvent& ev) override;
+		virtual void OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData) override;
 
 		void SetColorSpace(ColorSpace colorSpace) { m_colorSpace = colorSpace; }
 

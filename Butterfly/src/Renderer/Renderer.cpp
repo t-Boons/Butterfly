@@ -5,24 +5,207 @@
 
 #include "Core/Application.hpp"
 #include "Renderer/D3D12Texture.hpp"
-#include "Renderer/RenderData.hpp"
 #include "Renderer/RenderPipeline/RenderPipeline.hpp"
 #include "Core/FileSystem.hpp"
 #include "Renderer/SharedRenderResources.hpp"
 
+#include "Level/Registry/TransformComponent.hpp"
+#include "Level/Registry/MeshRendererComponent.hpp"
+#include "Level/Registry/LightComponent.hpp"
+	
+#include "Level/Level.hpp"
+
+#include "Renderer/View.hpp"
+#include "Renderer/Scene.hpp"
+
+#include "Renderer/Graph/GraphBuilder.hpp"
+#include "Renderer/Graph/Graph.hpp"
+#include "Renderer/Graph/GraphTransientResourceCache.hpp"
+
 namespace Butterfly
-{
+{	
+	inline void WriteSceneDataToGPU(SceneData& sceneData, uint32_t frameIndex)
+	{
+		for(const auto& object : sceneData.Objects)
+		{
+			GPUStructs::Mesh meshData;
+			meshData.PositionBuffer = object.Mesh->GPUPositions->SRV().GetViewIndex();
+			meshData.NormalBuffer = object.Mesh->GPUNormals ? object.Mesh->GPUNormals->SRV().GetViewIndex() : -1;
+			meshData.TangentBuffer = object.Mesh->GPUTangents ? object.Mesh->GPUTangents->SRV().GetViewIndex() : -1;
+			meshData.UVBuffer = object.Mesh->GPUUVs ? object.Mesh->GPUUVs->SRV().GetViewIndex() : -1;
+			sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.push_back(meshData);
+
+			GPUStructs::Model model;
+			model.ModelMatrix = object.Transform;
+			model.InverseModelMatrix = glm::inverse(model.ModelMatrix);
+			model.NormalMatrix = glm::transpose(glm::inverse(model.ModelMatrix));
+			if (object.Mesh->GetSDF())
+			{
+				model.SDFResolution = glm::vec4(object.Mesh->GetSDF()->GetSDFResolution(), 0.0f);
+				model.SDFTextureIndex = object.Mesh->GetSDF()->GetSDFTexture()->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+				model.SDFBoundsMin = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().Min, 0.0f);
+				model.SDFBoundsSize = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().GetSize(), 0.0f);
+			}
+			else
+			{
+				model.SDFTextureIndex = -1;
+			}
+
+			sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.push_back(model);
+		}
+
+		for (const auto& light : sceneData.Lights)
+		{
+			GPUStructs::Light lightData;
+			lightData.Type = light.Type;
+			lightData.Color = light.Color;
+			lightData.Position = light.Position;
+			lightData.Direction = light.Direction;
+			lightData.Range = light.Range;
+			lightData.InnerConeAngleCos = light.InnerConeAngleCos;
+			lightData.OuterConeAngleCos = light.OuterConeAngleCos;
+			sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.push_back(lightData);
+		}
+
+		sceneData.Frames.Get(frameIndex).LightDataBuffer->Write();
+		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Write();
+		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Write();
+	}
+	
+	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex)
+	{
+		data.Clear();
+		data.FrameIndex = frameIndex;
+		SceneBuilder builder(data);
+		scene->Gather(builder);
+		WriteSceneDataToGPU(data, frameIndex);
+		data.Frames.Get(frameIndex).Materials.Validate();
+	}
+
+	inline void UpdateViewport(const IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
+	{
+		BF_PROFILE_EVENT();
+
+		if(!data.ColorTarget)
+		{
+			TextureDesc desc;
+			desc.Width = client->GetViewportSize().x;
+			desc.Height = client->GetViewportSize().y;
+			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+			data.ColorTarget = MakeRef<Texture>(desc);
+
+
+			desc.Format = DXGI_FORMAT_D32_FLOAT;
+			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
+			data.DepthTarget = MakeRef<Texture>(desc);
+		}
+
+		data.FrameIndex = frameIndex;
+		data.FenceValue = fenceValue;
+		data.Size = client->GetViewportSize();
+
+		CameraData cameraData = client->GetCamera();
+
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.ViewProjection = cameraData.ViewProjection;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.InverseProjection = cameraData.InverseProjection;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.InverseView = cameraData.InverseView;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.CameraPosition = cameraData.CameraPosition;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.Near = cameraData.Near;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Data.Far = cameraData.Far;
+		data.Frames.Get(frameIndex).CameraDataBuffer->Write();
+
+		data.ShadowMaps.Update(cameraData, sceneData);
+
+		const uint32_t numLights = sceneData.Lights.size();
+		const auto &shadowMaps = data.ShadowMaps.GetShadowMaps();
+
+		Frustum cameraFrustum = Frustum{cameraData.ViewProjection, {}};
+		cameraFrustum.UpdatePlanes();
+
+		data.CulledRenderObjects.clear();
+		data.MeshesInLevel = 0;
+
+		// Clear shadow render lists once.
+		for (int i = 0; i < numLights; ++i)
+		{
+			for (int j = 0; j < shadowMaps[i].NumSlices; ++j)
+			{
+				data.ShadowRenderObjects[i][j].clear();
+				data.ShadowLightFrustums[i][j].Projection = shadowMaps[i].LightViewProjections[j];
+				data.ShadowLightFrustums[i][j].UpdatePlanes();
+			}
+		}
+
+		for (int x = 0; x < sceneData.Objects.size(); ++x)
+		{
+			const auto &mesh = sceneData.Objects[x];
+			for (const auto &subm : mesh.Mesh->GetSubMeshes())
+			{
+				data.MeshesInLevel++;
+
+				AABB worldAABB = subm.SubBounds.Transform(mesh.Transform);
+
+				// Camera culling
+				if (worldAABB.IntersectsFrustum(cameraFrustum))
+				{
+					data.CulledRenderObjects.push_back({mesh.Mesh, subm, mesh.Entity, x});
+				}
+
+				// Shadow culling
+				for (uint32_t i = 0; i < numLights; ++i)
+				{
+					for (int j = 0; j < shadowMaps[i].NumSlices; ++j)
+					{
+						if (worldAABB.IntersectsFrustum(data.ShadowLightFrustums[i][j]))
+						{
+							data.ShadowRenderObjects[i][j].push_back({mesh.Mesh, subm, mesh.Entity, x});
+						}
+					}
+				}
+			}
+		}
+
+		auto &FrameDataBuffer = data.Frames.Get(frameIndex).FrameDataBuffer;
+
+		FrameDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumMeshes = static_cast<int>(sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.size());
+
+		FrameDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumModels = static_cast<int>(sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.size());
+
+		FrameDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumLights = static_cast<int>(sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.size());
+
+		FrameDataBuffer->Data.ShadowMapBuffer = data.ShadowMaps.SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumShadowMaps = static_cast<int>(data.ShadowMaps.GetNumShadowMaps());
+
+		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials.GetMaterialBuffer().SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials.GetNumMaterials());
+
+		FrameDataBuffer->Data.CameraConstantData = data.Frames.Get(frameIndex).CameraDataBuffer->CBV().GetViewIndex();
+
+		FrameDataBuffer->Write();
+	};
+
 	Renderer::Renderer()
 	{
 		BF_PROFILE_EVENT()
 
+		TextureDesc desc;
+		desc.Width = Application::Get().GetWindow().Width();
+		desc.Height = Application::Get().GetWindow().Height();
+		desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+		desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
+		m_outputTexture = MakeRef<Texture>(desc);
+
+		for (int i = 0; i < NUM_RENDER_BUFFERS; ++i)
+		{
+			m_fences.Get(i) = MakeRef<D3D12Fence>();
+			m_cmdList.Get(i) = MakeRef<D3D12CommandList>();
+		}
+
 		m_sharedRenderResources = MakeRef<SharedRenderResources>();
-
-		m_windowResizeReceiver.Subscribe(Application::Get().GetWindow().Events().OnWindowResize, BF_BIND_FUNC_PARAM(&Renderer::OnWindowResize));
-		m_windowRefreshReceiver.Subscribe(Application::Get().GetWindow().Events().OnWindowRefresh, BF_BIND_FUNC(&Renderer::OnWindowRefresh));
-
-		m_resizeSize = { Application::Get().GetWindow().Width(), Application::Get().GetWindow().Height() };
-		ApplyResize();
 
 		ImGui::CreateContext();
 
@@ -89,95 +272,65 @@ namespace Butterfly
 		ImGui_ImplDX12_Init(&init_info);
 	}
 
-	void Renderer::ImGUIImage(const RefPtr<Viewport>& viewport)
+	void Renderer::RegisterScene(const IScene* scene)
 	{
-		BF_PROFILE_EVENT()
-
-		ImVec2 size = ImGui::GetContentRegionAvail();
-		if (size.x < 1.0f) size.x = 1.0f;
-		if (size.y < 1.0f) size.y = 1.0f;
-
-		if (GetFrameData().Viewports.empty())
+		if (m_sceneData.find(scene) == m_sceneData.end())
 		{
-			BF_CORE_LOG_WARN("Renderer::ImGUIImage: No viewports found.");
-			return;
+			m_sceneData[scene] = MakeRef<SceneData>();
 		}
+	}
 
-		// When one of the viewports gets resized.
-		if (!viewport->HasRenderTarget() || viewport->GetRenderTarget().Width() != size.x || viewport->GetRenderTarget().Height() != size.y)
+	void Renderer::UnRegisterScene(const IScene* scene)
+	{
+		m_sceneData.erase(scene);
+	}
+
+	void Renderer::RegisterViewport(IViewportClient *client)
+	{
+		if (m_viewData.find(client) == m_viewData.end())
 		{
-			FlushRenderCommands();
-
-			viewport->m_renderTarget[viewport->m_frameIndex].reset();
-			viewport->m_depthStencil[viewport->m_frameIndex].reset();
-
-			{
-				TextureDesc desc;
-				desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-				desc.Width = size.x;
-				desc.Height = size.y;
-				desc.ViewTypes = TextureDesc::ViewType::RenderTargetable | TextureDesc::ViewType::ShaderResource;
-				desc.DebugName = "Viewport " + viewport->GetName() + " RenderTarget";
-
-				viewport->m_renderTarget[viewport->m_frameIndex] = MakeRef<Texture>(desc);
-			}
-			{
-				TextureDesc desc;
-				desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-				desc.Width = size.x;
-				desc.Height = size.y;
-				desc.ViewTypes = TextureDesc::ViewType::DepthStencilable;
-				desc.DebugName = "Viewport " + viewport->GetName() + " DepthStencil";
-
-				viewport->m_depthStencil[viewport->m_frameIndex] = MakeRef<Texture>(desc);
-			}
-			
-
-			viewport->GetEvents().OnResize.Broadcast(ViewportResizeEvent({size.x, size.y}));
+			m_viewData[client] = MakeRef<ViewData>();
 		}
+	}
 
+	void Renderer::UnRegisterViewport(IViewportClient *client)
+	{
+		m_viewData.erase(client);
+	}
 
-		ImTextureID textureID = (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(viewport->GetRenderTarget().SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
-		ImGui::Image(textureID, { size.x, size.y });
+	ViewData *Renderer::GetViewportDateTemporary(IViewportClient *client)
+	{
+		if (m_viewData.find(client) != m_viewData.end())
+		{
+			return m_viewData[client].get();
+		}
+		return nullptr;
 	}
 
 	void Renderer::Render()
 	{
 		BF_PROFILE_FRAME("Renderer::Render");
 
-		m_frameData.FrameIndex = m_frameIndex;
-		for (auto& it : m_frameData.Viewports)
+		D3D12Fence& fence = *m_fences.Get(m_frameIndex);
+		fence.Wait();
+
+		D3D12CommandList& cmdList = *m_cmdList.Get(m_frameIndex);
+		cmdList.Reset();
+
+		for (auto &[scene, data] : m_sceneData)
 		{
-			Viewport& viewport = *it;
-			viewport.m_frameIndex = m_frameIndex;
+			UpdateScene(scene, *m_sceneData[scene], m_frameIndex);
 		}
 
-		m_frameData.GetFence().Wait();
-		m_frameData.GetCmdList().Reset();
-
-		if (m_resizePending)
+		for (auto &[scene, data] : m_sceneData)
 		{
-			ApplyResize();
-		}
-
-		// Remove viewports that are no longer referenced by any other part of the application.
-		auto isDeadFunc = [](const RefPtr<Viewport>& vp) { return vp.use_count() == 1; };
-		if (std::any_of(m_frameData.Viewports.begin(), m_frameData.Viewports.end(), isDeadFunc))
-		{
-			FlushRenderCommands();
-			std::erase_if(m_frameData.Viewports, isDeadFunc);
-		}
-
-
-
-		// Clear composite render target.
-		{
-			RasterPassStartInfo info;
-			info.RenderTarget = &m_frameData.GetCompositeRenderTarget();
-			info.ClearColor = { 0.1f, 0.02f, 0.02f, 1.0f };
-			info.RenderTargetLoadOp = LoadOP::Clear;
-			m_frameData.GetCmdList().StartRenderPass(info, "Composite clear pass");
-			m_frameData.GetCmdList().EndRenderPass();
+			for (auto &[viewClient, viewData] : m_viewData)
+			{
+				if(scene == viewClient->GetScene())
+				{
+					UpdateViewport(viewClient, *viewData, *data, m_frameIndex, fence.FenceValue());
+				}
+			}
 		}
 
 		{
@@ -189,18 +342,21 @@ namespace Butterfly
 			ImGui::NewFrame();
 			ImGuizmo::BeginFrame();
 
-			m_ImGuiRenderEvent.Broadcast();
+			ImGuiRender.Broadcast();
+
+			for (auto& [client, data] : m_viewData)
+			{
+				client->OnImGuiUpdate();
+			}
 		}
 
 		{
 			BF_PROFILE_EVENT("Renderer::Render Viewports PreRender");
 
 			// Pre-render all viewports.
-			for (auto& it : m_frameData.Viewports)
+			for (auto& [client, data] : m_viewData)
 			{
-				Viewport& viewport = *it;
-				viewport.GetRenderPipeline().PreRender(ViewportPrerenderEvent{ viewport });
-				viewport.GetEvents().OnPreRender.Broadcast(ViewportPrerenderEvent{ viewport });
+				client->OnPreRender();
 			}
 		}
 
@@ -208,26 +364,23 @@ namespace Butterfly
 			BF_PROFILE_EVENT("Renderer::Render Viewports Render");
 
 			// Record all commands to render all viewports.
-			for (auto& it : m_frameData.Viewports)
+			for (auto& [client, data] : m_viewData)
 			{
-				Viewport& viewport = *it;
+				GraphBuilder builder(*data->Frames.Get(m_frameIndex).GraphResources);
 
-				GraphBuilder builder(viewport.GetGraphResources());
+				cmdList.BeginGPUMarker("Viewport " + client->GetName());
 
-				m_frameData.GetCmdList().BeginGPUMarker("Viewport " + viewport.GetName());
+				SceneData& sceneData = *m_sceneData[client->GetScene()];
+				data->Pipeline->RecordPasses(builder, sceneData, *data);
+				client->OnRender();
 
-				viewport.GetRenderPipeline().RecordPasses(ViewportRenderEvent{ builder, viewport });
-				viewport.GetEvents().OnRender.Broadcast(ViewportRenderEvent{ builder, viewport });
 
 				auto graph = builder.Create();
-				graph->Execute(m_frameData.GetCmdList());
+				graph->Execute(cmdList);
 				delete graph;
-				m_frameData.GetCmdList().EndGPUMarker();
+				cmdList.EndGPUMarker();
 
-				if (viewport.HasRenderTarget())
-				{
-					viewport.GetRenderTarget().Resource()->TransitionAll(m_frameData.GetCmdList(), D3D12_RESOURCE_STATE_GENERIC_READ);
-				}
+				data->ColorTarget->Resource()->TransitionAll(cmdList, D3D12_RESOURCE_STATE_GENERIC_READ);
 			}
 		}
 
@@ -236,31 +389,29 @@ namespace Butterfly
 			BF_PROFILE_EVENT("Renderer::Render: Render Submit");
 			ImGui::Render();
 
-			RasterPassStartInfo info;
-			info.RenderTarget = &m_frameData.GetCompositeRenderTarget();
-			info.RenderTargetLoadOp = LoadOP::Load;
-			m_frameData.GetCmdList().StartRenderPass(info, "ImGUI Pass");
-			ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), m_frameData.GetCmdList().List());
-			m_frameData.GetCmdList().EndRenderPass();
 
-			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_frameData.GetCompositeRenderTarget().Resource(), m_frameData.GetCmdList());
-			
+			RasterPassStartInfo passInfo;
+			passInfo.RenderTarget = m_outputTexture.get();
+			passInfo.RenderTargetLoadOp = LoadOP::Load;
+			cmdList.StartRenderPass(passInfo, "ImGUI Render");
+			ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.List());
+			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture->Resource(), cmdList);
 
+			cmdList.EndRenderPass();
 
-			m_frameData.GetCmdList().Close();
-			D3D12API()->Queue(QueueType::Direct)->Execute(m_frameData.GetCmdList());
-			m_frameData.GetFence().Signal(*D3D12API()->Queue(QueueType::Direct));
+			cmdList.Close();
+
+			D3D12API()->Queue(QueueType::Direct)->Execute(cmdList);
+			fence.Signal(*D3D12API()->Queue(QueueType::Direct));
 		}
 
 		{
 			BF_PROFILE_EVENT("Renderer::Render Viewports PostRender");
 
 			// Post render all viewports.
-			for (auto& it : m_frameData.Viewports)
+			for (auto& [client, data] : m_viewData)
 			{
-				Viewport& viewport = *it;
-				viewport.GetRenderPipeline().PostRender();
-				viewport.GetEvents().OnPostRender.Broadcast();
+				client->OnPostRender();
 			}
 		}
 		
@@ -280,94 +431,8 @@ namespace Butterfly
 		m_frameIndex = m_frameIndex % NUM_RENDER_BUFFERS;
 	}
 
-	RefPtr<Viewport> Renderer::CreateViewport(const std::string& name)
-	{
-		RefPtr<Viewport> viewport = MakeRef<Viewport>();
-		m_frameData.Viewports.insert(viewport);
-
-		viewport->m_viewportName = name;
-
-		for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
-		{
-			{
-				TextureDesc desc;
-				desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-				desc.Width = 1;
-				desc.Height = 1;
-				desc.ViewTypes = TextureDesc::ViewType::RenderTargetable | TextureDesc::ViewType::ShaderResource;
-				desc.DebugName = "Viewport " + viewport->GetName() + " RenderTarget";
-
-				viewport->m_renderTarget[i] = MakeRef<Texture>(desc);
-			}
-			{
-				TextureDesc desc;
-				desc.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
-				desc.Width = 1;
-				desc.Height = 1;
-				desc.ViewTypes = TextureDesc::ViewType::DepthStencilable;
-				desc.DebugName = "Viewport " + viewport->GetName() + " DepthStencil";
-
-				viewport->m_depthStencil[i] = MakeRef<Texture>(desc);
-			}
-
-			viewport->m_graphResources[i] = MakeRef<GraphTransientResourceCache>();
-		}
-
-		viewport->m_renderData = MakeRef<RenderData>();
-		viewport->m_renderPipeline = MakeRef<RenderPipeline>(*this);
-
-		return viewport;
-	}
-
-	void Renderer::FlushRenderCommands()
-	{
-		BF_PROFILE_EVENT()
-
-		for (auto& fence : m_frameData.Fence)
-		{
-			fence->SignalAndWait(*D3D12API()->Queue(QueueType::Direct));
-		}
-	}
-
-	void Renderer::OnWindowResize(const WindowResizeEvent& ev)
-	{
-		m_resizePending = true;
-		m_resizeSize = { ev.Width, ev.Height };
-	}
-
-	void Renderer::OnWindowRefresh()
-	{
-		//Render();
-	}
-
-	void Renderer::ApplyResize()
-	{
-		m_resizePending = false;
-
-		m_frameData.CmdList.fill(MakeRef<D3D12CommandList>());
-		m_frameData.Fence.fill(MakeRef<D3D12Fence>());
-		m_frameData.FrameIndex = 0;
-
-		for (uint32_t j = 0; j < NUM_RENDER_BUFFERS; j++)
-		{
-			TextureDesc desc;
-			desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-			desc.Width = static_cast<uint32_t>(m_resizeSize.x);
-			desc.Height = static_cast<uint32_t>(m_resizeSize.y);
-			desc.ViewTypes = TextureDesc::ViewType::RenderTargetable | TextureDesc::ViewType::ShaderResource;
-			desc.DebugName = "Composite Render Target:" + std::to_string(j);
-			m_frameData.CompositeRenderTarget[j] = MakeRef<Texture>(desc);
-		}
-	}
-
 	Renderer::~Renderer()
 	{
-		FlushRenderCommands();
-
-		m_frameData.CompositeRenderTarget.fill(nullptr);
-		m_frameData.CmdList.fill(nullptr);
-		m_frameData.Fence.fill(nullptr);
-
 		ImGui_ImplDX12_Shutdown();
 		ImGui_ImplGlfw_Shutdown();
 		ImGui::DestroyContext();

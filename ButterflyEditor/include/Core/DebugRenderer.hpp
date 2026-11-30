@@ -10,7 +10,7 @@ namespace Butterfly
 	class DebugRendererPipelineStage : public IRenderPipelineStage
 	{
 	public:
-		virtual void OnRecordPass(const ViewportRenderEvent& event) override;
+		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) override;
 		virtual void OnPostRender() override;
 	};
 

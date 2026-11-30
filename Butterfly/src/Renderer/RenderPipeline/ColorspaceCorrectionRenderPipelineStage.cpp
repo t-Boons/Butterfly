@@ -1,21 +1,22 @@
 #include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelineStage.hpp"
 
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
+
 namespace Butterfly
 {
-	void ColorspaceCorrectionRenderPipelineStage::OnRecordPass(const ViewportRenderEvent& ev)
+	void ColorspaceCorrectionRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		struct CCPassData
 		{
 		};
 
 		BF_PROFILE_EVENT()
-			GraphBuilder& builder = ev.Builder;
-		Viewport& viewport = ev.Viewport;
 
 		TextureDesc desc;
 		desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
-		desc.Width = viewport.Size().x;
-		desc.Height = viewport.Size().y;
+		desc.Width = viewData.Size.x;
+		desc.Height = viewData.Size.y;
 		desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::RenderTargetable;
 		desc.DebugName = "ColorCorrected_CompositeRenderTarget";
 
@@ -39,9 +40,9 @@ namespace Butterfly
 
 				list.SetGraphicsPSO(pso);
 
-				viewport.GetRenderTarget().Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+				viewData.ColorTarget->Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 				ShaderVariableBuilder(list)
-					.Add(viewport.GetRenderTarget().SRV(SRVTextureViewInfo::Texture2D()))
+					.Add(viewData.ColorTarget->SRV(SRVTextureViewInfo::Texture2D()))
 					.Add(static_cast<int>(m_colorSpace))
 					.Submit();
 
@@ -49,7 +50,7 @@ namespace Butterfly
 
 				list.EndRenderPass();
 
-				GraphicsCommands::Blit(list, *compCopy, viewport.GetRenderTarget());
+				GraphicsCommands::Blit(list, *compCopy, *viewData.ColorTarget);
 			});
 	}
 }

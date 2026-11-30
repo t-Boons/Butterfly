@@ -3,7 +3,7 @@
 
 namespace Butterfly
 {
-	void DebugRendererPipelineStage::OnRecordPass(const ViewportRenderEvent& event)
+	void DebugRendererPipelineStage::OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
 	{
 		struct DebugRendererPassData
 		{
@@ -17,7 +17,7 @@ namespace Butterfly
 		desc.DebugName = "DebugRendererVertexBuffer";
 		desc.Stride = sizeof(DebugRenderer::Vertex);
 
-		StructuredBuffer* vertexBuffer = event.Builder.CreateTransientStructuredBuffer("DebugRendererVertexBuffer", desc);
+		StructuredBuffer* vertexBuffer = builder.CreateTransientStructuredBuffer("DebugRendererVertexBuffer", desc);
 
 		const std::vector<DebugRenderer::Vertex>& vertices = EditorApplication::Get().GetDebugRenderer().m_debugVertices;
 
@@ -31,22 +31,22 @@ namespace Butterfly
 
 		vertexBuffer->Write(vertices.data(), numBytes);
 
-		DebugRendererPassData* data = event.Builder.AllocParameters<DebugRendererPassData>();
+		DebugRendererPassData* data = builder.AllocParameters<DebugRendererPassData>();
 		data->VertexBuffer = vertexBuffer;
 		data->NumVertices = static_cast<uint32_t>(vertices.size());
 
-		event.Builder.AddPass<DebugRendererPassData>("DebugRenderer", [&](const DebugRendererPassData& data, D3D12CommandList& list)
+		builder.AddPass<DebugRendererPassData>("DebugRenderer", [&](const DebugRendererPassData& data, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 
 				RasterPassStartInfo info;
-				info.RenderTarget = &event.Viewport.GetRenderTarget();
-				info.DepthStencil = &event.Viewport.GetDepthStencil();
+				info.RenderTarget = viewData.ColorTarget.get();
+				info.DepthStencil = viewData.DepthTarget.get();
 				info.DepthStencilLoadOp = LoadOP::Load;
 				info.RenderTargetLoadOp = LoadOP::Load;
 				list.StartRenderPass(info, "DebugRenderer");
 
-				list.SetViewport(RenderViewport::FromTexture(event.Viewport.GetRenderTarget()));
+				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
 				GraphicsPSOInfo psoInfo;
 				psoInfo.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_LINE;
@@ -58,7 +58,7 @@ namespace Butterfly
 				list.SetGraphicsPSO(psoInfo);
 
 				ShaderVariableBuilder(list)
-					.Add(event.Viewport.GetRenderData().CameraDataBuffer->CBV())
+					.Add(viewData.GetCameraDataBuffer()->CBV())
 					.Add(data.VertexBuffer->SRV())
 					.Submit();
 

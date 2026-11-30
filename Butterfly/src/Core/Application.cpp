@@ -26,11 +26,11 @@ namespace Butterfly
 		GraphicsAPI::Init(GraphicsAPIType::D3D12, useDebug);
 		m_window = new Window("Butterfly Renderer", 1280, 720);
 
-		m_renderer = new Renderer();
 		m_time = new Time();
-		m_level = new LevelManager();
 		m_jobSystem = new JobSystem();
 		m_assetManager = new AssetManager();
+		m_renderer = new Renderer();
+		m_level = new LevelManager();
 
 		m_input = new Input();
 		m_input->Init(m_window);

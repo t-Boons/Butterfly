@@ -12,6 +12,6 @@ namespace Butterfly
 	class ShadowRenderPipelineStage : public IRenderPipelineStage
 	{
 	public:
-		virtual void OnRecordPass(const ViewportRenderEvent& ev) override;
+		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) override;
 	};
 }

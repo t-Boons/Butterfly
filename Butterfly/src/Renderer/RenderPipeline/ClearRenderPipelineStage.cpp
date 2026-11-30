@@ -1,20 +1,23 @@
 #include "Renderer/RenderPipeline/ClearRenderPipelineStage.hpp"
 
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
+
 namespace Butterfly
 {
-	void ClearRenderPipelineStage::OnRecordPass(const ViewportRenderEvent& ev)
+	void ClearRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		struct ClearParams
 		{
 		};
-		const auto params = ev.Builder.AllocParameters<ClearParams>();
+		const auto params = builder.AllocParameters<ClearParams>();
 
-		ev.Builder.AddPass<ClearParams>("Clear Composite Render Target",
+		builder.AddPass<ClearParams>("Clear Composite Render Target",
 			[&](const ClearParams& params, D3D12CommandList& list)
 			{
 				RasterPassStartInfo info;
-				info.RenderTarget = &ev.Viewport.GetRenderTarget();
-				info.DepthStencil = &ev.Viewport.GetDepthStencil();
+				info.RenderTarget = viewData.ColorTarget.get();
+				info.DepthStencil = viewData.DepthTarget.get();
 				info.ClearColor = m_clearColor;
 				info.DepthValue = 1.0f;
 				info.DepthStencilLoadOp = LoadOP::Clear;

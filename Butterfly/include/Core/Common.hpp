@@ -57,7 +57,11 @@
         p = nullptr;    \
     }}
 
-#define NUM_RENDER_BUFFERS 3
+#define NUM_RENDER_BUFFERS 2
+#define MAX_CASCADES 4
+#define CUBEMAP_SLICES 6
+#define MAX_LIGHTS 8
+#define MAX_SHADOW_MAPS MAX_LIGHTS
 
 namespace Butterfly
 {
@@ -102,4 +106,24 @@ namespace Butterfly
     {
         return std::dynamic_pointer_cast<T>(std::forward<Args>(args)...);
     }
+
+    template <typename T>
+    class PerFrame
+    {
+    public:
+        T& Get(uint32_t index)
+        {
+            BF_CORE_ASSERT(index < NUM_RENDER_BUFFERS, "Index out of bounds");
+            return data[index];
+        }
+
+        const T& Get(uint32_t index) const
+        {
+            BF_CORE_ASSERT(index < NUM_RENDER_BUFFERS, "Index out of bounds");
+            return data[index];
+        }
+
+    private:
+        T data[NUM_RENDER_BUFFERS];
+    };
 }

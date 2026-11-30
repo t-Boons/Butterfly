@@ -44,6 +44,7 @@ namespace Butterfly
 		
 		IApplicationExtention* m_applicationExtention;
 
+
 		Window* m_window;
 		Renderer* m_renderer;
 		Time* m_time;

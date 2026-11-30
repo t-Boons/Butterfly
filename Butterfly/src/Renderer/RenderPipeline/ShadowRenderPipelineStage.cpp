@@ -2,21 +2,21 @@
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 #include "Renderer/RenderIncludes.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Renderer/RenderData.hpp"
+#include "Renderer/ShadowMap.hpp"
+
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 namespace Butterfly
 {
-	void ShadowRenderPipelineStage::OnRecordPass(const ViewportRenderEvent& ev)
+	void ShadowRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
-		GraphBuilder& builder = ev.Builder;
-		Viewport& viewport = ev.Viewport;
-
 		ShadowMapPass* params = builder.AllocParameters<ShadowMapPass>();
 
 		builder.AddPass<ShadowMapPass>("ShadowMap",
-			[viewport, this](const ShadowMapPass& params, D3D12CommandList& list)
+			[&viewData, &sceneData, this](const ShadowMapPass& params, D3D12CommandList& list)
 			{
-				const std::array<ShadowMap, MAX_SHADOW_MAPS>& shadowMaps = viewport.GetRenderData().ShadowMaps.GetShadowMaps();
+				const std::array<ShadowMap, MAX_SHADOW_MAPS>& shadowMaps = viewData.ShadowMaps.GetShadowMaps();
 				const auto& firstValidShadow = std::find_if(shadowMaps.begin(), shadowMaps.end(), [](const ShadowMap& l) { return l.ShadowMapTexture != nullptr; });
 				if (firstValidShadow == shadowMaps.end())
 				{
@@ -55,19 +55,18 @@ namespace Butterfly
 						list.ClearDepthStencilTarget(*shadowMap.ShadowMapTexture, 1.0f, 0, slice);
 
 
-						for (const auto& renderObject : viewport.GetRenderData().ShadowRenderObjects[shadowMapIndex][slice])
+						for (const auto& renderObject : viewData.ShadowRenderObjects[shadowMapIndex][slice])
 						{
-							AssetManager& as = Application::Get().GetAssetManager();
-							MeshAsset* mesh = as.Resolve<MeshAsset>(renderObject.MeshAsset);
+							MeshAsset* mesh = renderObject.MeshAsset;
 
 							list.SetIndexBuffer(*mesh->GPUIndices);
 
 							ShaderVariableBuilder(list)
 								.Add(mesh->GPUPositions->SRV())
-								.Add(viewport.GetRenderData().CameraDataBuffer->CBV())
-								.Add(viewport.GetRenderData().ShadowMaps.SRV())
+								.Add(viewData.GetCameraDataBuffer()->CBV())
+								.Add(viewData.ShadowMaps.SRV())
 								.Add(shadowMapIndex)
-								.Add(viewport.GetRenderData().ModelDataBuffer->SRV())
+								.Add(sceneData.GetModelDataBuffer().SRV())
 								.Add(renderObject.ModelDataArrayIndex)
 								.Add(slice)
 								.Submit();

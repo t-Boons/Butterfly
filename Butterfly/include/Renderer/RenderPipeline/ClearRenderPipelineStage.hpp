@@ -10,7 +10,7 @@ namespace Butterfly
 	class ClearRenderPipelineStage : public IRenderPipelineStage
 	{
 	public:
-		virtual void OnRecordPass(const ViewportRenderEvent& ev) override;
+		virtual void OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData) override;
 
 		void SetClearColor(const glm::vec4& color) { m_clearColor = color; }
 

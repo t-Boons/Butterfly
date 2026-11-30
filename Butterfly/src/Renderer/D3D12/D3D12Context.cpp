@@ -4,6 +4,8 @@
 #include "Renderer/D3D12/D3D12Resource.hpp"
 #include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
 #include "Renderer/D3D12/D3D12Fence.hpp"
+#include "Renderer/D3D12/D3D12View.hpp"
+#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
 
 namespace Butterfly
 {
@@ -48,7 +50,7 @@ namespace Butterfly
 
 		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
 		{
-			FREE(m_renderTargets[i]);
+			FREE(m_backBufferResources[i]);
 		}
 
 		m_width = width;
@@ -66,15 +68,28 @@ namespace Butterfly
 			ID3D12Resource2* renderTarget;
 			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
 
-			m_renderTargets[i] = new D3D12Resource(D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
+			m_backBufferResources[i] = new D3D12Resource(D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
 				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
 				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
 				.FromSwapchain(renderTarget, D3D12_RESOURCE_STATE_PRESENT));
+
+				
+
+			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
+			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+			rtvDesc.Texture2D.MipSlice = 0;
+			m_backBufferRTV[i] = MakeRef<RenderTargetView>(*m_backBufferResources[i], rtvDesc);
 		}
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 
 		BF_CORE_LOG_INFO("Resized RenderContext window to: %u x %u", width, height);
+	}
+
+	RenderTargetView& RenderContext::GetBackBufferRTV()
+	{
+		return *m_backBufferRTV[m_backBufferIndex];
 	}
 
 	void RenderContext::CreateContext()
@@ -113,11 +128,17 @@ namespace Butterfly
 			ID3D12Resource2* renderTarget;
 			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
 
-			m_renderTargets[i] = new D3D12Resource(
+			m_backBufferResources[i] = new D3D12Resource(
 				D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
 				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
 				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
 				.FromSwapchain(renderTarget, D3D12_RESOURCE_STATE_PRESENT));
+
+			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
+			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
+			rtvDesc.Texture2D.MipSlice = 0;
+			m_backBufferRTV[i] = MakeRef<RenderTargetView>(*m_backBufferResources[i], rtvDesc);
 		}
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	}
@@ -133,7 +154,7 @@ namespace Butterfly
 
 			for (uint32_t i = 0; i < BUFFER_COUNT; i++)
 			{
-				FREE(m_renderTargets[i]);
+				FREE(m_backBufferResources[i]);
 				FREE(m_swapchainCmdList[i]);
 			}
 
@@ -152,7 +173,7 @@ namespace Butterfly
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 
-		D3D12Resource& backBuffer = *m_renderTargets[m_backBufferIndex];
+		D3D12Resource& backBuffer = *m_backBufferResources[m_backBufferIndex];
 
 		// Record copy.
 		{

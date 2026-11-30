@@ -75,6 +75,11 @@ namespace Butterfly
 			m_buffer->Write(Data.data(), static_cast<uint32_t>(Data.size() * sizeof(T)), 0);
 		}
 
+		void Clear()
+		{
+			Data.clear();
+		}
+
 		std::vector<T> Data;
 
 	private:

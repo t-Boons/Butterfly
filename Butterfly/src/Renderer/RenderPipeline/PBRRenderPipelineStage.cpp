@@ -1,6 +1,5 @@
 #include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Renderer/RenderData.hpp"
 
 #include "Level/Level.hpp"
 #include "Level/Registry/MeshRendererComponent.hpp"
@@ -8,11 +7,13 @@
 #include "Asset/AssetManager.hpp"
 #include "Renderer/Camera.hpp"
 #include "Renderer/Material.hpp"
-#include "Renderer/Light.hpp"
 #include "Renderer/SharedRenderResources.hpp"
 
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
+
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 namespace Butterfly
 {
@@ -21,10 +22,8 @@ namespace Butterfly
 
 	}
 
-	void PBRRenderPipelineStage::OnRecordPass(const ViewportRenderEvent& ev)
+	void PBRRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
-		GraphBuilder& builder = ev.Builder;
-		Viewport& viewport = ev.Viewport;
 		struct ForwardRenderer {};
 		ForwardRenderer* params = builder.AllocParameters<ForwardRenderer>();
 
@@ -42,13 +41,13 @@ namespace Butterfly
 		}
 
 		builder.AddPass<ForwardRenderer>("Forward Model",
-			[this, viewport, skyboxTextureViewIndex, irradianceTextureViewIndex, prefilterTextureViewIndex](const ForwardRenderer& params, D3D12CommandList& list)
+			[this, viewData, sceneData, skyboxTextureViewIndex, irradianceTextureViewIndex, prefilterTextureViewIndex](const ForwardRenderer& params, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 
 				RasterPassStartInfo info;
-				info.RenderTarget = &viewport.GetRenderTarget();
-				info.DepthStencil = &viewport.GetDepthStencil();
+				info.RenderTarget = viewData.ColorTarget.get();
+				info.DepthStencil = viewData.DepthTarget.get();
 				info.RenderTargetLoadOp = LoadOP::Load;
 				info.DepthStencilLoadOp = LoadOP::Load;
 
@@ -99,19 +98,18 @@ namespace Butterfly
 				}
 
 				uint32_t entityIndex = 0;
-				for (const RenderObject& renderObject : viewport.GetRenderData().CulledRenderObjects)
+				for (const RenderObject& renderObject : viewData.CulledRenderObjects)
 				{
-					AssetManager& as = Application::Get().GetAssetManager();
-					MeshAsset* mesh = as.Resolve<MeshAsset>(renderObject.MeshAsset);
+					MeshAsset* mesh = renderObject.MeshAsset;
 
 					list.SetIndexBuffer(*mesh->GPUIndices);
 
 					ShaderVariableBuilder(list)
-					.Add(viewport.GetRenderData().FrameDataBuffer->CBV())
+					.Add(viewData.GetFrameDataBuffer()->CBV())
 
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(renderObject.ModelDataArrayIndex)
-					.Add(viewport.GetRenderData().Materials.GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
+					.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
 
 					.Add(skyboxTextureViewIndex)
 					.Add(irradianceTextureViewIndex)

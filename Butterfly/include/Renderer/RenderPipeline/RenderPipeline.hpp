@@ -4,20 +4,22 @@
 
 namespace Butterfly
 {
-	class ViewportRenderEvent;
+	class GraphBuilder;
+	class SceneData;
+	class ViewData;
 
 	class IRenderPipelineStage
 	{
 	public:
-		virtual void OnPreRender(const ViewportPrerenderEvent& ev) {}
-		virtual void OnRecordPass(const ViewportRenderEvent& ev) = 0;
+		virtual void OnPreRender() {}
+		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) = 0;
 		virtual void OnPostRender() {}
 	};
 
 	class RenderPipeline
 	{
 	public:
-		RenderPipeline(Renderer& renderer);
+		RenderPipeline();
 
 		template<typename T>
 		T& RegisterStage()
@@ -45,8 +47,8 @@ namespace Butterfly
 			return nullptr;
 		}
 
-		void PreRender(const ViewportPrerenderEvent& ev);
-		void RecordPasses(const ViewportRenderEvent& ev);
+		void PreRender();
+		void RecordPasses(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData);
 		void PostRender();
 
 		void ClearStages();
@@ -54,6 +56,5 @@ namespace Butterfly
 
 	private:
 		std::vector<RefPtr<IRenderPipelineStage>> m_renderPipelineStages;
-		Renderer& m_renderer;
 	};
 }

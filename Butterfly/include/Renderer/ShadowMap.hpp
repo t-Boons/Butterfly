@@ -3,8 +3,6 @@
 #include "Level/Registry/LightComponent.hpp"
 #include "Renderer/RenderIncludes.hpp"
 
-#define MAX_SHADOW_MAPS 16
-
 namespace Butterfly
 {
 
@@ -29,8 +27,8 @@ namespace Butterfly
 		float Resolution = 0.0f;
 	};
 
-
-	class Viewport;
+	class SceneData;
+	class CameraData;
 	class StructuredBuffer;
 	class ShaderResourceView;
 	class ShadowMapBuffer
@@ -38,7 +36,7 @@ namespace Butterfly
 	public:
 		ShadowMapBuffer();
 
-		void Update(const Viewport& viewport);
+		void Update(const CameraData& cam, const SceneData& sceneData);
 
 		const ShaderResourceView& SRV() const;
 		const std::array<ShadowMap, MAX_SHADOW_MAPS>& GetShadowMaps() const { return m_shadowMaps; }

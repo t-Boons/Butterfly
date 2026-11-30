@@ -50,39 +50,6 @@ namespace Butterfly
 			{
 				if (ImGui::BeginMenu("ColorSpace"))
 				{
-					if (ImGui::MenuItem("SRGB"))
-					{
-						for (auto& viewport : Application::Get().GetRenderer().GetAllViewports())
-						{
-							if (ColorspaceCorrectionRenderPipelineStage* stage = viewport->GetRenderPipeline().TryGetStage<ColorspaceCorrectionRenderPipelineStage>())
-							{
-								stage->SetColorSpace(ColorspaceCorrectionRenderPipelineStage::ColorSpace::SRGB);
-							}
-						}
-					}
-
-					if (ImGui::MenuItem("GammaApproximation"))
-					{
-						for (auto& viewport : Application::Get().GetRenderer().GetAllViewports())
-						{
-							if (ColorspaceCorrectionRenderPipelineStage* stage = viewport->GetRenderPipeline().TryGetStage<ColorspaceCorrectionRenderPipelineStage>())
-							{
-								stage->SetColorSpace(ColorspaceCorrectionRenderPipelineStage::ColorSpace::GammaApprox);
-							}
-						}
-					}
-
-					if (ImGui::MenuItem("Linear"))
-					{
-						for (auto& viewport : Application::Get().GetRenderer().GetAllViewports())
-						{
-							if (ColorspaceCorrectionRenderPipelineStage* stage = viewport->GetRenderPipeline().TryGetStage<ColorspaceCorrectionRenderPipelineStage>())
-							{
-								stage->SetColorSpace(ColorspaceCorrectionRenderPipelineStage::ColorSpace::Linear);
-							}
-						}
-					}
-
 					ImGui::EndMenu();
 				}
 

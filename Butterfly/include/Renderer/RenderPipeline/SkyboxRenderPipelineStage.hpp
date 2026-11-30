@@ -30,7 +30,7 @@ namespace Butterfly
 	class SkyboxRenderPipelineStage : public IRenderPipelineStage
 	{
 	public:
-		virtual void OnRecordPass(const ViewportRenderEvent& ev) override;
+		virtual void OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData) override;
 
 		void Update(const SkyboxComponent* component);
 	private:

@@ -3,13 +3,15 @@
 #include "Level/Registry/TransformComponent.hpp"
 #include "Renderer/RenderIncludes.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Renderer/RenderData.hpp"
+
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 namespace Butterfly
 {
 	namespace Utils
 	{
-		TextureDesc ShadowMapTextureDesc(int size, const std::string& name, LightType type)
+		TextureDesc ShadowMapTextureDesc(int size, const std::string& name, uint32_t type)
 		{
 			TextureDesc desc;
 			desc.Width = size;
@@ -18,17 +20,17 @@ namespace Butterfly
 			desc.ViewTypes = TextureDesc::ViewType::DepthStencilable | TextureDesc::ViewType::ShaderResource;
 			desc.DebugName = name;
 
-			if (type == LightType::Directional)
+			if (type == static_cast<uint32_t>(LightType::Directional))
 			{
 				desc.ArraySize = MAX_CASCADES;
 			}
 
-			if (type == LightType::Point)
+			if (type == static_cast<uint32_t>(LightType::Point))
 			{
 				desc.ArraySize = CUBEMAP_SLICES;
 			}
 
-			if (type == LightType::Spot)
+			if (type == static_cast<uint32_t>(LightType::Spot))
 			{
 				desc.ArraySize = 1;
 			}
@@ -108,23 +110,23 @@ namespace Butterfly
 		}
 
 
-		void ToGPUShadowMap(const ShadowMap& shadowMap, GPUShadowMap& gpuShadowMap, LightType type)
+		void ToGPUShadowMap(const ShadowMap& shadowMap, GPUShadowMap& gpuShadowMap, uint32_t type)
 		{
 			gpuShadowMap.NumSlices = shadowMap.NumSlices;
 			gpuShadowMap.Resolution = shadowMap.Resolution;
 
 			SRVTextureViewInfo srvInfo;
-			if (type == LightType::Directional)
+			if (type == static_cast<uint32_t>(LightType::Directional))
 			{
 				srvInfo.Type = TextureUsage::Texture2DArray;
 			}
 
-			if (type == LightType::Point)
+			if (type == static_cast<uint32_t>(LightType::Point))
 			{
 				srvInfo.Type = TextureUsage::Cubemap;
 			}
 
-			if (type == LightType::Spot)
+			if (type == static_cast<uint32_t>(LightType::Spot))
 			{
 				srvInfo.Type = TextureUsage::Texture2D;
 			}
@@ -146,41 +148,40 @@ namespace Butterfly
 		m_gpuShadowMapsBuffer = MakeRef<StructuredBuffer>(desc);
 	}
 
-	void ShadowMapBuffer::Update(const Viewport& viewport)
+	void ShadowMapBuffer::Update(const CameraData& cam, const SceneData& sceneData)
 	{
 		BF_PROFILE_EVENT()
 
-		std::vector<LightType> lightTypes;
+		std::vector<uint32_t> lightTypes;
 		lightTypes.reserve(MAX_SHADOW_MAPS);
 		uint32_t entityIndex = 0;
-		for (const auto& [entity, lightComponent, transform] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent>().each())
+		for(const auto& light : sceneData.Lights)
 		{
 			ShadowMap& shadow = m_shadowMaps[entityIndex];
-			lightTypes.push_back(lightComponent.GetType());
+			lightTypes.push_back(light.Type);
 			entityIndex++;
 
-			shadow.Resolution = static_cast<float>(lightComponent.GetShadowMapResolution());
+			shadow.Resolution = static_cast<float>(light.ShadowResolution);
 
-			if (lightComponent.GetCastShadows())
+			if (light.CastShadows)
 			{
-				if (lightComponent.GetType() == LightType::Directional)
+				if (light.Type == static_cast<uint32_t>(LightType::Directional))
 				{
-					shadow.NumSlices = lightComponent.GetNumCascades();
-					shadow.CascadeSplits = lightComponent.GetCascadeSplits();
+					shadow.NumSlices = light.NumCascades;
+					shadow.CascadeSplits = light.CascadeSplits;
 
-					const auto& cam = viewport.GetRenderData().CurrentCameraData;
 					const auto corners = Utils::GetFrustumCorners(cam.ViewProjection);
-					Utils::GetCascadeSplitDirectionalLight(lightComponent.GetCascadeSplits(), corners, cam.Near, cam.Far, transform.GetForward(), lightComponent.GetShadowMapResolution(),
+					Utils::GetCascadeSplitDirectionalLight(light.CascadeSplits, corners, cam.Near, cam.Far, light.Direction, light.ShadowResolution,
 						shadow.LightViewProjections, shadow.TexelSizes);
 
 				}
-				else if (lightComponent.GetType() == LightType::Point)
+				else if (light.Type == static_cast<uint32_t>(LightType::Point))
 				{
 					shadow.NumSlices = CUBEMAP_SLICES;
 
-					const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, lightComponent.GetRange());
+					const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.Range);
 
-					const glm::vec3& p = transform.GetPosition();
+					const glm::vec3& p = light.Position;
 					shadow.LightViewProjections[0] = shadowProj * glm::lookAt(p, p + glm::vec3(1, 0, 0), glm::vec3(0, 1, 0));
 					shadow.LightViewProjections[1] = shadowProj * glm::lookAt(p, p + glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0));
 					shadow.LightViewProjections[2] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 1, 0), glm::vec3(0, 0, -1));
@@ -188,19 +189,19 @@ namespace Butterfly
 					shadow.LightViewProjections[4] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 0, 1), glm::vec3(0, 1, 0));
 					shadow.LightViewProjections[5] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 0, -1), glm::vec3(0, 1, 0));
 				}
-				else if (lightComponent.GetType() == LightType::Spot)
+				else if (light.Type == static_cast<uint32_t>(LightType::Spot))
 				{
 					shadow.NumSlices = 1;
 
-					float deg = glm::min(lightComponent.GetOuterConeAngle(), 175.0f);
-					const glm::mat4 shadowProj = glm::perspective(glm::radians(deg), 1.0f, 0.1f, lightComponent.GetRange());
-					shadow.LightViewProjections[0] = shadowProj * glm::lookAt(transform.GetPosition(), transform.GetPosition() + transform.GetForward(), glm::vec3(0.0f, 1.0f, 0.0f));
+					float deg = glm::min(light.OuterConeAngleCos, 175.0f);
+					const glm::mat4 shadowProj = glm::perspective(glm::radians(deg), 1.0f, 0.1f, light.Range);
+					shadow.LightViewProjections[0] = shadowProj * glm::lookAt(light.Position, light.Position + light.Direction, glm::vec3(0.0f, 1.0f, 0.0f));
 				}
 
 
 				if (!shadow.ShadowMapTexture || shadow.NumSlices != shadow.ShadowMapTexture->ArraySize() || shadow.Resolution != shadow.ShadowMapTexture->Width())
 				{
-					shadow.ShadowMapTexture = MakeRef<Texture>(Utils::ShadowMapTextureDesc(static_cast<int>(shadow.Resolution), "ShadowMap", lightComponent.GetType()));
+					shadow.ShadowMapTexture = MakeRef<Texture>(Utils::ShadowMapTextureDesc(static_cast<int>(shadow.Resolution), "ShadowMap", light.Type));
 				}
 			}
 			else
