@@ -8,12 +8,6 @@
 
 namespace Butterfly
 {
-	struct ObjectPickerPassData
-	{
-		Texture* DepthStencil;
-		Texture* RenderTarget;
-	};
-
 	glm::ivec2 WorldToViewport(const glm::vec3& worldPos, const glm::mat4& viewProjection, const glm::ivec2& viewportSize)
 	{
 		glm::vec4 clipSpacePos = viewProjection * glm::vec4(worldPos, 1.0f);
@@ -27,9 +21,15 @@ namespace Butterfly
 	class ObjectPickerRenderPipelineStage
 	{
 	public:
-		void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData, PerFrame<RefPtr<TextureReadback>>& objectPickerReadbacks)
+		static void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData, TextureReadback& objectPickerReadback)
 		{
 			BF_PROFILE_EVENT()
+
+			struct ObjectPickerPassData
+			{
+				Texture* DepthStencil;
+				Texture* RenderTarget;
+			};
 
 			ObjectPickerPassData* params = builder.AllocParameters<ObjectPickerPassData>();
 
@@ -83,34 +83,44 @@ namespace Butterfly
 						list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 					}
 
-					objectPickerReadbacks.Get(viewData.FrameIndex)->Readback(list, *data.RenderTarget);
+					objectPickerReadback.Readback(list, *data.RenderTarget);
 
 					list.EndRenderPass();
 				});
 		}
 	};
 
+	void LevelViewport::OnRender(GraphBuilder& builder, ViewRenderContext& context)
+	{
+		BF_PROFILE_EVENT()
+		ObjectPickerRenderPipelineStage::AddPass(builder, context.SceneData, context.ViewData, *m_objectPickerReadback);
+	}
 
 	LevelViewport::LevelViewport()
 	{
 		Application::Get().GetRenderer().RegisterViewport(this);
+		Application::Get().GetRenderer().RegisterRendererExtention(this);
+
+		m_objectPickerReadback = MakeRef<TextureReadback>();
 	}
 
 	LevelViewport::~LevelViewport()
 	{
 		Application::Get().GetRenderer().UnRegisterViewport(this);
+		Application::Get().GetRenderer().UnRegisterRendererExtention(this);
 	}
 
-	void LevelViewport::OnPostRender()
-	{
-		BF_PROFILE_EVENT();
-	}
-		
 	void LevelViewport::OnTick()
 	{
 		BF_PROFILE_EVENT()
 
 		m_spectatorCam.Tick(Application::Get().GetInput(), Application::Get().GetTime().DeltaTime());
+		m_cameraData.ViewProjection = m_spectatorCam.GetCamera()->ViewProjectionMatrix();
+		m_cameraData.CameraPosition = m_spectatorCam.GetCamera()->Position();
+		m_cameraData.InverseView = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ViewMatrix()));
+		m_cameraData.InverseProjection = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ProjectionMatrix()));
+		m_cameraData.Near = m_spectatorCam.GetCamera()->Near();
+		m_cameraData.Far = m_spectatorCam.GetCamera()->Far();
 	}
 
 	void LevelViewport::RenderGrid()
@@ -202,11 +212,6 @@ namespace Butterfly
 		auto p = m_spectatorCam.GetCamera()->Projection();
 		p.AspectRatio = static_cast<float>(size.x) / static_cast<float>(size.y);
 		m_spectatorCam.GetCamera()->SetProjection(p);
-	}
-
-	void LevelViewport::OnPreRender()
-	{
-		BF_PROFILE_EVENT()
 	}
 
 	void LevelViewport::OnRenderImGUI()
@@ -405,18 +410,20 @@ namespace Butterfly
 		const glm::uvec2 readPixelPos = glm::uvec2(relativePos.x, relativePos.y);
 		const bool readbackPixelInRange = readPixelPos.x >= 0 && readPixelPos.y >= 0 && readPixelPos.x < GetViewportSize().x && readPixelPos.y < GetViewportSize().y;
 
-		/*
-		ObjectPickerRenderPipelineStage* objectPickerStage = viewInfo->Pipeline->TryGetStage<ObjectPickerRenderPipelineStage>();
-		if (objectPickerStage && readbackPixelInRange)
+		if (readbackPixelInRange)
 		{
-			const uint64_t fenceValue = viewInfo->FenceValue;
+
+			if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGuizmo::IsOver() && !hoveringToolbar)
+			{
+				m_objectPickerReadback->RequestPixel(readPixelPos);
+			}
 
 			uint32_t readbackID = 0;
-			const bool result = objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->TryGetResult(fenceValue, readbackID);
+			const bool result = m_objectPickerReadback->TryGetResult(readbackID);
 
 			if (result)
 			{
-				objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->Flush();
+				BF_LOG_INFO("Readback ID: %u", readbackID);
 
 				if (readbackID > 0)
 				{
@@ -432,13 +439,7 @@ namespace Butterfly
 					EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 				}
 			}
-
-
-			if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGuizmo::IsOver() && !hoveringToolbar)
-			{
-				objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->RequestPixel(readPixelPos);
-			}
-		}*/
+		}
 		ImGui::PopStyleVar(2);
 		ImGui::End();
 	}

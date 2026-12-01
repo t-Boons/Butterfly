@@ -23,7 +23,7 @@ namespace Butterfly
 		Texture* compCopy = builder.CreateTransientTexture("CompositeRenderTarget", desc);
 
 		CCPassData* data = builder.AllocParameters<CCPassData>();
-		builder.AddPass<CCPassData>("ColorspaceCorrectionPass", [&, compCopy](const CCPassData& data, D3D12CommandList& list)
+		builder.AddPass<CCPassData>("ColorspaceCorrectionPass", [colorSpace, &viewData, compCopy](const CCPassData& data, D3D12CommandList& list)
 			{
 				RasterPassStartInfo info;
 				info.RenderTargetLoadOp = LoadOP::Load;

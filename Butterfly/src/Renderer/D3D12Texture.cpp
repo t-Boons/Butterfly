@@ -5,6 +5,7 @@
 #include "Renderer/D3D12/D3D12Resource.hpp"
 #include "Renderer/D3D12/D3D12View.hpp"
 #include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
+#include "Renderer/D3D12/D3D12CommandQueue.hpp"
 
 namespace Butterfly
 {
@@ -403,37 +404,25 @@ namespace Butterfly
 
 	bool TextureReadback::RequestPixel(const glm::uvec2& pixel)
 	{
-		if (m_hasRequest || m_waitingForResult)
+		if(m_state != State::Idle)
 		{
 			return false;
 		}
 
 		m_requestedPixel = pixel;
-		m_hasRequest = true;
+		m_state = State::Requested;
 		return true;
 	}
 
-	void TextureReadback::SetFenceValue(uint64_t fenceValue)
+	bool TextureReadback::TryGetResult(uint32_t& out)
 	{
-		if (!m_copyRecorded)
+		if(m_state != State::InFlight)
 		{
-			return;
+			return false;
 		}
 
-		m_fenceValue = fenceValue;
-		m_waitingForResult = true;
-		m_copyRecorded = false;
-	}
-
-	void TextureReadback::Flush()
-	{
-		m_waitingForResult = false;
-		m_copyRecorded = false;
-	}
-
-	bool TextureReadback::TryGetResult(uint64_t completedFenceValue, uint32_t& out)
-	{
-		if (!m_waitingForResult || completedFenceValue < m_fenceValue)
+		const uint64_t completedFenceValue = D3D12API()->Queue(QueueType::Direct).GetCompletedFenceValue();
+		if(completedFenceValue < m_fenceValue)
 		{
 			return false;
 		}
@@ -446,31 +435,30 @@ namespace Butterfly
 		D3D12_RANGE writtenRange{ 0, 0 };
 		m_readbackBuffer->HWResource()->Unmap(0, &writtenRange);
 
-		m_waitingForResult = false;
-		m_hasRequest = false;
+		m_state = State::Idle;
 		return true;
 	}
 
 	bool TextureReadback::Readback(D3D12CommandList& list, Texture& texture)
 	{
-		if (!m_hasRequest)
+		if(m_state != State::Requested)
 		{
 			return false;
 		}
+
+		m_fenceValue = D3D12API()->Queue(QueueType::Direct).GetLastSignaledValue() + 1;
 
 		// Cancel the request if it is out of bounds.
 		if (m_requestedPixel.x >= texture.Width() || m_requestedPixel.y >= texture.Height())
 		{
 			BF_CORE_LOG_WARN("Requested pixel (%d, %d) is out of bounds for texture of size (%d, %d). Cancelling readback request.", m_requestedPixel.x, m_requestedPixel.y, texture.Width(), texture.Height());
-			m_hasRequest = false;
-			m_waitingForResult = false;
+			m_state = State::Idle;
 			return false;
 		}
 
 		D3D12Resource& src = texture.Resource();
 
 		src.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
-
 
 		D3D12_TEXTURE_COPY_LOCATION source{};
 		source.pResource = src.HWResource();
@@ -497,7 +485,8 @@ namespace Butterfly
 
 		list.List()->CopyTextureRegion(&destination, 0, 0, 0, &source, &sourceBox);
 
-		m_copyRecorded = true;
+		m_state = State::InFlight;
+
 		return true;
 	}
 }

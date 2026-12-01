@@ -13,8 +13,10 @@ namespace Butterfly
 {
     struct RenderSettings
     {
+        glm::vec4 BackgroundColor = glm::vec4{ 0.11f, 0.09f, 0.07f, 1.0f };
         bool ShouldBeRendered = true;
         ColorSpace ColorSpace = ColorSpace::SRGB;
+        bool DrawDebugLines = false;
     };
 
     struct CameraData
@@ -69,10 +71,8 @@ namespace Butterfly
         virtual CameraData GetCamera() const = 0;
         virtual RenderSettings GetSettings() const = 0;
         virtual glm::ivec2 GetViewportSize() const = 0;
-        virtual void OnResize(const glm::ivec2 &size) = 0;
         virtual std::string GetName() const = 0;
-        virtual void OnPreRender() = 0;
-        virtual void OnPostRender() = 0;
-        virtual void OnRender() = 0;
+
+        virtual void OnResize(const glm::ivec2 &size) {}
     };
 }

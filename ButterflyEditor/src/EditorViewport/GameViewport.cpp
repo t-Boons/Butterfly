@@ -15,7 +15,7 @@ namespace Butterfly
 		Application::Get().GetRenderer().UnRegisterViewport(this);
 	}
 
-	void GameViewport::OnImGuiUpdate()
+	void GameViewport::OnRenderImGUI()
 	{
 		BF_PROFILE_EVENT()
 

@@ -156,19 +156,15 @@ namespace Butterfly
 		bool Readback(D3D12CommandList& list, Texture& texture);
 		bool RequestPixel(const glm::uvec2& pixel);
 
-		void SetFenceValue(uint64_t fenceValue);
+		bool TryGetResult(uint32_t& outValue);
 
-		bool TryGetResult(uint64_t fenceValue, uint32_t& outValue);
-
-		void Flush();
+		enum class State { Idle, Requested, InFlight };
 
 	private:
+		State m_state = State::Idle;
 		D3D12Resource* m_readbackBuffer = nullptr;
-		uint64_t m_fenceValue = 0;
-
-		bool m_hasRequest = false;
-		bool m_waitingForResult = false;
-		bool m_copyRecorded = false;
 		glm::uvec2 m_requestedPixel;
+		uint32_t m_outValue = 0;
+		uint64_t m_fenceValue = 0;
 	};
 }

@@ -126,4 +126,16 @@ namespace Butterfly
     private:
         T data[NUM_RENDER_BUFFERS];
     };
+
+    template<typename T, typename... Args>
+    PerFrame<T> MakePerFrame(const Args&... args)
+    {
+        PerFrame<T> perFrame;
+        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
+        {
+            perFrame.Get(i) = T(args...);
+        }
+        
+        return perFrame;
+    }
 }

@@ -24,6 +24,20 @@ namespace Butterfly
 
 	class ImGUIRenderer;
 
+	struct ViewRenderContext
+	{
+		IViewportClient& client;
+		const SceneData& SceneData;
+		const ViewData& ViewData;
+	};
+
+	class IRendererExtention
+	{
+	public:
+		virtual void OnPreRender(ViewRenderContext& context) {}
+		virtual void OnRender(GraphBuilder& builder, ViewRenderContext& context) {}
+	};
+
 	class Renderer : public NonCopyable
 	{
 	public:
@@ -32,6 +46,8 @@ namespace Butterfly
 
 		void Render();
 
+		void RegisterRendererExtention(IRendererExtention* extention);
+		void UnRegisterRendererExtention(IRendererExtention* extention);
 		void RegisterScene(const IScene* scene);
 		void UnRegisterScene(const IScene* scene);
 		void RegisterViewport(IViewportClient* client);
@@ -55,6 +71,7 @@ namespace Butterfly
 
 		std::unordered_map<const IScene*, RefPtr<SceneData>> m_sceneData;
 		std::unordered_map<IViewportClient*, RefPtr<ViewData>> m_viewData;
+		std::vector<IRendererExtention*> m_rendererExtentions;
 
 		PerFrame<uint32_t> m_fenceValues;
 		PerFrame<RefPtr<D3D12CommandList>> m_cmdList;

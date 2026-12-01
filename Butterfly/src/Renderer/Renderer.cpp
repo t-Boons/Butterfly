@@ -30,16 +30,19 @@
 
 namespace Butterfly
 {	
-	inline void ClearRenderTarget(GraphBuilder& builder, Texture& renderTarget, Texture& depthTarget)
+	inline void ClearRenderTarget(GraphBuilder& builder, Texture& renderTarget, Texture& depthTarget, const RenderSettings& renderSettings)
 	{
 		struct ClearPass{};
 		builder.AllocParameters<ClearPass>();
 
-		builder.AddPass<ClearPass>("ClearRenderTargetPass", [&] (const ClearPass& pass, D3D12CommandList& commandList)
+		const glm::vec4 clearColor = renderSettings.BackgroundColor;
+
+		builder.AddPass<ClearPass>("ClearRenderTargetPass", [clearColor, &renderTarget, &depthTarget] (const ClearPass& pass, D3D12CommandList& commandList)
 		{
 			RasterPassStartInfo startInfo;
 			startInfo.RenderTarget = &renderTarget;
 			startInfo.DepthStencil = &depthTarget;
+			startInfo.ClearColor = clearColor;
 			startInfo.DepthStencilLoadOp = LoadOP::Clear;
 			startInfo.RenderTargetLoadOp = LoadOP::Clear;
 			commandList.StartRenderPass(startInfo, "Clear Render Target: " + renderTarget.GetDebugName());
@@ -53,16 +56,16 @@ namespace Butterfly
 
 		if(!renderSettings.ShouldBeRendered)
 		{
-			ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget);
+			ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, renderSettings);
 			return;
 		}
 
-		ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget);
+		ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, renderSettings);
 		SkyboxRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ForwardRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ColorspaceCorrectionRenderPipelineStage::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
-		DebugRendererPass::AddPass(builder, sceneData, viewData);
+		if(renderSettings.DrawDebugLines) DebugRendererPass::AddPass(builder, sceneData, viewData);
 	}
 
 	inline void WriteSceneDataToGPU(SceneData& sceneData, uint32_t frameIndex)
@@ -278,6 +281,19 @@ namespace Butterfly
 		m_debugRenderer = MakeRef<DebugRenderer>();
 	}
 
+	void Renderer::RegisterRendererExtention(IRendererExtention* extention)
+	{
+		if (std::find(m_rendererExtentions.begin(), m_rendererExtentions.end(), extention) == m_rendererExtentions.end())
+		{
+			m_rendererExtentions.push_back(extention);
+		}
+	}
+
+	void Renderer::UnRegisterRendererExtention(IRendererExtention* extention)
+	{
+		m_rendererExtentions.erase(std::remove(m_rendererExtentions.begin(), m_rendererExtentions.end(), extention), m_rendererExtentions.end());
+	}
+
 	void Renderer::RegisterScene(const IScene* scene)
 	{
 		if (m_sceneData.find(scene) == m_sceneData.end())
@@ -340,7 +356,11 @@ namespace Butterfly
 
 		for (auto &[client, data] : m_viewData)
 		{
-			client->OnPreRender();
+			for(auto& extention : m_rendererExtentions)
+			{
+				ViewRenderContext context{*client, *m_sceneData[client->GetScene()], *data};
+				extention->OnPreRender(context);
+			}
 		}
 
 		// Record all commands to render all viewports.
@@ -353,7 +373,11 @@ namespace Butterfly
 
 			RenderViewport(builder, sceneData, *data, client);
 
-			client->OnRender();
+			for(auto& extention : m_rendererExtentions)
+			{
+				ViewRenderContext context{*client, sceneData, *data};
+				extention->OnRender(builder, context);
+			}
 
 			auto graph = builder.Create();
 			graph->Execute(cmdList);
@@ -384,11 +408,6 @@ namespace Butterfly
 
 			D3D12API()->Queue(QueueType::Direct).Execute(cmdList);
 			m_fenceValues.Get(m_frameIndex) = D3D12API()->Queue(QueueType::Direct).Signal();
-		}
-
-		for (auto &[client, data] : m_viewData)
-		{
-			client->OnPostRender();
 		}
 
 		// Present the final image to the screen.
