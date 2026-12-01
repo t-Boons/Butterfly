@@ -240,13 +240,18 @@ namespace Butterfly
 
 		resourceDesc.InitialState(Utils::GetInitialResourceState(m_desc.ViewTypes));
 		resourceDesc.SetName(m_desc.DebugName);
-		m_resource = new D3D12Resource(resourceDesc);
+		m_resource = MakeRef<D3D12Resource>(resourceDesc);
 	}
 
 	Texture::~Texture()
 	{
 		BF_PROFILE_EVENT();
-		FREE(m_resource);
+
+		m_srvSlices.clear();
+		m_dsvSlices.clear();
+		m_uavSlices.clear();
+		m_rtvSlices.clear();
+		m_resource.reset();
 	}
 
 	D3D12_CLEAR_VALUE Texture::ClearValue() const
@@ -462,13 +467,13 @@ namespace Butterfly
 			return false;
 		}
 
-		D3D12Resource* src = texture.Resource();
+		D3D12Resource& src = texture.Resource();
 
-		src->TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
+		src.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
 
 		D3D12_TEXTURE_COPY_LOCATION source{};
-		source.pResource = src->HWResource();
+		source.pResource = src.HWResource();
 		source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		source.SubresourceIndex = 0;
 

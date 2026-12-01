@@ -4,10 +4,17 @@
 
 #include "ShadowMap.hpp"
 
+#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
+#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
+
 namespace Butterfly
 {
     struct RenderSettings
     {
+        bool ShouldBeRendered = true;
+        ColorSpace ColorSpace = ColorSpace::SRGB;
     };
 
     struct CameraData
@@ -45,7 +52,6 @@ namespace Butterfly
         std::array<std::array<Frustum, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowLightFrustums;
         std::array<std::array<std::vector<RenderObject>, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowRenderObjects;
 
-        RefPtr<RenderPipeline> Pipeline;
         RefPtr<Texture> ColorTarget;
         RefPtr<Texture> DepthTarget;
 

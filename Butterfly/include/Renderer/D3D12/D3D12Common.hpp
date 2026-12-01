@@ -24,10 +24,10 @@ using namespace Microsoft::WRL;
 
 namespace Butterfly
 {
-	inline void ThrowIfFailed(HRESULT hr)
-	{
-		if (FAILED(hr))
-		{
+    inline void ThrowIfFailed(HRESULT hr)
+    {
+        if (FAILED(hr))
+        {
             char* hrCstr = nullptr;
             FormatMessageA(
                 FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
@@ -38,9 +38,10 @@ namespace Butterfly
                 0,
                 nullptr
             );
-			BF_CORE_LOG_CRITICAL("HRESULT Error: %s", hrCstr);
-		}
-	}
+            BF_CORE_LOG_ERROR("HRESULT Error: %s", hrCstr ? hrCstr : "Unknown error");
+            LocalFree(hrCstr);
+        }
+    }
 
     struct ComputePipelineStateStream
     {

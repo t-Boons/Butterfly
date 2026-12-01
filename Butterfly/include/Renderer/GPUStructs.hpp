@@ -68,14 +68,29 @@ namespace Butterfly
 			float InnerConeAngleCos;
 			float OuterConeAngleCos;
 		};
+
+		struct DebugLine
+		{
+			glm::vec3 Position;
+			glm::vec4 Color;
+		};
 	}
 
-    	struct MeshObject
+    struct MeshObject
 	{
 		MeshAsset* Mesh;
 		glm::mat4 Transform;
 		entt::entity Entity;
 	};
+
+    struct EnviromentObject
+    {
+        enum class Source { None, HDRI, Cubemap } Type = Source::None;
+        AssetHandle<TextureAsset> HDRI;
+        std::array<AssetHandle<TextureAsset>, 6> Faces;
+
+        bool operator ==(const EnviromentObject& other) const = default;
+    };
 
 	struct LightObject
 	{

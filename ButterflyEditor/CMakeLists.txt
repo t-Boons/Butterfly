@@ -1,7 +1,6 @@
 add_executable(ButterflyEditor
     src/Main.cpp
     src/Core/EditorApplication.cpp
-    src/Core/DebugRenderer.cpp
     src/EditorViewport/SpectatorCamera.cpp
     src/EditorViewport/EditorViewport.cpp
     src/EditorViewport/LevelViewport.cpp

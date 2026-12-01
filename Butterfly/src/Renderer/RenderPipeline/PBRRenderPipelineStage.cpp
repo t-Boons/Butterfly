@@ -17,12 +17,7 @@
 
 namespace Butterfly
 {
-	PBRRenderPipelineStage::PBRRenderPipelineStage()
-	{
-
-	}
-
-	void PBRRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void ForwardRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		struct ForwardRenderer {};
 		ForwardRenderer* params = builder.AllocParameters<ForwardRenderer>();
@@ -41,7 +36,7 @@ namespace Butterfly
 		}
 
 		builder.AddPass<ForwardRenderer>("Forward Model",
-			[this, viewData, sceneData, skyboxTextureViewIndex, irradianceTextureViewIndex, prefilterTextureViewIndex](const ForwardRenderer& params, D3D12CommandList& list)
+			[&viewData, &sceneData, skyboxTextureViewIndex, irradianceTextureViewIndex, prefilterTextureViewIndex](const ForwardRenderer& params, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 
@@ -78,26 +73,8 @@ namespace Butterfly
 				pcssSamplerDesc.Desc.MinLOD = 0.0f;
 				pcssSamplerDesc.Desc.MaxLOD = 0.0f;
 
-				Sampler& pcssShadowMapSampler = SamplerCache::GetOrCreate(pcssSamplerDesc);
+				D3D12Sampler& pcssShadowMapSampler = SamplerCache::GetOrCreate(pcssSamplerDesc);
 
-				// TODO make this cleaner. Right now this is only used because all SDF's start as UNORDERED_ACCEASS
-				auto view = Application::Get().GetLevel().GetEntityRegistry().view<TransformComponent, MeshRendererComponent>();
-				for (const auto& [entity, transform, meshRenderer] : view.each())
-				{
-					if (!meshRenderer.GetMeshHandle())
-					{
-						continue;
-					}
-
-					AssetManager& as = Application::Get().GetAssetManager();
-					MeshAsset* mesh = as.Resolve<MeshAsset>(meshRenderer.GetMeshHandle());
-					if (mesh->GetSDF())
-					{
-						mesh->GetSDF()->GetSDFTexture()->Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-					}
-				}
-
-				uint32_t entityIndex = 0;
 				for (const RenderObject& renderObject : viewData.CulledRenderObjects)
 				{
 					MeshAsset* mesh = renderObject.MeshAsset;
@@ -122,8 +99,6 @@ namespace Butterfly
 					.Submit();
 
 					list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
-
-					entityIndex++;
 				}
 
 				list.EndRenderPass();

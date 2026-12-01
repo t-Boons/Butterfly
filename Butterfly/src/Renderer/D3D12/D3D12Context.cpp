@@ -6,6 +6,7 @@
 #include "Renderer/D3D12/D3D12Fence.hpp"
 #include "Renderer/D3D12/D3D12View.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
+#include "Renderer/D3D12Texture.hpp"
 
 namespace Butterfly
 {
@@ -46,12 +47,15 @@ namespace Butterfly
 			return;
 		}
 
-		D3D12API()->Queue(QueueType::Direct)->WaitForFence();
-
 		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
 		{
+			m_backBufferRTV[i].reset();
 			FREE(m_backBufferResources[i]);
 		}
+
+		// Makes sure to flush all render commands to the previous backbuffer, and release it immediately.
+		D3D12API()->Queue(QueueType::Direct).FlushQueue();
+		D3D12API()->ProcessDeferredDeletion();
 
 		m_width = width;
 		m_height = height;
@@ -120,7 +124,7 @@ namespace Butterfly
 		swapChainDesc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
 		IDXGISwapChain1* tempSwapChain;
-		ThrowIfFailed(D3D12API()->Factory()->CreateSwapChainForHwnd(D3D12API()->Queue(QueueType::Direct)->D3D12Queue(), m_hwnd, &swapChainDesc, nullptr, nullptr, &tempSwapChain));
+		ThrowIfFailed(D3D12API()->Factory()->CreateSwapChainForHwnd(D3D12API()->Queue(QueueType::Direct).D3D12Queue(), m_hwnd, &swapChainDesc, nullptr, nullptr, &tempSwapChain));
 		m_swapChain = reinterpret_cast<IDXGISwapChain4*>(tempSwapChain);
 
 		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
@@ -149,8 +153,7 @@ namespace Butterfly
 		{
 			m_ctxInitialized = false;
 
-			// Ensure no command list still references a back buffer before releasing it.
-			D3D12API()->Queue(QueueType::Direct)->WaitForFence();
+			D3D12API()->Queue(QueueType::Direct).FlushQueue();
 
 			for (uint32_t i = 0; i < BUFFER_COUNT; i++)
 			{
@@ -158,16 +161,15 @@ namespace Butterfly
 				FREE(m_swapchainCmdList[i]);
 			}
 
-
-			// Render targets hold references obtained from GetBuffer, so they must be
-			// released before the swap chain itself.
 			COM_FREE(m_swapChain);
 		}
 	}
 
-	void RenderContext::RecordCopyToBackBuffer(D3D12Resource& toDisplay, D3D12CommandList& list)
+	void RenderContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
 	{
 		BF_PROFILE_EVENT()
+
+		BF_CORE_ASSERT(m_width == toDisplay.Width() && m_height == toDisplay.Height(), "Texture size must match back buffer size");
 
 		m_frameIndex++;
 
@@ -180,7 +182,7 @@ namespace Butterfly
 			list.BeginGPUMarker("Copy to backbuffer index: " + std::to_string(m_backBufferIndex));
 
 			backBuffer.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
-			toDisplay.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
+			toDisplay.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
 			D3D12_BOX srcBox = {};
 			srcBox.left = 0;
@@ -196,7 +198,7 @@ namespace Butterfly
 			destLocation.SubresourceIndex = 0;
 
 			D3D12_TEXTURE_COPY_LOCATION srcLocation = {};
-			srcLocation.pResource = toDisplay.HWResource();
+			srcLocation.pResource = toDisplay.Resource().HWResource();
 			srcLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 			srcLocation.SubresourceIndex = 0;
 

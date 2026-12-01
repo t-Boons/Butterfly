@@ -5,22 +5,29 @@
 #include "Level/Registry/TransformComponent.hpp"
 #include "Level/Registry/MeshRendererComponent.hpp"
 #include "Level/Registry/LightComponent.hpp"
+#include "Level/Registry/SkyboxComponent.hpp"
 
 namespace Butterfly
 {
-    SceneBuilder::SceneBuilder(SceneData &sceneData)
+    SceneBuilder::SceneBuilder(SceneData& sceneData)
         : m_sceneData(sceneData)
     {
     }
 
-    void SceneBuilder::AddObject(const MeshObject &object)
+    void SceneBuilder::AddObject(const MeshObject& object)
     {
         m_sceneData.Objects.push_back(object);
     }
 
-    void SceneBuilder::AddLight(const LightObject &light)
+    void SceneBuilder::AddLight(const LightObject& light)
     {
         m_sceneData.Lights.push_back(light);
+    }
+
+    void SceneBuilder::SetEnviroment(const EnviromentObject& object)
+    {
+        m_sceneData.IsEnviromentDirty = m_sceneData.EnviromentSource != object;
+        m_sceneData.EnviromentSource = object;
     }
 
     LevelScene::LevelScene(Level &level)
@@ -67,6 +74,27 @@ namespace Butterfly
             light.CastShadows = lightComponent.GetCastShadows();
 
             builder.AddLight(light);
+        }
+
+        for (const auto &[entity, skybox, transform] : Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent, TransformComponent>().each())
+        {
+            EnviromentObject env{};
+
+            env.Type = EnviromentObject::Source::None;
+            switch(skybox.GetType())
+            {
+                case SkyboxType::HDRI:
+                    env.Type = EnviromentObject::Source::HDRI;
+                    break;
+                case SkyboxType::Cubemap:
+                    env.Type = EnviromentObject::Source::Cubemap;
+                    break;
+            }
+            env.HDRI = skybox.GetTextureHandleHDRI();
+            env.Faces = skybox.GetTextureHandlesCubemap();
+
+            builder.SetEnviroment(env);
+            break;
         }
     }
 }

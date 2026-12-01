@@ -7,7 +7,7 @@ namespace Butterfly
 {
 	enum class SkyboxType : uint32_t
 	{
-		Equirectangular,
+		HDRI,
 		Cubemap
 	};
 
@@ -21,6 +21,7 @@ namespace Butterfly
 		void SetTextureHandleHDRI(const AssetHandle<TextureAsset>& handle);
 		const AssetHandle<TextureAsset>& GetTextureHandle(uint32_t side) const;
 		const AssetHandle<TextureAsset>& GetTextureHandleHDRI() const { return m_hdriTexture; }
+		const std::array<AssetHandle<TextureAsset>, 6>& GetTextureHandlesCubemap() const { return m_textureHandles; }
 
 		SkyboxType GetType() const { return static_cast<SkyboxType>(m_type); }
 		void SetType(SkyboxType type);
@@ -49,7 +50,7 @@ namespace Butterfly
 		friend class ComponentRegistry;
 		friend class SkyboxRenderPipelineStage;
 
-		uint32_t m_type = static_cast<uint32_t>(SkyboxType::Equirectangular);
+		uint32_t m_type = static_cast<uint32_t>(SkyboxType::HDRI);
 		UUID m_hdriUUID;
 		AssetHandle<TextureAsset> m_hdriTexture;
 

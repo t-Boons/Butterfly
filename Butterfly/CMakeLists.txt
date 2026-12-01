@@ -63,13 +63,13 @@ add_library(Butterfly STATIC
     src/Renderer/ShadowMap.cpp
     src/Renderer/View.cpp
     src/Renderer/Scene.cpp
+    src/Renderer/DebugRenderer.cpp
 
-    src/Renderer/RenderPipeline/RenderPipeline.cpp
     src/Renderer/RenderPipeline/PBRRenderPipelineStage.cpp
     src/Renderer/RenderPipeline/SkyboxRenderPipelineStage.cpp
     src/Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelineStage.cpp
-    src/Renderer/RenderPipeline/ClearRenderPipelineStage.cpp
     src/Renderer/RenderPipeline/ShadowRenderPipelineStage.cpp
+    src/Renderer/RenderPipeline/DebugRendererPipelineStage.cpp
 
     src/Renderer/Graph/Graph.cpp
     src/Renderer/Graph/GraphTypes.cpp

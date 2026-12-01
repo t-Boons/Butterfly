@@ -11,46 +11,39 @@ namespace Butterfly
 		GameViewport();
 		~GameViewport();
 
-		virtual void OnTick() override;
-
-		virtual void OnPreRender() override;
-
-		virtual CameraData GetCamera() const
+		virtual void OnTick()
 		{
-			glm::mat4 viewProjection = glm::mat4(0.0f);
-			glm::mat4 view = glm::mat4(1.0f);
-			glm::mat4 projection = glm::mat4(1.0f);
-			glm::vec3 cameraPosition = glm::vec3(0.0f);
-			float zNear = 0.0f, zFar = 0.0f;
-			bool cameraFound = false;
+			m_hasCamera = false;
 			for (const auto &[entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
 			{
 				if (camera.GetCameraIndex() == m_mainCameraIndex)
 				{
-					cameraFound = true;
-					cameraPosition = transform.GetPosition();
-					view = camera.GetViewMatrix(transform.GetPosition(), transform.GetRotation());
-					viewProjection = camera.GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation());
-					projection = camera.GetProjectionMatrix();
-					zNear = camera.GetZNear();
-					zFar = camera.GetZFar();
-					break;
+					m_hasCamera = true;
+					m_cameraData.CameraPosition = transform.GetPosition();
+					m_cameraData.InverseView = glm::transpose(glm::inverse(camera.GetViewMatrix(transform.GetPosition(), transform.GetRotation())));
+					m_cameraData.ViewProjection = camera.GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation());
+					m_cameraData.InverseProjection = glm::transpose(glm::inverse(camera.GetProjectionMatrix()));
+					m_cameraData.Near = camera.GetZNear();
+					m_cameraData.Far = camera.GetZFar();
 				}
 			}
-
-			CameraData cameraData;
-			cameraData.ViewProjection = viewProjection;
-			cameraData.CameraPosition = cameraPosition;
-			cameraData.InverseView = glm::transpose(glm::inverse(view));
-			cameraData.InverseProjection = glm::transpose(glm::inverse(projection));
-			cameraData.Near = zNear;
-			cameraData.Far = zFar;
-			return cameraData;
 		}
 
-		virtual const IScene* GetScene() const { return nullptr; }
-        virtual RenderSettings GetSettings() const { return RenderSettings{}; }
+		virtual void OnPreRender() {}
 
+		virtual CameraData GetCamera() const { return m_cameraData; }
+
+		virtual const IScene* GetScene() const
+		{
+			return Application::Get().GetLevel().GetActiveLevel().m_scene.get();
+		}
+		
+        virtual RenderSettings GetSettings() const
+		{
+			RenderSettings settings;
+			settings.ShouldBeRendered = m_hasCamera;
+			return settings;
+		}
 
 		virtual glm::ivec2 GetViewportSize() const { return glm::ivec2(100); }
 
@@ -69,8 +62,10 @@ namespace Butterfly
 		virtual void OnImGuiUpdate() = 0;
 
 	private:
+		glm::ivec2 m_viewportSize = {0, 0};
+		
 		uint32_t m_mainCameraIndex = 0;
-		bool m_oldCameraFound = false;
-		bool m_shouldUpdateRenderPipeline = true;
+		bool m_hasCamera = false;
+		CameraData m_cameraData;
 	};
 }

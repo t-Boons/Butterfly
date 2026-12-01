@@ -149,7 +149,7 @@ namespace Butterfly
 		m_colorTextureView.clear();
 		for (auto& c : color)
 		{
-			c->Resource()->TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
+			c->Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
 			m_colorTexture.push_back(c);
 			m_colorTextureView.push_back(c->RTV(RTVTextureViewInfo::Texture2D()).Handle());
 		}
@@ -165,7 +165,7 @@ namespace Butterfly
 		m_depthStencilTexture = &depthStencil;
 
 		m_depthStencilView = depthStencil.DSV(DSVTextureViewInfo::Texture2DArray().Mip(0).Slices(slice, 1)).Handle();
-		depthStencil.Resource()->TransitionAll(*this, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+		depthStencil.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_DEPTH_WRITE);
 		D3D12_CPU_DESCRIPTOR_HANDLE* dsvHandle = m_depthStencilTexture ? &m_depthStencilView : nullptr;
 		m_cmdList->OMSetRenderTargets(static_cast<uint32_t>(m_colorTextureView.size()), m_colorTextureView.data(), false, dsvHandle);
 	}
@@ -194,7 +194,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		color.Resource()->TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		color.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
 		m_cmdList->ClearRenderTargetView(color.RTV(RTVTextureViewInfo::Texture2D()).Handle(), &clearColor[0], 0, nullptr);
 	}
 

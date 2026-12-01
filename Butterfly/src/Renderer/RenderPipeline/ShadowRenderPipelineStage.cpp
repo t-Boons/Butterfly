@@ -9,12 +9,12 @@
 
 namespace Butterfly
 {
-	void ShadowRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void ShadowRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		ShadowMapPass* params = builder.AllocParameters<ShadowMapPass>();
 
 		builder.AddPass<ShadowMapPass>("ShadowMap",
-			[&viewData, &sceneData, this](const ShadowMapPass& params, D3D12CommandList& list)
+			[&viewData, &sceneData](const ShadowMapPass& params, D3D12CommandList& list)
 			{
 				const std::array<ShadowMap, MAX_SHADOW_MAPS>& shadowMaps = viewData.ShadowMaps.GetShadowMaps();
 				const auto& firstValidShadow = std::find_if(shadowMaps.begin(), shadowMaps.end(), [](const ShadowMap& l) { return l.ShadowMapTexture != nullptr; });
@@ -86,7 +86,7 @@ namespace Butterfly
 					}
 					for (uint32_t cascadeIndex = 0; cascadeIndex < shadowMap.NumSlices; cascadeIndex++)
 					{
-						shadowMap.ShadowMapTexture->Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+						shadowMap.ShadowMapTexture->Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 					}
 				}
 

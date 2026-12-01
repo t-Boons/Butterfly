@@ -78,8 +78,8 @@ namespace Butterfly
 	RenderTargetView::RenderTargetView(D3D12Resource& resource, const D3D12_RENDER_TARGET_VIEW_DESC& desc)
 		: m_desc(desc), View(resource)
 	{
-		m_viewIndex = D3D12API()->DescriptorAllocatorRtv()->CreateRtv(resource, &desc);
-		m_handle = D3D12API()->DescriptorAllocatorRtv()->CpuHandleFromRtvHandle(m_viewIndex);
+		m_viewIndex = D3D12API()->DescriptorAllocatorRtv().CreateRtv(resource, &desc);
+		m_handle = D3D12API()->DescriptorAllocatorRtv().CpuHandleFromRtvHandle(m_viewIndex);
 
 		m_requiredState = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		m_subresourceRange = Utils::RangeFromDesc(desc);
@@ -87,7 +87,7 @@ namespace Butterfly
 
 	RenderTargetView::~RenderTargetView()
 	{
-		D3D12API()->DescriptorAllocatorRtv()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorRtv().FreeHandle(m_viewIndex);
 	}
 
 	///
@@ -97,8 +97,8 @@ namespace Butterfly
 	DepthStencilView::DepthStencilView(D3D12Resource& resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc)
 		: m_desc(desc), View(resource)
 	{
-		m_viewIndex = D3D12API()->DescriptorAllocatorDsv()->CreateDsv(resource, &desc);
-		m_handle = D3D12API()->DescriptorAllocatorDsv()->CpuHandleFromDsvHandle(m_viewIndex);
+		m_viewIndex = D3D12API()->DescriptorAllocatorDsv().CreateDsv(resource, &desc);
+		m_handle = D3D12API()->DescriptorAllocatorDsv().CpuHandleFromDsvHandle(m_viewIndex);
 
 		const bool depthReadOnly = desc.Flags & D3D12_DSV_FLAG_READ_ONLY_DEPTH;
 		const bool stencilReadOnly = desc.Flags & D3D12_DSV_FLAG_READ_ONLY_STENCIL;
@@ -113,7 +113,7 @@ namespace Butterfly
 
 	DepthStencilView::~DepthStencilView()
 	{
-		D3D12API()->DescriptorAllocatorDsv()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorDsv().FreeHandle(m_viewIndex);
 	}
 
 	///
@@ -123,7 +123,7 @@ namespace Butterfly
 	ShaderResourceView::ShaderResourceView(D3D12Resource& resource, const D3D12_SHADER_RESOURCE_VIEW_DESC& desc)
 		: m_desc(desc), View(resource)
 	{
-		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav()->CreateSrv(resource, &desc);
+		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav().CreateSrv(resource, &desc);
 
 		m_requiredState = D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
     	if (desc.ViewDimension == D3D12_SRV_DIMENSION_RAYTRACING_ACCELERATION_STRUCTURE)
@@ -136,7 +136,7 @@ namespace Butterfly
 
 	ShaderResourceView::~ShaderResourceView()
 	{
-		D3D12API()->DescriptorAllocatorSrvCbvUav()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorSrvCbvUav().FreeHandle(m_viewIndex);
 	}
 
 	///
@@ -146,7 +146,7 @@ namespace Butterfly
 	UniformBufferView::UniformBufferView(D3D12Resource& resource, uint32_t sizeInBytes, uint32_t offset)
 		: m_sizeInBytes(sizeInBytes), View(resource)
 	{
-		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav()->CreateCbv(sizeInBytes, resource, offset);
+		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav().CreateCbv(sizeInBytes, resource, offset);
 		m_offset = offset;
 
 		m_requiredState = D3D12_RESOURCE_STATE_VERTEX_AND_CONSTANT_BUFFER;
@@ -155,7 +155,7 @@ namespace Butterfly
 
 	UniformBufferView::~UniformBufferView()
 	{
-		D3D12API()->DescriptorAllocatorSrvCbvUav()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorSrvCbvUav().FreeHandle(m_viewIndex);
 	}
 
 
@@ -166,7 +166,7 @@ namespace Butterfly
 	UnorderedAccessView::UnorderedAccessView(D3D12Resource& resource, const D3D12_UNORDERED_ACCESS_VIEW_DESC& desc)
 		: m_desc(desc), View(resource)
 	{
-		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav()->CreateUav(resource, &desc);
+		m_viewIndex = D3D12API()->DescriptorAllocatorSrvCbvUav().CreateUav(resource, &desc);
 
 		m_requiredState = D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
 		m_subresourceRange = Utils::RangeFromDesc(desc);
@@ -174,6 +174,6 @@ namespace Butterfly
 
 	UnorderedAccessView::~UnorderedAccessView()
 	{
-		D3D12API()->DescriptorAllocatorSrvCbvUav()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorSrvCbvUav().FreeHandle(m_viewIndex);
 	}
 }

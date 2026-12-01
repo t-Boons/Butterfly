@@ -1,6 +1,5 @@
 #pragma once
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
 #include "Renderer/Renderer.hpp"
 #include "Renderer/D3D12Sampler.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
@@ -10,160 +9,142 @@
 
 namespace Butterfly
 {
-	void SkyboxRenderPipelineStage::Update(const SkyboxComponent* component)
+	void SkyboxPreperationPass::AddPass(SceneData &sceneData)
 	{
-		if (component)
+		if (sceneData.IsEnviromentDirty && sceneData.EnviromentSource.Type != EnviromentObject::Source::None)
 		{
-			if (static_cast<int>(component->m_version) != m_skyboxVersion)
-			{
-				m_skyboxVersion = component->m_version;
-				LoadSkybox(*component);
-			}
-		}
-		else
-		{
-			m_skyboxVersion = -1;
-			UnloadSkybox();
-		}
-	}
+			uint32_t width = 0, height = 0;
+			DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 
-	void SkyboxRenderPipelineStage::LoadSkybox(const SkyboxComponent& component)
-	{
-		uint32_t width = 0, height = 0;
-		DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
-		if (component.GetType() == SkyboxType::Cubemap)
-		{
-			std::array<Texture*, 6> textures{};
-			for (uint32_t i = 0; i < 6; ++i)
+			if (sceneData.EnviromentSource.Type == EnviromentObject::Source::Cubemap)
 			{
-				TextureAsset* asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(component.GetTextureHandle(i));
-				if (asset)
+				std::array<Texture *, 6> textures{};
+				for (uint32_t i = 0; i < 6; ++i)
 				{
-					if(asset->Texture)
+					TextureAsset* asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.Faces[i]);
+					if (asset)
 					{
-						textures[i] = asset->Texture.get();
-						width = asset->Texture->Width();
-						height = asset->Texture->Height();
-						format = asset->Texture->Format();
+						if (asset->Texture)
+						{
+							textures[i] = asset->Texture.get();
+							width = asset->Texture->Width();
+							height = asset->Texture->Height();
+							format = asset->Texture->Format();
+						}
 					}
 				}
+
+				if (std::all_of(textures.begin(), textures.end(), [](const Texture *tex)
+								{ return !tex; }))
+				{
+					BF_CORE_LOG_WARN("No valid textures found for skybox cubemap. Skipping load & Unloading.");
+					sceneData.Enviroment = {};
+					return;
+				};
+
+				TextureDesc desc;
+				desc.Width = width;
+				desc.Height = height;
+				desc.ArraySize = 6;
+				desc.NumMips = BF_ALL;
+				desc.Format = format;
+				desc.ViewTypes = TextureDesc::ViewType::ShaderResource;
+				desc.Dimension = TextureDimension::Texture2D;
+				desc.DebugName = "SkyboxCubemap";
+
+				sceneData.Enviroment.Sky = MakeRef<Texture>(desc);
+				GraphicsCommands::UploadTextureCubeResource(*sceneData.Enviroment.Sky, textures);
+
+				D3D12CommandList list;
+				for (uint32_t i = 0; i < 6; ++i)
+				{
+					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+				}
+
+				list.Close();
+				D3D12API()->Queue(QueueType::Direct).Execute(list);
+				D3D12API()->Queue(QueueType::Direct).FlushQueue();
 			}
 
-			if (std::all_of(textures.begin(), textures.end(), [](const Texture* tex) { return !tex; }))
+			if(sceneData.EnviromentSource.Type == EnviromentObject::Source::HDRI)
 			{
-				BF_CORE_LOG_WARN("No valid textures found for skybox cubemap. Skipping load & Unloading.");
-				UnloadSkybox();
-				return;
-			};
+				TextureAsset *asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.HDRI);
+				if (!asset || !asset->Texture)
+				{
+					return;
+				}
 
-			TextureDesc desc;
-			desc.Width = width;
-			desc.Height = height;
-			desc.ArraySize = 6;
-			desc.NumMips = BF_ALL;
-			desc.Format = format;
-			desc.ViewTypes = TextureDesc::ViewType::ShaderResource;
-			desc.Dimension = TextureDimension::Texture2D;
-			desc.DebugName = "SkyboxCubemap";
+				const uint32_t cubemapSize = asset->Texture->Height();
+				TextureDesc desc;
+				desc.Width = cubemapSize;
+				desc.Height = cubemapSize;
+				desc.ArraySize = 6;
+				desc.NumMips = BF_ALL;
+				desc.Format = asset->Texture->Format();
+				desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
+				desc.DebugName = "SkyboxCubemap";
+				sceneData.Enviroment.Sky = MakeRef<Texture>(desc);
 
-			m_skyboxTexture = MakeRef<Texture>(desc);
-			GraphicsCommands::UploadTextureCubeResource(*m_skyboxTexture, textures);
+				format = asset->Texture->Format();
 
-			D3D12CommandList list;
-			for (uint32_t i = 0; i < 6; ++i)
-			{
-				GraphicsCommands::GenerateMips(list, *m_skyboxTexture, i);
+				D3D12CommandList list;
+				GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
+
+				for (uint32_t i = 0; i < 6; ++i)
+				{
+					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+				}
+
+				list.Close();
+				D3D12API()->Queue(QueueType::Direct).Execute(list);
+				D3D12API()->Queue(QueueType::Direct).FlushQueue();
 			}
 
-			list.Close();
-			D3D12API()->Queue(QueueType::Direct)->Execute(list);
-			D3D12API()->Queue(QueueType::Direct)->WaitForFence();
-		}
-		else
-		{
-			TextureAsset* asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(component.GetTextureHandleHDRI());
-			if (!asset || !asset->Texture)
+			if (format != DXGI_FORMAT_UNKNOWN)
 			{
-				return;
+				TextureDesc irradianceDesc;
+				irradianceDesc.Format = format;
+				irradianceDesc.Dimension = TextureDimension::Texture2D;
+				irradianceDesc.Width = 32;
+				irradianceDesc.Height = 32;
+				irradianceDesc.ArraySize = 6;
+				irradianceDesc.NumMips = 1;
+				irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+				irradianceDesc.DebugName = "SkyboxIrradiance";
+				sceneData.Enviroment.Irradiance = MakeRef<Texture>(irradianceDesc);
+
+				GraphicsCommands::GenerateIrradiance(*sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
+
+				TextureDesc prefilterDesc;
+				prefilterDesc.Format = format;
+				prefilterDesc.Dimension = TextureDimension::Texture2D;
+				prefilterDesc.Width = 256;
+				prefilterDesc.Height = 256;
+				prefilterDesc.ArraySize = 6;
+				prefilterDesc.NumMips = 6;
+				prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+				prefilterDesc.DebugName = "SkyboxPrefilter";
+				sceneData.Enviroment.Prefilter = MakeRef<Texture>(prefilterDesc);
+
+				GraphicsCommands::GeneratePrefilter(*sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
 			}
-
-			const uint32_t cubemapSize = asset->Texture->Height();
-			TextureDesc desc;
-			desc.Width = cubemapSize;
-			desc.Height = cubemapSize;
-			desc.ArraySize = 6;
-			desc.NumMips = BF_ALL;
-			desc.Format = asset->Texture->Format();
-			desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
-			desc.DebugName = "SkyboxCubemap";
-			m_skyboxTexture = MakeRef<Texture>(desc);
-
-			format = asset->Texture->Format();
-
-			D3D12CommandList list;
-			GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *m_skyboxTexture);
-
-			for (uint32_t i = 0; i < 6; ++i)
-			{
-				GraphicsCommands::GenerateMips(list, *m_skyboxTexture, i);
-			}
-
-			list.Close();
-			D3D12API()->Queue(QueueType::Direct)->Execute(list);
-			D3D12API()->Queue(QueueType::Direct)->WaitForFence();			
-		}
-
-		if(format != DXGI_FORMAT_UNKNOWN)
-		{
-			TextureDesc irradianceDesc;
-			irradianceDesc.Format = format;
-			irradianceDesc.Dimension = TextureDimension::Texture2D;
-			irradianceDesc.Width = 32;
-			irradianceDesc.Height = 32;
-			irradianceDesc.ArraySize = 6;
-			irradianceDesc.NumMips = 1;
-			irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-			irradianceDesc.DebugName = "SkyboxIrradiance";
-			m_irradianceTexture = MakeRef<Texture>(irradianceDesc);
-
-			GraphicsCommands::GenerateIrradiance(*m_skyboxTexture, *m_irradianceTexture, 32);
-
-			TextureDesc prefilterDesc;
-			prefilterDesc.Format = format;
-			prefilterDesc.Dimension = TextureDimension::Texture2D;
-			prefilterDesc.Width = 256;
-			prefilterDesc.Height = 256;
-			prefilterDesc.ArraySize = 6;
-			prefilterDesc.NumMips = 6;
-			prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-			prefilterDesc.DebugName = "SkyboxPrefilter";
-			m_prefilterTexture = MakeRef<Texture>(prefilterDesc);
-
-			GraphicsCommands::GeneratePrefilter(*m_skyboxTexture, *m_prefilterTexture);
 		}
 	}
 
-	void SkyboxRenderPipelineStage::UnloadSkybox()
+	void SkyboxRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
-		m_skyboxTexture.reset();
-		m_irradianceTexture.reset();
-		m_prefilterTexture.reset();
-	}
-
-	void SkyboxRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
-	{
-		if (!m_skyboxTexture)
+		if (!sceneData.Enviroment.Sky.get())
 		{
 			return;
 		}
 
 		SkyboxPassParams* params = builder.AllocParameters<SkyboxPassParams>();
-		params->SkyboxTexture = m_skyboxTexture.get();
-		params->IrradianceTexture = m_irradianceTexture.get();
-		params->PrefilterTexture = m_prefilterTexture.get();
+		params->SkyboxTexture = sceneData.Enviroment.Sky.get();
+		params->IrradianceTexture = sceneData.Enviroment.Irradiance.get();
+		params->PrefilterTexture = sceneData.Enviroment.Prefilter.get();
 
 		builder.AddPass<SkyboxPassParams>("Skybox",
-			[viewData, this](const SkyboxPassParams& params, D3D12CommandList& list)
+			[&viewData, &sceneData](const SkyboxPassParams& params, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Skybox pass");
 
@@ -185,12 +166,12 @@ namespace Butterfly
 				pso.VertexShader = ShaderCache::GetOrCreate("Fullscreen_vert.hlsl");
 				list.SetGraphicsPSO(pso);
 
-				Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
+				D3D12Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
 
 				ShaderVariableBuilder(list)
 					.Add(viewData.GetCameraDataBuffer()->CBV())
 					.Add(sampler)
-					.Add(m_skyboxTexture->SRV(SRVTextureViewInfo::Cubemap()))
+					.Add(sceneData.Enviroment.Sky->SRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();
 
 				list.DrawInstanced(6, 1, 0, 0);

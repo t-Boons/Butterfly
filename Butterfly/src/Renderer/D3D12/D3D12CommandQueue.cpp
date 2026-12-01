@@ -2,6 +2,7 @@
 #include "Renderer/D3D12/D3D12CommandList.hpp"
 #include "Renderer/D3D12/D3D12Fence.hpp"
 #include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
+#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
 
 namespace Butterfly
 {
@@ -16,7 +17,9 @@ namespace Butterfly
 		ThrowIfFailed(D3D12API()->Device()->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)));
 		m_queue->SetName(Utils::StringToWString(resourceTag).c_str());
 
-		BF_CORE_LOG_INFO("DX12 command queue created: %s", resourceTag.c_str());
+		BF_CORE_LOG_INFO("D3D12 command queue created: %s", resourceTag.c_str());
+
+		m_fence = MakeScope<D3D12Fence>(D3D12API()->Device());
 	}
 
 	D3D12CommandQueue::~D3D12CommandQueue()
@@ -44,11 +47,33 @@ namespace Butterfly
 		m_queue->ExecuteCommandLists(1, l);
 	}
 
-	void D3D12CommandQueue::WaitForFence() const
+	void D3D12CommandQueue::FlushQueue()
+	{
+		BF_PROFILE_EVENT();
+		
+		AwaitValue(Signal());
+	}
+
+	uint64_t D3D12CommandQueue::Signal()
 	{
 		BF_PROFILE_EVENT();
 
-		D3D12Fence fence;
-		fence.SignalAndWait(*this);
+		const uint64_t value = ++m_fenceValue;
+		m_fence->Signal(*this, value);
+		return value;
+	}
+
+	uint64_t D3D12CommandQueue::GetCompletedFenceValue() const
+	{
+		return m_fence->GetCompletedValue();
+	}
+
+	void D3D12CommandQueue::AwaitValue(uint64_t value)
+	{
+		BF_PROFILE_EVENT();
+
+		m_fence->WaitForValue(value);
+
+		D3D12API()->ProcessDeferredDeletion();
 	}
 }

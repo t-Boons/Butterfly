@@ -73,8 +73,8 @@ namespace Butterfly
 		list.EndComputePass();
 
 		list.Close();
-		D3D12API()->Queue(QueueType::Compute)->Execute(list);
-		D3D12API()->Queue(QueueType::Compute)->WaitForFence();
+		D3D12API()->Queue(QueueType::Compute).Execute(list);
+		D3D12API()->Queue(QueueType::Compute).FlushQueue();
 
 		return outSDF;
 	}
@@ -155,7 +155,7 @@ namespace Butterfly
 		pso.ComputeShader = ShaderCache::GetOrCreate("EquirectangularToCubemap_cs.hlsl");
 
 
-		Sampler& smp = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
+		D3D12Sampler& smp = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
 		ShaderVariableBuilder(list)
 			.Add(equirectangular.SRV(SRVTextureViewInfo::Texture2D()))
 			.Add(cubemap.UAV(UAVTextureViewInfo::Texture2DArray()))
@@ -194,7 +194,7 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(data != nullptr, "If you want to copy data from CPU, you need to provide data");
 
-		const D3D12_RESOURCE_DESC textureDesc = dest.Resource()->HWResource()->GetDesc();
+		const D3D12_RESOURCE_DESC textureDesc = dest.Resource().HWResource()->GetDesc();
 		const uint32_t numSubresources = textureDesc.DepthOrArraySize;
 
 		std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints(numSubresources);
@@ -239,11 +239,11 @@ namespace Butterfly
 			srcLocation.PlacedFootprint = footprints[slice];
 
 			D3D12_TEXTURE_COPY_LOCATION dstLocation = {};
-			dstLocation.pResource = dest.Resource()->HWResource();
+			dstLocation.pResource = dest.Resource().HWResource();
 			dstLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 			dstLocation.SubresourceIndex = slice;
 
-			dest.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+			dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 
 			list.List()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
 		}
@@ -253,12 +253,12 @@ namespace Butterfly
 			GraphicsCommands::GenerateMips(list, dest);
 		}
 
-		dest.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.Close();
 
-		D3D12API()->Queue(QueueType::Direct)->Execute(list);
-		D3D12API()->Queue(QueueType::Direct)->WaitForFence();
+		D3D12API()->Queue(QueueType::Direct).Execute(list);
+		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 
 		delete uploadResource;
 	}
@@ -272,7 +272,7 @@ namespace Butterfly
 		D3D12CommandList list;
 
 
-		dest.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 
 		for (uint32_t face = 0; face < 6; ++face)
 		{
@@ -284,15 +284,15 @@ namespace Butterfly
 
 			D3D12SubresourceRange range;
 			range.SliceRange(0, 1).MipRange(0, 1);
-			cubemapFacesSource[face]->Resource()->TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, range);
+			cubemapFacesSource[face]->Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, range);
 
 			D3D12_TEXTURE_COPY_LOCATION src = {};
-			src.pResource = cubemapFacesSource[face]->Resource()->HWResource();
+			src.pResource = cubemapFacesSource[face]->Resource().HWResource();
 			src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 			src.SubresourceIndex = 0;
 
 			D3D12_TEXTURE_COPY_LOCATION dst = {};
-			dst.pResource = dest.Resource()->HWResource();
+			dst.pResource = dest.Resource().HWResource();
 			dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 			dst.SubresourceIndex = D3D12CalcSubresource(0, face, 0, dest.NumMips(), 6);
 
@@ -308,12 +308,12 @@ namespace Butterfly
 			GraphicsCommands::GenerateMips(list, dest, i);
 		}
 
-		dest.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.Close();
 
-		D3D12API()->Queue(QueueType::Direct)->Execute(list);
-		D3D12API()->Queue(QueueType::Direct)->WaitForFence();
+		D3D12API()->Queue(QueueType::Direct).Execute(list);
+		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 	}
 
 	void GraphicsCommands::GenerateIrradiance(Texture& cubemapAtmosphere, Texture& irradiance, uint32_t size)
@@ -343,14 +343,14 @@ namespace Butterfly
 
 		list.Dispatch((size + 7) / 8, (size + 7) / 8, 6);
 
-		irradiance.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		irradiance.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
 
 		list.Close();
 
-		D3D12API()->Queue(QueueType::Direct)->Execute(list);
-		D3D12API()->Queue(QueueType::Direct)->WaitForFence();
+		D3D12API()->Queue(QueueType::Direct).Execute(list);
+		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 	}
 
 	void GraphicsCommands::GeneratePrefilter(Texture& cubemapAtmosphere, Texture& prefilter)
@@ -390,20 +390,20 @@ namespace Butterfly
 			list.Dispatch((size + 7) / 8, (size + 7) / 8, 6);
 		}
 
-		prefilter.Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		prefilter.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
 		list.Close();
 
-		D3D12API()->Queue(QueueType::Direct)->Execute(list);
-		D3D12API()->Queue(QueueType::Direct)->WaitForFence();
+		D3D12API()->Queue(QueueType::Direct).Execute(list);
+		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 	}
 
 	void GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList& list, bool isCompute)
 	{
 		BF_PROFILE_EVENT();
 
-		ID3D12DescriptorHeap* heaps[] = { D3D12API()->DescriptorAllocatorSrvCbvUav()->Heap().Get(), D3D12API()->DescriptorAllocatorSampler()->Heap().Get() };
+		ID3D12DescriptorHeap* heaps[] = { D3D12API()->DescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12API()->DescriptorAllocatorSampler().Heap().Get() };
 		list.List()->SetDescriptorHeaps(_countof(heaps), heaps);
 
 		if (isCompute)

@@ -267,10 +267,8 @@ namespace Butterfly
 		D3D12Resource::~D3D12Resource()
 		{
 			BF_PROFILE_EVENT();
-
-			COM_FREE(m_hwResource);
+			D3D12API()->DeferReleaseCom(m_hwResource);
 		}
-
 
 		D3D12ResourceDescription& D3D12ResourceDescription::FromSwapchain(ID3D12Resource2* resource, D3D12_RESOURCE_STATES state)
 		{

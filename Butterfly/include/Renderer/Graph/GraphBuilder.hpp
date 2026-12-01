@@ -24,7 +24,7 @@ namespace Butterfly
 		void AddPass(const std::string& name, std::function<void(const ParamStruct&, D3D12CommandList&)>&& exec);
 
 		template<typename ParamStruct>
-		[[nodiscard]] ParamStruct* AllocParameters();
+		ParamStruct* AllocParameters();
 			
 		template<typename Args>
 		[[nodiscard]] Texture* CreateTransientTexture(const std::string& key, Args&& args);

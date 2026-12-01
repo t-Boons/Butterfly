@@ -56,22 +56,22 @@ namespace Butterfly
             init_info.Device = D3D12API()->Device();
             init_info.NumFramesInFlight = NUM_RENDER_BUFFERS;
             init_info.RTVFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
-            init_info.SrvDescriptorHeap = D3D12API()->DescriptorAllocatorSrvCbvUav()->Heap().Get();
-            init_info.CommandQueue = D3D12API()->Queue(QueueType::Direct)->D3D12Queue();
+            init_info.SrvDescriptorHeap = D3D12API()->DescriptorAllocatorSrvCbvUav().Heap().Get();
+            init_info.CommandQueue = D3D12API()->Queue(QueueType::Direct).D3D12Queue();
 
             init_info.SrvDescriptorAllocFn =
                 [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE* cpu, D3D12_GPU_DESCRIPTOR_HANDLE* gpu)
                 {
-                    const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav()->Allocate();
-                    *cpu = D3D12API()->DescriptorAllocatorSrvCbvUav()->CpuHandleFromHandle(handle);
-                    *gpu = D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(handle);
+                    const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav().Allocate();
+                    *cpu = D3D12API()->DescriptorAllocatorSrvCbvUav().CpuHandleFromHandle(handle);
+                    *gpu = D3D12API()->DescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(handle);
                 };
 
             init_info.SrvDescriptorFreeFn =
                 [](ImGui_ImplDX12_InitInfo*, D3D12_CPU_DESCRIPTOR_HANDLE cpu, D3D12_GPU_DESCRIPTOR_HANDLE gpu)
                 {
-                    const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav()->HandleFromGpuHandle(gpu);
-                    D3D12API()->DescriptorAllocatorSrvCbvUav()->FreeHandle(handle);
+                    const uint32_t handle = D3D12API()->DescriptorAllocatorSrvCbvUav().HandleFromGpuHandle(gpu);
+                    D3D12API()->DescriptorAllocatorSrvCbvUav().FreeHandle(handle);
                 };
 
             ImGui_ImplDX12_Init(&init_info);

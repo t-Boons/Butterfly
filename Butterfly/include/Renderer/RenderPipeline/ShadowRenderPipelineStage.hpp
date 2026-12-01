@@ -1,17 +1,18 @@
 #pragma once
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
 
 namespace Butterfly
 {
-	class StructuredBuffer;
+	class GraphBuilder;
+	class SceneData;
+	class ViewData;
+	
 	struct ShadowMapPass
 	{
 	};
 
-	class ViewportRenderEvent;
-	class ShadowRenderPipelineStage : public IRenderPipelineStage
+	class ShadowRenderPipelineStage
 	{
 	public:
-		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) override;
+		static void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData);
 	};
 }

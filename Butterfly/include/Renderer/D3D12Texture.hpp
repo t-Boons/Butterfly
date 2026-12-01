@@ -127,14 +127,15 @@ namespace Butterfly
 		uint32_t ArraySize() const { return m_desc.ArraySize; }
 		uint32_t NumMips() const { return m_desc.NumMips; }
 		uint32_t ViewTypes() const { return m_desc.ViewTypes; }
-		D3D12Resource* Resource() { return m_resource; }
-		const D3D12Resource* Resource() const { return m_resource; }
+		std::string GetDebugName() const { return m_desc.DebugName; }
+		D3D12Resource& Resource() { return *m_resource; }
+		const D3D12Resource& Resource() const { return *m_resource; }
 
 		bool IsSRGB() const { return m_desc.IsSRGB; }
 		const std::string& DebugName() const { return m_desc.DebugName; }
 
 	private:
-		D3D12Resource* m_resource = nullptr;
+		RefPtr<D3D12Resource> m_resource;
 		TextureDesc m_desc{};
 
 		std::unordered_map<uint64_t, RefPtr<ShaderResourceView>> m_srvSlices;

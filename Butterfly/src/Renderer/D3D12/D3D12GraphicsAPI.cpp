@@ -61,7 +61,13 @@ namespace Butterfly
 			}
 		}
 
-		ThrowIfFailed(CreateDXGIFactory1(IID_PPV_ARGS(&m_factory)));
+		UINT factoryFlags = 0;
+		if (enableDebug)
+		{
+			factoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
+		}
+
+		ThrowIfFailed(CreateDXGIFactory2(factoryFlags, IID_PPV_ARGS(&m_factory)));
 
 		// Create the device.
 		ComPtr<IDXGIAdapter1> adapter;
@@ -111,10 +117,10 @@ namespace Butterfly
 		}
 
 		// Allocate descriptor allocators.
-		m_descriptorAllocatorSrvCbvUav = new DX12DescriptorAllocatorCbvSrvUav(32768);
-		m_descriptorAllocatorsRtv = new DX12DescriptorAllocatorRtv(64);
-		m_descriptorAllocatorsDsv = new DX12DescriptorAllocatorDsv(64);
-		m_descriptorAllocatorsSampler = new DX12DescriptorAllocatorSampler(2048);
+		m_descriptorAllocatorSrvCbvUav = new D3D12DescriptorAllocatorCbvSrvUav(32768);
+		m_descriptorAllocatorsRtv = new D3D12DescriptorAllocatorRtv(64);
+		m_descriptorAllocatorsDsv = new D3D12DescriptorAllocatorDsv(64);
+		m_descriptorAllocatorsSampler = new D3D12DescriptorAllocatorSampler(2048);
 
 		// Allocate queues.
 		m_queues[static_cast<uint32_t>(QueueType::Direct)] = new D3D12CommandQueue(DXQueueTypeFromQueueType(QueueType::Direct), "D3D12CommandQueue::DirectQueue");
@@ -150,13 +156,75 @@ namespace Butterfly
 		ThrowIfFailed(m_device->CreateRootSignature(0, rootSignatureBlob->GetBufferPointer(), rootSignatureBlob->GetBufferSize(), IID_PPV_ARGS(&m_bindlessRootSignature)));
 	}
 
+	D3D12CommandQueue& D3D12GraphicsAPI::Queue(QueueType type) const
+	{
+		return *m_queues[static_cast<uint32_t>(type)];
+	}
+
+	D3D12DescriptorAllocatorCbvSrvUav& D3D12GraphicsAPI::DescriptorAllocatorSrvCbvUav() const
+	{
+		return *m_descriptorAllocatorSrvCbvUav;
+	}
+
+	D3D12DescriptorAllocatorSampler& D3D12GraphicsAPI::DescriptorAllocatorSampler() const
+	{
+		return *m_descriptorAllocatorsSampler;
+	}
+
+	D3D12DescriptorAllocatorRtv& D3D12GraphicsAPI::DescriptorAllocatorRtv() const
+	{
+		return *m_descriptorAllocatorsRtv;
+	}
+
+	D3D12DescriptorAllocatorDsv& D3D12GraphicsAPI::DescriptorAllocatorDsv() const
+	{
+		return *m_descriptorAllocatorsDsv;
+	}
+
+	void D3D12GraphicsAPI::ProcessDeferredDeletion()
+	{
+		BF_PROFILE_EVENT();
+
+		const uint64_t completed = Queue(QueueType::Direct).GetCompletedFenceValue();
+
+		m_descriptorAllocatorsDsv->ReleasePendingDescriptors(completed);
+		m_descriptorAllocatorsRtv->ReleasePendingDescriptors(completed);
+		m_descriptorAllocatorSrvCbvUav->ReleasePendingDescriptors(completed);
+		m_descriptorAllocatorsSampler->ReleasePendingDescriptors(completed);
+
+		while (!m_deferredReleaseQueue.empty() && m_deferredReleaseQueue.front().FenceValue <= completed)
+		{
+			std::shared_ptr<void> object = std::move(m_deferredReleaseQueue.front().Object);
+			m_deferredReleaseQueue.pop_front();
+			object.reset();
+		}
+	}
+
+	void D3D12GraphicsAPI::FlushDeferredDeletion()
+	{
+		BF_PROFILE_EVENT();
+
+		Queue(QueueType::Direct).FlushQueue();
+		while (!m_deferredReleaseQueue.empty())
+		{
+			std::shared_ptr<void> object = std::move(m_deferredReleaseQueue.front().Object);
+			m_deferredReleaseQueue.pop_front();
+			object.reset();
+		}
+	}
+
+	uint64_t D3D12GraphicsAPI::_LastSignaledValue() const
+	{
+		return Queue(QueueType::Direct).GetLastSignaledValue();
+	}
+
 	D3D12GraphicsAPI::~D3D12GraphicsAPI()
 	{
 		BF_CORE_LOG_WARN("Shutting down D3D12 context.");
 
 		for (uint32_t i = 0; i < static_cast<uint32_t>(QueueType::Num); i++)
 		{
-			m_queues[i]->WaitForFence();
+			m_queues[i]->FlushQueue();
 		}
 
 		FREE(m_descriptorAllocatorSrvCbvUav)

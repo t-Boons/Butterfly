@@ -5,6 +5,7 @@
 
 namespace Butterfly
 {
+	class Texture;
 	class D3D12Resource;
 	class D3D12CommandList;
 	class D3D12Fence;
@@ -18,7 +19,7 @@ namespace Butterfly
 
 		RenderTargetView& GetBackBufferRTV();
 
-		void RecordCopyToBackBuffer(D3D12Resource& toDisplay, D3D12CommandList& cmdList);
+		void RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& cmdList);
 		void Present();
 		void Resize(uint32_t width, uint32_t height);
 

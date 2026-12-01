@@ -1,24 +1,21 @@
 #pragma once
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
-
+#include "Core/Common.hpp"
+	
 namespace Butterfly
 {
-	class ViewportRenderEvent;
-	class ColorspaceCorrectionRenderPipelineStage : public IRenderPipelineStage
+	enum class ColorSpace : uint32_t
+	{
+		SRGB,
+		GammaApprox,
+		Linear
+	};
+
+	class GraphBuilder;
+	class SceneData;
+	class ViewData;
+	class ColorspaceCorrectionRenderPipelineStage
 	{
 	public:
-		enum class ColorSpace : uint32_t
-		{
-			SRGB,
-			GammaApprox,
-			Linear
-		};
-
-		virtual void OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData) override;
-
-		void SetColorSpace(ColorSpace colorSpace) { m_colorSpace = colorSpace; }
-
-	private:
-		ColorSpace m_colorSpace = ColorSpace::SRGB;
+		static void AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace);
 	};
 }

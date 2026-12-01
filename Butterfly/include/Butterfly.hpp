@@ -44,11 +44,9 @@
 #include "Renderer/D3D12/D3D12Shader.hpp"
 #include "Renderer/D3D12/D3D12ShaderVariables.hpp"
 
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
-#include "Renderer/RenderPipeline/ClearRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 
 #include "Serialization/ENTT/ComponentRegistry.hpp"

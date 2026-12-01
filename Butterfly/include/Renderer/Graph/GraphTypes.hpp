@@ -11,7 +11,7 @@ namespace Butterfly
 	class StructuredBuffer;
 	class ConstantBuffer;
 	class IndexBuffer;
-	class Sampler;
+	class D3D12Sampler;
 
 
 	// Resource Initializers.

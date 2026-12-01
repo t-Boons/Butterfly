@@ -4,12 +4,11 @@
 
 namespace Butterfly
 {
-	D3D12Fence::D3D12Fence()
-		: m_fenceValue(0)
+	D3D12Fence::D3D12Fence(ID3D12Device* device)
 	{
 		BF_PROFILE_EVENT();
 
-		ThrowIfFailed(D3D12API()->Device()->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
+		ThrowIfFailed(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
 		m_fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 		BF_CORE_ASSERT(m_fenceEvent, "Failed to create fence event.");
 	}
@@ -21,38 +20,19 @@ namespace Butterfly
 		CloseHandle(m_fenceEvent);
 	}
 
-	void D3D12Fence::SignalAndWait(const D3D12CommandQueue& queue)
+	uint64_t D3D12Fence::Signal(const D3D12CommandQueue& queue, uint64_t value)
 	{
 		BF_PROFILE_EVENT();
-
-		Signal(queue);
-		Wait();
-	}
-
-	uint64_t D3D12Fence::Signal(const D3D12CommandQueue& queue)
-	{
-		BF_PROFILE_EVENT();
-		m_fenceValue++;
-		ThrowIfFailed(queue.D3D12Queue()->Signal(m_fence, m_fenceValue));
-		return m_fenceValue;
+		ThrowIfFailed(queue.D3D12Queue()->Signal(m_fence, value));
+		return value;
 	}
 
 	void D3D12Fence::WaitForValue(uint64_t value)
 	{
 		BF_PROFILE_EVENT();
-		if (m_fence->GetCompletedValue() < value)
+		if (GetCompletedValue() < value)
 		{
-			m_fence->SetEventOnCompletion(value, m_fenceEvent);
-			WaitForSingleObject(m_fenceEvent, INFINITE);
-		}
-	}
-
-	void D3D12Fence::Wait()
-	{
-		BF_PROFILE_EVENT();
-		if (m_fence->GetCompletedValue() < m_fenceValue)
-		{
-			m_fence->SetEventOnCompletion(m_fenceValue, m_fenceEvent);
+			ThrowIfFailed(m_fence->SetEventOnCompletion(value, m_fenceEvent));
 			WaitForSingleObject(m_fenceEvent, INFINITE);
 		}
 	}

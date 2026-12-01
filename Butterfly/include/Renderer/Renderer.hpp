@@ -18,6 +18,7 @@ namespace Butterfly
 
 	class SceneData;
 	class ViewData;
+	class DebugRenderer;
 	class IScene;
 	class IViewportClient;
 
@@ -40,6 +41,7 @@ namespace Butterfly
 		const SharedRenderResources& GetSharedRenderResources() const { return *m_sharedRenderResources; }
 
 		ImGUIRenderer& GetImGUIRenderer() const { return *m_imGUIRenderer; }
+		DebugRenderer& GetDebugRenderer() const { return *m_debugRenderer; }
 
 	private:
 		uint32_t m_frameIndex = 0;
@@ -55,8 +57,8 @@ namespace Butterfly
 		std::unordered_map<IViewportClient*, RefPtr<ViewData>> m_viewData;
 
 		PerFrame<uint32_t> m_fenceValues;
-		RefPtr<D3D12Fence> m_fence;
 		PerFrame<RefPtr<D3D12CommandList>> m_cmdList;
 		RefPtr<ImGUIRenderer> m_imGUIRenderer;
+		RefPtr<DebugRenderer> m_debugRenderer;
 	};
 }

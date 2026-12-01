@@ -10,7 +10,7 @@ namespace Butterfly
         return Add(view.GetViewIndex());
     }
 
-    ShaderVariableBuilder &ShaderVariableBuilder::Add(const Sampler &sampler)
+    ShaderVariableBuilder &ShaderVariableBuilder::Add(const D3D12Sampler &sampler)
     {
         return Add(sampler.GetViewIndex());
     }

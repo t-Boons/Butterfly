@@ -18,11 +18,7 @@ namespace Butterfly
 	public:
 		static void Init(GraphicsAPIType api, bool enableDebug);
 		virtual ~GraphicsAPI() = default;
-
-		virtual RefPtr<CommandList> CreateCommandList(QueueType type) const = 0;
-
-
-
+		
 		GraphicsAPIType API;
 	protected:
 		virtual void _Init(bool enableDebug) = 0;

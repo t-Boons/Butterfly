@@ -2,7 +2,6 @@
 
 #include "Core/Application.hpp"
 #include "Renderer/D3D12Texture.hpp"
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
 #include "Core/FileSystem.hpp"
 #include "Renderer/SharedRenderResources.hpp"
 
@@ -18,12 +17,61 @@
 #include "Renderer/Graph/GraphBuilder.hpp"
 #include "Renderer/Graph/Graph.hpp"
 #include "Renderer/Graph/GraphTransientResourceCache.hpp"
+
 #include "Renderer/ImGUIRenderer.hpp"
+#include "Renderer/DebugRenderer.hpp"
+
+#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
+#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/DebugRendererPipelineStage.hpp"
+
 
 namespace Butterfly
 {	
+	inline void ClearRenderTarget(GraphBuilder& builder, Texture& renderTarget, Texture& depthTarget)
+	{
+		struct ClearPass{};
+		builder.AllocParameters<ClearPass>();
+
+		builder.AddPass<ClearPass>("ClearRenderTargetPass", [&] (const ClearPass& pass, D3D12CommandList& commandList)
+		{
+			RasterPassStartInfo startInfo;
+			startInfo.RenderTarget = &renderTarget;
+			startInfo.DepthStencil = &depthTarget;
+			startInfo.DepthStencilLoadOp = LoadOP::Clear;
+			startInfo.RenderTargetLoadOp = LoadOP::Clear;
+			commandList.StartRenderPass(startInfo, "Clear Render Target: " + renderTarget.GetDebugName());
+			commandList.EndRenderPass();
+		});
+	}
+
+	inline void RenderViewport(GraphBuilder& builder, const SceneData& sceneData, ViewData& viewData, IViewportClient* client)
+	{
+		RenderSettings renderSettings = client->GetSettings();
+
+		if(!renderSettings.ShouldBeRendered)
+		{
+			ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget);
+			return;
+		}
+
+		ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget);
+		SkyboxRenderPipelineStage::AddPass(builder, sceneData, viewData);
+		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
+		ForwardRenderPipelineStage::AddPass(builder, sceneData, viewData);
+		ColorspaceCorrectionRenderPipelineStage::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
+		DebugRendererPass::AddPass(builder, sceneData, viewData);
+	}
+
 	inline void WriteSceneDataToGPU(SceneData& sceneData, uint32_t frameIndex)
 	{
+		sceneData.Frames.Get(frameIndex).LightDataBuffer->Clear();
+		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Clear();
+		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Clear();
+		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Clear();
+
 		for(const auto& object : sceneData.Objects)
 		{
 			GPUStructs::Mesh meshData;
@@ -65,19 +113,39 @@ namespace Butterfly
 			sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.push_back(lightData);
 		}
 
+		for(const auto& debugLine : sceneData.DebugLines)
+		{
+			GPUStructs::DebugLine debugLineData;
+			debugLineData.Position = debugLine.Position;
+			debugLineData.Color = debugLine.Color;
+			
+			sceneData.Frames.Get(frameIndex).DebugLineBuffer->Data.push_back(debugLineData);
+		}
+
 		sceneData.Frames.Get(frameIndex).LightDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Write();
+		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Write();
 	}
-	
+
 	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex)
 	{
-		data.Clear();
 		data.FrameIndex = frameIndex;
+		data.Objects.clear();
+		data.Lights.clear();
+		data.DebugLines.clear();
 		SceneBuilder builder(data);
 		scene->Gather(builder);
+
+		data.DebugLines = Application::Get().GetRenderer().GetDebugRenderer().GetDebugDrawVertices();
+
+		// TODO Temporary for now, should be its own thing.
+		Application::Get().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
+
 		WriteSceneDataToGPU(data, frameIndex);
 		data.Frames.Get(frameIndex).Materials.Validate();
+
+		SkyboxPreperationPass::AddPass(data);
 	}
 
 	inline void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
@@ -204,10 +272,10 @@ namespace Butterfly
 			m_cmdList.Get(i) = MakeRef<D3D12CommandList>();
 		}
 
-		m_fence = MakeRef<D3D12Fence>();
 		m_sharedRenderResources = MakeRef<SharedRenderResources>();
 
 		m_imGUIRenderer = MakeRef<ImGUIRenderer>();
+		m_debugRenderer = MakeRef<DebugRenderer>();
 	}
 
 	void Renderer::RegisterScene(const IScene* scene)
@@ -249,7 +317,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_FRAME("Renderer::Render");
 
-		m_fence->WaitForValue(m_fenceValues.Get(m_frameIndex));
+		D3D12API()->Queue(QueueType::Direct).AwaitValue(m_fenceValues.Get(m_frameIndex));
 
 		D3D12CommandList& cmdList = *m_cmdList.Get(m_frameIndex);
 		cmdList.Reset();
@@ -283,8 +351,8 @@ namespace Butterfly
 
 			SceneData &sceneData = *m_sceneData[client->GetScene()];
 
-			data->Pipeline->RecordPasses(builder, sceneData, *data);
-			
+			RenderViewport(builder, sceneData, *data, client);
+
 			client->OnRender();
 
 			auto graph = builder.Create();
@@ -292,7 +360,7 @@ namespace Butterfly
 			delete graph;
 			cmdList.EndGPUMarker();
 
-			data->ColorTarget->Resource()->TransitionAll(cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+			data->ColorTarget->Resource().TransitionAll(cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}
 
 		if(!m_outputTexture || m_outputTexture->Width() != Application::Get().GetWindow().Width() || m_outputTexture->Height() != Application::Get().GetWindow().Height())
@@ -311,11 +379,11 @@ namespace Butterfly
 		{
 			// Submit all ImGUI and viewport render commands to the GPU.
 			BF_PROFILE_EVENT("Renderer::Render: Render Submit");
-			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture->Resource(), cmdList);
+			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
 			cmdList.Close();
 
-			D3D12API()->Queue(QueueType::Direct)->Execute(cmdList);
-			m_fenceValues.Get(m_frameIndex) = m_fence->Signal(*D3D12API()->Queue(QueueType::Direct));
+			D3D12API()->Queue(QueueType::Direct).Execute(cmdList);
+			m_fenceValues.Get(m_frameIndex) = D3D12API()->Queue(QueueType::Direct).Signal();
 		}
 
 		for (auto &[client, data] : m_viewData)

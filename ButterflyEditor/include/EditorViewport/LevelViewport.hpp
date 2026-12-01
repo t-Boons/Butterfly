@@ -48,9 +48,6 @@ namespace Butterfly
 		virtual void OnRenderImGUI() override;
 
 		virtual void OnRender() override {}
-		
-
-		void RenderObjectPicker(const ViewportRenderEvent &event);
 
 	private:
 		void RenderGrid();
@@ -64,10 +61,12 @@ namespace Butterfly
 
 		ObjectMovementSpace m_objectMovementSpace = ObjectMovementSpace::World;
 		ImGuizmo::OPERATION m_currentOperation = ImGuizmo::OPERATION::TRANSLATE;
-		EventReceiver<Level *> m_levelChangedReceiver;
+		EventReceiver<Level*> m_levelChangedReceiver;
 
 		bool m_boundingBoxesVisible = true;
 		bool m_gridVisible = true;
 		bool m_gizmosVisible = true;
+
+		PerFrame<RefPtr<TextureReadback>> m_objectPickerReadbacks;
 	};
 }

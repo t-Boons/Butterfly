@@ -22,7 +22,7 @@ namespace Butterfly
 	ImTextureID Thumbnail::GetImGUITextureID()
 	{
 		ValidateGPUTexture();
-		return (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(m_gpuTexture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		return (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(m_gpuTexture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 	}
 
 

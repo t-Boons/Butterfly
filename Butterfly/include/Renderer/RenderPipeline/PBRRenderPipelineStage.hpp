@@ -1,13 +1,14 @@
 #pragma once
-#include "Renderer/RenderPipeline/RenderPipeline.hpp"
 
 namespace Butterfly
 {
-	class ViewportRenderEvent;
-	class PBRRenderPipelineStage : public IRenderPipelineStage
+	class GraphBuilder;
+	class SceneData;
+	class ViewData;
+
+	class ForwardRenderPipelineStage
 	{
 	public:
-		PBRRenderPipelineStage();
-		virtual void OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData) override;
+		static void AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData);
 	};
 }

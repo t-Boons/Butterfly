@@ -34,14 +34,15 @@ namespace Butterfly
 		uint32_t NumBytes() const { return m_desc.NumElements * m_desc.Stride; }
 		void Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
 		uint32_t NumElements() const { return m_desc.NumElements; }
+		std::string GetDebugName() const { return m_desc.DebugName; }
 
-		D3D12Resource* Resource() const;
+		D3D12Resource& Resource() const;
 		ID3D12Resource2* HWResource() const;
 		const ShaderResourceView& SRV() const;
 
 	private:
-		D3D12Resource* m_resource;
-		ShaderResourceView* m_srv;
+		RefPtr<D3D12Resource> m_resource;
+		RefPtr<ShaderResourceView> m_srv;
 		StructuredBufferDesc m_desc;
 	};
 
@@ -69,10 +70,25 @@ namespace Butterfly
 
 		const ShaderResourceView& SRV() const { return m_buffer->SRV(); }
 		uint32_t NumElements() const { return m_buffer->NumElements(); }
+		uint32_t NumWritten() const { return m_numWritten; }
 
 		void Write()
 		{
+			if(Data.empty())
+			{
+				return;
+			}
+
+			if(Data.size() > m_buffer->NumElements())
+			{
+				BF_CORE_LOG_WARN("%s overflow: %s - Resizing to fit (%u to %u)", typeid(T).name(), m_buffer->GetDebugName().c_str(),
+							static_cast<uint32_t>(Data.size()), m_buffer->NumElements());
+
+				Data.resize(m_buffer->NumElements());
+			}
+
 			m_buffer->Write(Data.data(), static_cast<uint32_t>(Data.size() * sizeof(T)), 0);
+			m_numWritten = static_cast<uint32_t>(Data.size());
 		}
 
 		void Clear()
@@ -81,8 +97,9 @@ namespace Butterfly
 		}
 
 		std::vector<T> Data;
-
-	private:
+		
+		private:
+		uint32_t m_numWritten = 0;
 		RefPtr<StructuredBuffer> m_buffer;
 	};
 

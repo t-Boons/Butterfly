@@ -5,7 +5,7 @@
 
 namespace Butterfly
 {
-	void ColorspaceCorrectionRenderPipelineStage::OnRecordPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void ColorspaceCorrectionRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace)
 	{
 		struct CCPassData
 		{
@@ -40,10 +40,10 @@ namespace Butterfly
 
 				list.SetGraphicsPSO(pso);
 
-				viewData.ColorTarget->Resource()->TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+				viewData.ColorTarget->Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 				ShaderVariableBuilder(list)
 					.Add(viewData.ColorTarget->SRV(SRVTextureViewInfo::Texture2D()))
-					.Add(static_cast<int>(m_colorSpace))
+					.Add(static_cast<int>(colorSpace))
 					.Submit();
 
 				list.DrawInstanced(6, 1, 0, 0);

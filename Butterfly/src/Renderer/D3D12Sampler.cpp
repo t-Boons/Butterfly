@@ -4,20 +4,20 @@
 
 namespace Butterfly
 {
-	Sampler::Sampler(const D3D12_SAMPLER_DESC* desc)
+	D3D12Sampler::D3D12Sampler(const D3D12_SAMPLER_DESC* desc)
 	{
         BF_PROFILE_EVENT();
 
         const D3D12_SAMPLER_DESC* samplerDesc = desc;
-		m_viewIndex = D3D12API()->DescriptorAllocatorSampler()->CreateSampler(samplerDesc);
+		m_viewIndex = D3D12API()->DescriptorAllocatorSampler().CreateSampler(samplerDesc);
 	}
 
-	Sampler::~Sampler()
+	D3D12Sampler::~D3D12Sampler()
 	{
-		D3D12API()->DescriptorAllocatorSampler()->FreeHandle(m_viewIndex);
+		D3D12API()->DescriptorAllocatorSampler().FreeHandle(m_viewIndex);
 	}
 
-    Sampler& SamplerCache::GetOrCreate(const SamplerDesc& desc)
+    D3D12Sampler& SamplerCache::GetOrCreate(const SamplerDesc& desc)
     {
 		BF_PROFILE_EVENT();
 
@@ -29,7 +29,7 @@ namespace Butterfly
 		}
 		else
 		{
-			RefPtr<Sampler> newSampler = MakeRef<Sampler>(&desc.Desc);
+			RefPtr<D3D12Sampler> newSampler = MakeRef<D3D12Sampler>(&desc.Desc);
 			s_samplerCache[hash] = newSampler;
 			return *newSampler;
 		}

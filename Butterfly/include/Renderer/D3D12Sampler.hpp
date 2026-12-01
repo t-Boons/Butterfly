@@ -4,11 +4,11 @@
 
 namespace Butterfly
 {
-	class Sampler : public Resource, private NonCopyable
+	class D3D12Sampler : public Resource, private NonCopyable
 	{
 	public:
-		Sampler(const D3D12_SAMPLER_DESC* desc);
-		~Sampler();
+		D3D12Sampler(const D3D12_SAMPLER_DESC* desc);
+		~D3D12Sampler();
 
 		uint32_t GetViewIndex() const {return m_viewIndex; }
 
@@ -86,9 +86,9 @@ namespace Butterfly
 	class SamplerCache : public NonCopyableNonMoveable
 	{
 	public:
-		static Sampler& GetOrCreate(const SamplerDesc& desc);
+		static D3D12Sampler& GetOrCreate(const SamplerDesc& desc);
 
 	private:
-		inline static std::unordered_map<uint64_t, RefPtr<Sampler>> s_samplerCache;
+		inline static std::unordered_map<uint64_t, RefPtr<D3D12Sampler>> s_samplerCache;
 	};
 }

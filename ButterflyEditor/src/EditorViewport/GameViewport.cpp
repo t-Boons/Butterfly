@@ -15,30 +15,6 @@ namespace Butterfly
 		Application::Get().GetRenderer().UnRegisterViewport(this);
 	}
 
-	void GameViewport::OnTick()
-	{
-	}
-
-	void GameViewport::OnPreRender()
-	{
-		BF_PROFILE_EVENT()
-
-		if (SkyboxRenderPipelineStage* srps = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<SkyboxRenderPipelineStage>())
-		{
-			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
-			auto first = view.begin();
-			if (first != view.end())
-			{
-				SkyboxComponent& sb = view.get<SkyboxComponent>(*first);
-				srps->Update(&sb);
-			}
-			else
-			{
-				srps->Update(nullptr);
-			}
-		}
-	}
-
 	void GameViewport::OnImGuiUpdate()
 	{
 		BF_PROFILE_EVENT()
@@ -48,10 +24,12 @@ namespace Butterfly
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBackground);
 
-		// Viewport rendering.
-		//Application::Get().GetRenderer().ImGUIImage(m_viewport);
+		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
+		ImGui::Image(output, ImGui::GetContentRegionAvail());
 
-		if (!m_oldCameraFound)
+		if (!m_hasCamera)
 		{
 			const ImVec2 textSize = ImGui::CalcTextSize("NO CAMERA");
 			const ImVec2 windowSize = ImGui::GetWindowSize();

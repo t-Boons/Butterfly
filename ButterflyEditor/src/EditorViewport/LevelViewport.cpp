@@ -3,7 +3,6 @@
 #include "imgui/imgui_internal.h"
 #include "Core/EditorApplication.hpp"
 #include "EditorViewport/EditorViewport.hpp"
-#include "Core/DebugRenderer.hpp"
 #include "ImGUI/FontAwesomeIcons.hpp"
 #include "ImGUI/ImGUIHelpers.hpp"
 
@@ -25,19 +24,10 @@ namespace Butterfly
 		return glm::ivec2(viewportPos);
 	}
 
-	class ObjectPickerRenderPipelineStage : public IRenderPipelineStage
+	class ObjectPickerRenderPipelineStage
 	{
 	public:
-
-		ObjectPickerRenderPipelineStage()
-		{
-			for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
-			{
-				m_objectPickerReadbacks[i] = MakeRef<TextureReadback>();
-			}
-		}
-
-		virtual void OnRecordPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData) override
+		void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData, PerFrame<RefPtr<TextureReadback>>& objectPickerReadbacks)
 		{
 			BF_PROFILE_EVENT()
 
@@ -93,15 +83,11 @@ namespace Butterfly
 						list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 					}
 
-					m_objectPickerReadbacks[viewData.FrameIndex]->Readback(list, *data.RenderTarget);
+					objectPickerReadbacks.Get(viewData.FrameIndex)->Readback(list, *data.RenderTarget);
 
 					list.EndRenderPass();
 				});
 		}
-
-	private:
-		friend class LevelViewport;
-		std::array<RefPtr<TextureReadback>, NUM_RENDER_BUFFERS> m_objectPickerReadbacks;
 	};
 
 
@@ -118,15 +104,6 @@ namespace Butterfly
 	void LevelViewport::OnPostRender()
 	{
 		BF_PROFILE_EVENT();
-
-		ObjectPickerRenderPipelineStage* objectPickerStage = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<ObjectPickerRenderPipelineStage>();
-		if (!objectPickerStage)
-		{
-			return;
-		}
-
-		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
-		objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->SetFenceValue(viewInfo->FenceValue);
 	}
 		
 	void LevelViewport::OnTick()
@@ -150,12 +127,12 @@ namespace Butterfly
 
 			for (int i = position.x - gridLineCount; i <= position.x + gridLineCount; ++i)
 			{
-				EditorApplication::Get().GetDebugRenderer().DrawLine(glm::vec3(i, 0, position.z - gridLineCount), glm::vec3(i, 0, position.z + gridLineCount), color);
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(i, 0, position.z - gridLineCount), glm::vec3(i, 0, position.z + gridLineCount), color);
 			}
 
 			for (int i = position.z - gridLineCount; i <= position.z + gridLineCount; ++i)
 			{
-				EditorApplication::Get().GetDebugRenderer().DrawLine(glm::vec3(position.x - gridLineCount, 0, i), glm::vec3(position.x + gridLineCount, 0, i), color);
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(position.x - gridLineCount, 0, i), glm::vec3(position.x + gridLineCount, 0, i), color);
 			}
 		}
 	}
@@ -213,7 +190,7 @@ namespace Butterfly
 							? glm::vec4(1.0f, 1.0f, 0.0f, 1.0f)
 							: glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);
 
-						EditorApplication::Get().GetDebugRenderer().DrawBox(worldAABB.Min, worldAABB.Max, color);
+						Application::Get().GetRenderer().GetDebugRenderer().DrawBox(worldAABB.Min, worldAABB.Max, color);
 					}
 				}
 			}
@@ -230,21 +207,6 @@ namespace Butterfly
 	void LevelViewport::OnPreRender()
 	{
 		BF_PROFILE_EVENT()
-
-		if (SkyboxRenderPipelineStage* srps = Application::Get().GetRenderer().GetViewportDateTemporary(this)->Pipeline->TryGetStage<SkyboxRenderPipelineStage>())
-		{
-			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
-			auto first = view.begin();
-			if (first != view.end())
-			{
-				SkyboxComponent& sb = view.get<SkyboxComponent>(*first);
-				srps->Update(&sb);
-			}
-			else
-			{
-				srps->Update(nullptr);
-			}
-		}
 	}
 
 	void LevelViewport::OnRenderImGUI()
@@ -272,10 +234,9 @@ namespace Butterfly
 			}
 			EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 		}
-
 		
 		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
-		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav()->GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
 		ImGui::Image(output, ImGui::GetContentRegionAvail());
 
@@ -421,7 +382,7 @@ namespace Butterfly
 
 				ImGui::GetWindowDrawList()->AddText(iconPos, IM_COL32(255, 255, 255, 180), icon);
 
-				EditorApplication::Get().GetDebugRenderer().DrawLine(transform.GetPosition(), transform.GetPosition() + transform.GetForward() * 2.0f, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(transform.GetPosition(), transform.GetPosition() + transform.GetForward() * 2.0f, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
 			}
 
 			ImGui::PopFont();
@@ -432,7 +393,7 @@ namespace Butterfly
 				if (CameraComponent* camera = EditorApplication::Get().GetEditorViewport().m_selectedEntity.TryGetComponent<CameraComponent>())
 				{
 					TransformComponent& transform = EditorApplication::Get().GetEditorViewport().m_selectedEntity.GetComponent<TransformComponent>();
-					EditorApplication::Get().GetDebugRenderer().DrawFrustum(camera->GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation()), glm::vec4(1.0f, 1.0f, 0.0f, 0.5f));
+					Application::Get().GetRenderer().GetDebugRenderer().DrawFrustum(camera->GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation()), glm::vec4(1.0f, 1.0f, 0.0f, 0.5f));
 				}
 			}
 		}
@@ -444,6 +405,7 @@ namespace Butterfly
 		const glm::uvec2 readPixelPos = glm::uvec2(relativePos.x, relativePos.y);
 		const bool readbackPixelInRange = readPixelPos.x >= 0 && readPixelPos.y >= 0 && readPixelPos.x < GetViewportSize().x && readPixelPos.y < GetViewportSize().y;
 
+		/*
 		ObjectPickerRenderPipelineStage* objectPickerStage = viewInfo->Pipeline->TryGetStage<ObjectPickerRenderPipelineStage>();
 		if (objectPickerStage && readbackPixelInRange)
 		{
@@ -476,7 +438,7 @@ namespace Butterfly
 			{
 				objectPickerStage->m_objectPickerReadbacks[viewInfo->FrameIndex]->RequestPixel(readPixelPos);
 			}
-		}
+		}*/
 		ImGui::PopStyleVar(2);
 		ImGui::End();
 	}
