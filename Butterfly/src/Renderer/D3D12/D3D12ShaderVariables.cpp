@@ -23,6 +23,7 @@ namespace Butterfly
 
     void ShaderVariableBuilder::Submit()
     {
+        BF_CORE_ASSERT(m_list.IsRootSignatureBound(), "ShaderVariableBuilder::Submit called whilst root signature is not bound.");
         m_list.SetRootConstants(m_data.data(), static_cast<uint32_t>(m_data.size()));
     }
 }

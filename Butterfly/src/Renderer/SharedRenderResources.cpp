@@ -1,8 +1,11 @@
 #include "Renderer/SharedRenderResources.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
 #include "stbimage/stb_image.h"
 #include "Core/FileSystem.hpp"
+#include "Renderer/StagingBuffer.hpp"
+#include "Core/Application.hpp"
+#include "Renderer/Renderer.hpp"
 
 namespace Butterfly
 {
@@ -29,7 +32,12 @@ namespace Butterfly
 		brdfLUTDesc.NumMips = 1;
 
         m_brdfLUT = MakeRef<Texture>(brdfLUTDesc);
-		GraphicsCommands::UploadTextureResource(*m_brdfLUT, pixels, false);
+
+		StagingTextureBufferDesc stagingDesc;
+		stagingDesc.Data = pixels;
+		stagingDesc.GenerateMips = false;
+		stagingDesc.Destination = m_brdfLUT;
+		StagingTextureBuffer::Upload(stagingDesc);
     }
 
     SharedRenderResources::~SharedRenderResources()

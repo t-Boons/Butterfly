@@ -2,7 +2,7 @@
 #include "D3D12Common.hpp"
 #include "Renderer/D3D12/D3D12CommandList.hpp"
 #include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12Sampler.hpp"
+#include "Renderer/D3D12/D3D12Sampler.hpp"
 
 namespace Butterfly
 {

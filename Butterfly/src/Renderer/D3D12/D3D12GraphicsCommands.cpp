@@ -4,13 +4,16 @@
 #include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
 #include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12Texture.hpp"
-#include "Renderer/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Buffer.hpp"
 #include "Renderer/D3D12/D3D12Pipeline.hpp"
 #include "Renderer/D3D12/D3D12Shader.hpp"
 #include "Renderer/D3D12/D3D12ShaderVariables.hpp"
-#include "Renderer/D3D12Sampler.hpp"
+#include "Renderer/D3D12/D3D12Sampler.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
+#include "Renderer/D3D12/D3D12Resource.hpp"
+#include "Renderer/StagingBuffer.hpp"
+
 
 namespace Butterfly
 {
@@ -79,7 +82,7 @@ namespace Butterfly
 		return outSDF;
 	}
 
-	void GraphicsCommands::Blit(D3D12CommandList& list, Texture& src, Texture& dst)
+	void GraphicsCommands::Blit(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice)
 	{
 		BF_PROFILE_EVENT()
 
@@ -88,8 +91,6 @@ namespace Butterfly
 		BF_CORE_ASSERT(dst.ViewTypes() & TextureDesc::ViewType::RenderTargetable, "Destination texture must have the RenderTargetable flag set: %s", dst.DebugName().c_str());
 		
 		RasterPassStartInfo info;
-		info.RenderTarget = &dst;
-		info.RenderTargetLoadOp = LoadOP::Load;
 		list.StartRenderPass(info, "Blit: " + src.DebugName() + " -> " + dst.DebugName());
 
 		list.SetViewport(RenderViewport::FromTexture(dst));
@@ -99,15 +100,39 @@ namespace Butterfly
 		psoInfo.DepthStencil.EnableDepth = false;
 		psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 
+		list.SetColorTarget(dst, dstSlice, 0);
+
 		list.SetGraphicsPSO(psoInfo);
 
+
 		ShaderVariableBuilder(list)
-			.Add(src.SRV(SRVTextureViewInfo::Texture2D()))
+			.Add(src.SRV(SRVTextureViewInfo::Texture2D().Mips(0, 1).Slices(srcSlice, 1)))
 			.Submit();
 
-
 		list.DrawInstanced(6, 1, 0, 0);
+
 		list.EndRenderPass();
+	}
+
+	void GraphicsCommands::CopyTexture(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice)
+	{
+		BF_PROFILE_EVENT()
+
+		BF_CORE_ASSERT(src.Width() == dst.Width() && src.Height() == dst.Height(), "Source and destination textures must have the same dimensions for copying: %s -> %s", src.DebugName().c_str(), dst.DebugName().c_str());
+		BF_CORE_ASSERT(src.ArraySize() > srcSlice, "Source slice index out of bounds: %s", src.DebugName().c_str());
+		BF_CORE_ASSERT(dst.ArraySize() > dstSlice, "Destination slice index out of bounds: %s", dst.DebugName().c_str());
+		
+		src.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
+		dst.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_DEST, D3D12SubresourceRange::Slices(dstSlice, 1));
+
+		const uint32_t srcSubResource = D3D12CalcSubresource(0, srcSlice, 0, src.NumMips(), src.ArraySize());
+		const uint32_t dstSubResource = D3D12CalcSubresource(0, dstSlice, 0, dst.NumMips(), dst.ArraySize());
+		const CD3DX12_TEXTURE_COPY_LOCATION dstLocation = CD3DX12_TEXTURE_COPY_LOCATION(dst.Resource().HWResource(), dstSubResource);
+		const CD3DX12_TEXTURE_COPY_LOCATION srcLocation = CD3DX12_TEXTURE_COPY_LOCATION(src.Resource().HWResource(), srcSubResource);
+		list.List()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
+
+		src.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
+		dst.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(dstSlice, 1));
 	}
 
 	void GraphicsCommands::GenerateMips(D3D12CommandList& list, Texture& texture, uint32_t face)
@@ -188,135 +213,54 @@ namespace Butterfly
 		list.List()->RSSetViewports(1, &vp);
 	}
 
-	void GraphicsCommands::UploadTextureResource(Texture &dest, const void* data, uint32_t dataSize, bool generateMips)
+	void GraphicsCommands::CopyStagingBuffer(D3D12CommandList &list, StagingBuffer& staging)
 	{
 		BF_PROFILE_EVENT();
 
-		BF_CORE_ASSERT(data != nullptr, "If you want to copy data from CPU, you need to provide data");
+		StructuredBuffer& destination = staging.GetDestination();
 
-		const D3D12_RESOURCE_DESC textureDesc = dest.Resource().HWResource()->GetDesc();
-		const uint32_t numSubresources = textureDesc.DepthOrArraySize;
-
-		std::vector<D3D12_PLACED_SUBRESOURCE_FOOTPRINT> footprints(numSubresources);
-		std::vector<UINT> numRows(numSubresources);
-		std::vector<UINT64> rowSizes(numSubresources);
-
-		uint64_t totalSize = 0;
-
-		D3D12API()->Device()->GetCopyableFootprints(&textureDesc, 0, numSubresources, 0, footprints.data(), numRows.data(), rowSizes.data(), &totalSize);
-
-		BF_CORE_ASSERT(dataSize == GetBytesPerPixel(dest.Format()) * dest.Width() * dest.Height(), "Provided data is different than the required texture size");
-
-		D3D12Resource *uploadResource = new D3D12Resource(
-			D3D12ResourceDescription::Buffer(totalSize)
-				.HeapType(D3D12_HEAP_TYPE_UPLOAD)
-				.InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
-				.SetName("Intermediate texture."));
-
-		const uint32_t sourceRowPitch = dest.Width() * GetBytesPerPixel(dest.Format());
-
-		for (uint32_t slice = 0; slice < numSubresources; ++slice)
-		{
-			const uint8_t *src = static_cast<const uint8_t*>(data) + slice * dest.Height() * sourceRowPitch;
-			const auto &footprint = footprints[slice];
-
-			const uint32_t dstRowPitch = footprint.Footprint.RowPitch;
-			const uint32_t copyRowSize = static_cast<uint32_t>(rowSizes[slice]);
-
-			for (uint32_t y = 0; y < dest.Height(); ++y)
-			{
-				uploadResource->Write(src + y * sourceRowPitch, copyRowSize, static_cast<uint32_t>(footprint.Offset + y * dstRowPitch));
-			}
-		}
-
-		D3D12CommandList list;
-
-		for (uint32_t slice = 0; slice < numSubresources; ++slice)
-		{
-			D3D12_TEXTURE_COPY_LOCATION srcLocation = {};
-			srcLocation.pResource = uploadResource->HWResource();
-			srcLocation.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
-			srcLocation.PlacedFootprint = footprints[slice];
-
-			D3D12_TEXTURE_COPY_LOCATION dstLocation = {};
-			dstLocation.pResource = dest.Resource().HWResource();
-			dstLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			dstLocation.SubresourceIndex = slice;
-
-			dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
-
-			list.List()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
-		}
-
-		if (dest.NumMips() > 1 && generateMips)
-		{
-			GraphicsCommands::GenerateMips(list, dest);
-		}
-
-		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-
-		list.Close();
-
-		D3D12API()->Queue(QueueType::Direct).Execute(list);
-		D3D12API()->Queue(QueueType::Direct).FlushQueue();
-
-		delete uploadResource;
+		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+		list.List()->CopyBufferRegion(destination.HWResource(), 0, staging.Resource().HWResource(), 0, staging.Resource().HWResource()->GetDesc().Width);
+		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_GENERIC_READ);
 	}
 
-	void GraphicsCommands::UploadTextureCubeResource(Texture &dest, const std::array<Texture *, 6> &cubemapFacesSource, bool generateMips)
+	void GraphicsCommands::CopyStagingTexture(D3D12CommandList &list, StagingTextureBuffer &staging)
 	{
 		BF_PROFILE_EVENT();
+		Texture& destination = staging.GetDestination();
 
-		BF_CORE_ASSERT(dest.ArraySize() == 6, "Destination cubemap must have 6 faces: %s", dest.DebugName().c_str());
+		const D3D12_RESOURCE_DESC desc = destination.Resource().HWResource()->GetDesc();
+		const auto &footprint = staging.GetFootprint();
 
-		D3D12CommandList list;
+		const uint32_t arraySlice = staging.GetDestinationArraySlice();
 
+		BF_CORE_ASSERT(desc.Width == footprint.Footprint.Width &&
+					   desc.Height == footprint.Footprint.Height &&
+					   desc.Format == footprint.Footprint.Format, "Staging doesn't match destination");
 
-		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 
-		for (uint32_t face = 0; face < 6; ++face)
+		D3D12_TEXTURE_COPY_LOCATION src{};
+		src.pResource = staging.Resource().HWResource();
+		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
+		src.PlacedFootprint = footprint;
+
+		D3D12_TEXTURE_COPY_LOCATION dst{};
+		dst.pResource = destination.Resource().HWResource();
+		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
+		dst.SubresourceIndex = D3D12CalcSubresource(0, arraySlice, 0, desc.MipLevels, desc.DepthOrArraySize);
+
+		list.List()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+
+		if(staging.GetGenerateMips())
 		{
-			if (!cubemapFacesSource[face])
-			{
-				BF_CORE_LOG_WARN("Face %d of cubemap is null or has no resource. Skipping copy.", face);
-				continue;
-			}
-
-			D3D12SubresourceRange range;
-			range.SliceRange(0, 1).MipRange(0, 1);
-			cubemapFacesSource[face]->Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, range);
-
-			D3D12_TEXTURE_COPY_LOCATION src = {};
-			src.pResource = cubemapFacesSource[face]->Resource().HWResource();
-			src.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			src.SubresourceIndex = 0;
-
-			D3D12_TEXTURE_COPY_LOCATION dst = {};
-			dst.pResource = dest.Resource().HWResource();
-			dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			dst.SubresourceIndex = D3D12CalcSubresource(0, face, 0, dest.NumMips(), 6);
-
-			list.List()->CopyTextureRegion(
-				&dst,
-				0, 0, 0,
-				&src,
-				nullptr);
+			GraphicsCommands::GenerateMips(list, destination);
 		}
 
-		for (uint32_t i = 0; i < 6; ++i)
-		{
-			GraphicsCommands::GenerateMips(list, dest, i);
-		}
-
-		dest.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-
-		list.Close();
-
-		D3D12API()->Queue(QueueType::Direct).Execute(list);
-		D3D12API()->Queue(QueueType::Direct).FlushQueue();
+		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	}
 
-	void GraphicsCommands::GenerateIrradiance(Texture& cubemapAtmosphere, Texture& irradiance, uint32_t size)
+	void GraphicsCommands::GenerateIrradiance(D3D12CommandList &list, Texture &cubemapAtmosphere, Texture &irradiance, uint32_t size)
 	{
 		BF_PROFILE_EVENT();
 
@@ -325,8 +269,6 @@ namespace Butterfly
 		BF_CORE_ASSERT(cubemapAtmosphere.ArraySize() == irradiance.ArraySize(), "Source and destination textures must have the same dimensions: %s -> %s", cubemapAtmosphere.DebugName().c_str(), irradiance.DebugName().c_str());
 		BF_CORE_ASSERT(cubemapAtmosphere.ViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", cubemapAtmosphere.DebugName().c_str());
 		BF_CORE_ASSERT(irradiance.ViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the UnorderedAccess flag set: %s", irradiance.DebugName().c_str());
-		
-		D3D12CommandList list;
 
 		list.StartComputePass("GenerateIrradiance: " + cubemapAtmosphere.DebugName() + " -> " + irradiance.DebugName());
 
@@ -346,14 +288,9 @@ namespace Butterfly
 		irradiance.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
-
-		list.Close();
-
-		D3D12API()->Queue(QueueType::Direct).Execute(list);
-		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 	}
 
-	void GraphicsCommands::GeneratePrefilter(Texture& cubemapAtmosphere, Texture& prefilter)
+	void GraphicsCommands::GeneratePrefilter(D3D12CommandList& list, Texture& cubemapAtmosphere, Texture& prefilter)
 	{
 		BF_PROFILE_EVENT();
 
@@ -365,8 +302,6 @@ namespace Butterfly
 		const uint32_t baseSize   = prefilter.Width();
 		const uint32_t mipCount   = prefilter.NumMips();
 		const float sourceSize = static_cast<float>(cubemapAtmosphere.Width());
-
-		D3D12CommandList list;
 
 		list.StartComputePass("GeneratePrefilter: " + cubemapAtmosphere.DebugName() + " -> " + prefilter.DebugName());
 
@@ -393,26 +328,16 @@ namespace Butterfly
 		prefilter.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
-		list.Close();
-
-		D3D12API()->Queue(QueueType::Direct).Execute(list);
-		D3D12API()->Queue(QueueType::Direct).FlushQueue();
 	}
 
-	void GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList& list, bool isCompute)
+	void GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList &list)
 	{
 		BF_PROFILE_EVENT();
 
-		ID3D12DescriptorHeap* heaps[] = { D3D12API()->DescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12API()->DescriptorAllocatorSampler().Heap().Get() };
+		ID3D12DescriptorHeap *heaps[] = {D3D12API()->DescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12API()->DescriptorAllocatorSampler().Heap().Get()};
 		list.List()->SetDescriptorHeaps(_countof(heaps), heaps);
 
-		if (isCompute)
-		{
-			list.List()->SetComputeRootSignature(D3D12API()->BindlessRootSignature());
-		}
-		else
-		{
-			list.List()->SetGraphicsRootSignature(D3D12API()->BindlessRootSignature());
-		}
+		list.List()->SetGraphicsRootSignature(D3D12API()->BindlessRootSignature());
+		list.List()->SetComputeRootSignature(D3D12API()->BindlessRootSignature());
 	}
 };

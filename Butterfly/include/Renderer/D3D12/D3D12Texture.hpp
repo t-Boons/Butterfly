@@ -1,7 +1,6 @@
 #pragma once
-#include "D3D12/D3D12Common.hpp"
+#include "Renderer/D3D12/D3D12Common.hpp"
 #include "Renderer/D3D12/D3D12SubresourceRange.hpp"
-#include "Resource.hpp"
 
 namespace Butterfly
 {
@@ -107,7 +106,7 @@ namespace Butterfly
 		bool operator ==(const TextureDesc& other) const = default;
 	};
 
-	class Texture : public Resource, private NonCopyable
+	class Texture : private NonCopyable
 	{
 	public:
 		Texture(const TextureDesc& desc);

@@ -3,9 +3,11 @@
 #include "Asset/Importer/MikkTSpaceWrapper.hpp"
 #include "Asset/Importer/ImageImporter.hpp"
 #include "Asset/AssetTypes.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "tinygltf/tiny_gltf.h"
 #include "Core/Application.hpp"
+#include "Renderer/Renderer.hpp"
+#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
@@ -204,7 +206,13 @@ namespace Butterfly
 		desc.DebugName = name;
 		RefPtr<TextureAsset> outAsset = MakeRef<TextureAsset>();
 		outAsset->Texture = MakeRef<Texture>(desc);
-		GraphicsCommands::UploadTextureResource(*outAsset->Texture, img.image);
+
+		StagingTextureBufferDesc stagingDesc;
+		stagingDesc.Data = img.image;
+		stagingDesc.GenerateMips = true;
+		stagingDesc.Destination = outAsset->Texture;
+		StagingTextureBuffer::Upload(stagingDesc);
+
 		outAsset->Sampler = SamplerDesc::LinearWrap();
 
 		const auto subMetaData = std::find_if(meta.Assets.begin(), meta.Assets.end(), [&](const auto& subMeta)

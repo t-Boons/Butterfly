@@ -1,11 +1,11 @@
 #include "Renderer/D3D12/D3D12CommandList.hpp"
 #include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Renderer/D3D12/D3D12Resource.hpp"
 #include "Renderer/D3D12/D3D12View.hpp"
 #include "Renderer/D3D12/D3D12Pipeline.hpp"
 #include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
-#include "Renderer/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Buffer.hpp"
 
 
 namespace Butterfly
@@ -110,7 +110,7 @@ namespace Butterfly
 
 		if (!m_bindlessBound)
 		{
-			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this, false);
+			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this);
 			m_bindlessBound = true;
 		}
 
@@ -119,7 +119,7 @@ namespace Butterfly
 
 		if (info.RenderTarget)
 		{
-			SetColorTargets({ info.RenderTarget });
+			SetColorTarget(*info.RenderTarget);
 
 			if (info.RenderTargetLoadOp == LoadOP::Clear)
 			{
@@ -138,21 +138,13 @@ namespace Butterfly
 		}
 	}
 
-	void D3D12CommandList::SetColorTarget(Texture& color)
-	{
-		SetColorTargets({ &color });
-	}
-
-	void D3D12CommandList::SetColorTargets(const std::vector<Texture*>& color)
+	void D3D12CommandList::SetColorTarget(Texture& color, uint32_t slice, uint32_t mip)
 	{
 		m_colorTexture.clear();
 		m_colorTextureView.clear();
-		for (auto& c : color)
-		{
-			c->Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
-			m_colorTexture.push_back(c);
-			m_colorTextureView.push_back(c->RTV(RTVTextureViewInfo::Texture2D()).Handle());
-		}
+		m_colorTexture.push_back(&color);
+		m_colorTextureView.push_back(color.RTV(RTVTextureViewInfo::Texture2D().Mip(mip).Slices(slice, 1)).Handle());
+		color.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 		D3D12_CPU_DESCRIPTOR_HANDLE* dsvHandle = m_depthStencilTexture ? &m_depthStencilView : nullptr;
 		m_cmdList->OMSetRenderTargets(static_cast<uint32_t>(m_colorTextureView.size()), m_colorTextureView.data(), false, dsvHandle);
@@ -225,7 +217,7 @@ namespace Butterfly
 
 		if (!m_bindlessBound)
 		{
-			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this, true);
+			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this);
 			m_bindlessBound = true;
 		}
 	}

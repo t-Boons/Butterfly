@@ -1,10 +1,9 @@
 #pragma once
-#include "D3D12/D3D12Common.hpp"
-#include "Resource.hpp"
+#include "Renderer/D3D12/D3D12Common.hpp"
 
 namespace Butterfly
 {
-	class D3D12Sampler : public Resource, private NonCopyable
+	class D3D12Sampler : private NonCopyable
 	{
 	public:
 		D3D12Sampler(const D3D12_SAMPLER_DESC* desc);
@@ -19,7 +18,6 @@ namespace Butterfly
 	class SamplerDesc
 	{
 	public:
-		D3D12_SAMPLER_DESC Desc = {};
 		SamplerDesc()
 		{
 			Desc.Filter = D3D12_FILTER_MIN_MAG_MIP_LINEAR;
@@ -81,6 +79,15 @@ namespace Butterfly
 			desc.Desc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_CLAMP;
 			return desc;
 		}
+
+		SamplerDesc& MinMaxMip(float minLOD, float maxLOD)
+		{
+			Desc.MinLOD = minLOD;
+			Desc.MaxLOD = maxLOD;
+			return *this;
+		}
+
+		D3D12_SAMPLER_DESC Desc = {};
 	};
 
 	class SamplerCache : public NonCopyableNonMoveable

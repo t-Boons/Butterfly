@@ -58,8 +58,7 @@ namespace Butterfly
 		void EndRenderPass();
 		void EndComputePass();
 
-		void SetColorTarget(Texture& color);
-		void SetColorTargets(const std::vector<Texture*>& color);
+		void SetColorTarget(Texture& color, uint32_t slice = 0, uint32_t mip = 0);
 		void SetDepthStencilTarget(Texture& depthStencil, uint32_t slice = 0);
 
 		void ClearRenderTarget(Texture& color, const glm::vec4& clearColor);
@@ -82,6 +81,9 @@ namespace Butterfly
 		void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ);
 
 		PassType CurrentPassType() const { return m_currentPassType; }
+
+		bool IsClosed() const { return m_cmdListClosed; }
+		bool IsRootSignatureBound() const { return m_bindlessBound; }
 
 		ID3D12GraphicsCommandList* List() const { return m_cmdList; }
 		D3D12_COMMAND_LIST_TYPE Type() const { return m_dxType; }

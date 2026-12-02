@@ -1,15 +1,20 @@
 #pragma once
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Renderer/D3D12Sampler.hpp"
+#include "Renderer/D3D12/D3D12Sampler.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
+#include "Renderer/D3D12/D3D12CommandList.hpp"
 
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
 
+#include "Core/Application.hpp"
+#include "Renderer/Renderer.hpp"
+#include "Renderer/StagingBuffer.hpp"
+
 namespace Butterfly
 {
-	void SkyboxPreperationPass::AddPass(SceneData &sceneData)
+	void SkyboxPreperationPass::AddPass(SceneData &sceneData, D3D12CommandList &list)
 	{
 		if (sceneData.IsEnviromentDirty && sceneData.EnviromentSource.Type != EnviromentObject::Source::None)
 		{
@@ -18,7 +23,7 @@ namespace Butterfly
 
 			if (sceneData.EnviromentSource.Type == EnviromentObject::Source::Cubemap)
 			{
-				std::array<Texture *, 6> textures{};
+				std::array<Texture*, 6> textures{};
 				for (uint32_t i = 0; i < 6; ++i)
 				{
 					TextureAsset* asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.Faces[i]);
@@ -46,24 +51,22 @@ namespace Butterfly
 				desc.Width = width;
 				desc.Height = height;
 				desc.ArraySize = 6;
-				desc.NumMips = BF_ALL;
+				desc.NumMips = 6;
 				desc.Format = format;
 				desc.ViewTypes = TextureDesc::ViewType::ShaderResource;
 				desc.Dimension = TextureDimension::Texture2D;
 				desc.DebugName = "SkyboxCubemap";
 
 				sceneData.Enviroment.Sky = MakeRef<Texture>(desc);
-				GraphicsCommands::UploadTextureCubeResource(*sceneData.Enviroment.Sky, textures);
 
-				D3D12CommandList list;
 				for (uint32_t i = 0; i < 6; ++i)
 				{
-					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+					if(!textures[i])
+					{
+						continue;
+					}
+					GraphicsCommands::CopyTexture(list, *textures[i], *sceneData.Enviroment.Sky, 0, i);
 				}
-
-				list.Close();
-				D3D12API()->Queue(QueueType::Direct).Execute(list);
-				D3D12API()->Queue(QueueType::Direct).FlushQueue();
 			}
 
 			if(sceneData.EnviromentSource.Type == EnviromentObject::Source::HDRI)
@@ -79,7 +82,7 @@ namespace Butterfly
 				desc.Width = cubemapSize;
 				desc.Height = cubemapSize;
 				desc.ArraySize = 6;
-				desc.NumMips = BF_ALL;
+				desc.NumMips = 6;
 				desc.Format = asset->Texture->Format();
 				desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 				desc.DebugName = "SkyboxCubemap";
@@ -87,21 +90,16 @@ namespace Butterfly
 
 				format = asset->Texture->Format();
 
-				D3D12CommandList list;
 				GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
+			}
 
+			if (format != DXGI_FORMAT_UNKNOWN)
+			{
 				for (uint32_t i = 0; i < 6; ++i)
 				{
 					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
 				}
 
-				list.Close();
-				D3D12API()->Queue(QueueType::Direct).Execute(list);
-				D3D12API()->Queue(QueueType::Direct).FlushQueue();
-			}
-
-			if (format != DXGI_FORMAT_UNKNOWN)
-			{
 				TextureDesc irradianceDesc;
 				irradianceDesc.Format = format;
 				irradianceDesc.Dimension = TextureDimension::Texture2D;
@@ -113,7 +111,7 @@ namespace Butterfly
 				irradianceDesc.DebugName = "SkyboxIrradiance";
 				sceneData.Enviroment.Irradiance = MakeRef<Texture>(irradianceDesc);
 
-				GraphicsCommands::GenerateIrradiance(*sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
+				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
 
 				TextureDesc prefilterDesc;
 				prefilterDesc.Format = format;
@@ -126,7 +124,7 @@ namespace Butterfly
 				prefilterDesc.DebugName = "SkyboxPrefilter";
 				sceneData.Enviroment.Prefilter = MakeRef<Texture>(prefilterDesc);
 
-				GraphicsCommands::GeneratePrefilter(*sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
+				GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
 			}
 		}
 	}
@@ -166,7 +164,7 @@ namespace Butterfly
 				pso.VertexShader = ShaderCache::GetOrCreate("Fullscreen_vert.hlsl");
 				list.SetGraphicsPSO(pso);
 
-				D3D12Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
+				D3D12Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
 
 				ShaderVariableBuilder(list)
 					.Add(viewData.GetCameraDataBuffer()->CBV())

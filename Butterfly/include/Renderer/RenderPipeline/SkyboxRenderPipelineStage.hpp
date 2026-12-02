@@ -18,7 +18,7 @@ namespace Butterfly
 	class SkyboxPreperationPass
 	{
 	public:
-		static void AddPass(SceneData& sceneData);
+		static void AddPass(SceneData& sceneData, D3D12CommandList& list);
 	};
 
 	class SkyboxRenderPipelineStage

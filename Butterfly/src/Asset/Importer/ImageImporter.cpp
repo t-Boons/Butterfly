@@ -1,7 +1,11 @@
 #include "Asset/Importer/ImageImporter.hpp"
 #include "Asset/AssetTypes.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
+#include "Renderer/StagingBuffer.hpp"
 #include "stbimage/stb_image.h"
+#include "Core/Application.hpp"
+#include "Renderer/Renderer.hpp"
+#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
@@ -69,7 +73,14 @@ namespace Butterfly
 		RefPtr<TextureAsset> textureAsset = MakeRef<TextureAsset>();
 		textureAsset->Texture = MakeRef<Texture>(textureDesc);
 
-		GraphicsCommands::UploadTextureResource(*textureAsset->Texture, pixels, width * height * GetBytesPerPixel(format));
+		const uint32_t dataSize = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * GetBytesPerPixel(format);
+		
+		StagingTextureBufferDesc stagingDesc;
+		uint8_t* data = static_cast<uint8_t*>(pixels);
+		stagingDesc.Data = std::vector<uint8_t>(data, data + dataSize);
+		stagingDesc.GenerateMips = true;
+		stagingDesc.Destination = textureAsset->Texture;
+		StagingTextureBuffer::Upload(stagingDesc);
 
 		manager.AddAssetEntry<TextureAsset>(AssetEntry{ meta.RootAssetID, TextureAsset::Type(), StaticCastRef<void>(textureAsset) });
 

@@ -55,9 +55,9 @@
 #include "Renderer/View.hpp"
 
 // Butterfly types.
-#include "Renderer/D3D12Sampler.hpp"
-#include "Renderer/D3D12Buffer.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Sampler.hpp"
+#include "Renderer/D3D12/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 
 // Butterfly (Render)Graph
 #include "Renderer/Graph/GraphBuilder.hpp"

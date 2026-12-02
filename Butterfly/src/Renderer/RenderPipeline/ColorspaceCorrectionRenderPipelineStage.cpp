@@ -50,7 +50,7 @@ namespace Butterfly
 
 				list.EndRenderPass();
 
-				GraphicsCommands::Blit(list, *compCopy, *viewData.ColorTarget);
+				GraphicsCommands::Blit(list, *compCopy, *viewData.ColorTarget, 0, 0);
 			});
 	}
 }

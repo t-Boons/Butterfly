@@ -20,6 +20,7 @@ namespace Butterfly
 		BF_CORE_LOG_INFO("D3D12 command queue created: %s", resourceTag.c_str());
 
 		m_fence = MakeScope<D3D12Fence>(D3D12API()->Device());
+		m_immediateFence = MakeScope<D3D12Fence>(D3D12API()->Device());
 	}
 
 	D3D12CommandQueue::~D3D12CommandQueue()
@@ -43,13 +44,25 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
+		BF_CORE_ASSERT(list.IsClosed(), "D3D12CommandQueue Execute called with a list that is not closed");
+
 		ID3D12CommandList* l[] = { list.List() };
 		m_queue->ExecuteCommandLists(1, l);
 	}
 
-	void D3D12CommandQueue::FlushQueue()
+	void D3D12CommandQueue::ExecuteImmediately(D3D12CommandList& list)
 	{
 		BF_PROFILE_EVENT();
+
+		Execute(list);
+		const uint64_t value = ++m_immediateFenceValue;
+		m_immediateFence->Signal(*this, value);
+		m_immediateFence->WaitForValue(value);
+	}
+
+	void D3D12CommandQueue::FlushQueue()
+	{
+		BF_PROFILE_EVENT();	
 		
 		AwaitValue(Signal());
 	}

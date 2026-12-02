@@ -42,9 +42,9 @@ add_library(Butterfly STATIC
 
     src/Renderer/Renderer.cpp
     src/Renderer/GraphicsAPI.cpp
-    src/Renderer/D3D12Buffer.cpp
-    src/Renderer/D3D12Sampler.cpp
-    src/Renderer/D3D12Texture.cpp
+    src/Renderer/D3D12/D3D12Buffer.cpp
+    src/Renderer/D3D12/D3D12Sampler.cpp
+    src/Renderer/D3D12/D3D12Texture.cpp
     src/Renderer/D3D12/D3D12CommandList.cpp
     src/Renderer/D3D12/D3D12CommandQueue.cpp
     src/Renderer/D3D12/D3D12Context.cpp
@@ -64,6 +64,7 @@ add_library(Butterfly STATIC
     src/Renderer/View.cpp
     src/Renderer/Scene.cpp
     src/Renderer/DebugRenderer.cpp
+    src/Renderer/StagingBuffer.cpp
 
     src/Renderer/RenderPipeline/PBRRenderPipelineStage.cpp
     src/Renderer/RenderPipeline/SkyboxRenderPipelineStage.cpp

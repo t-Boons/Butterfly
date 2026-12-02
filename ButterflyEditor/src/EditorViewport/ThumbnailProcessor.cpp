@@ -1,4 +1,7 @@
 #include "EditorViewport/ThumbnailProcessor.hpp"
+#include "Renderer/Renderer.hpp"
+#include "Core/Application.hpp"
+#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
@@ -15,8 +18,15 @@ namespace Butterfly
 		textureDesc.DebugName = m_debugName;
 		textureDesc.ViewTypes = TextureDesc::ViewType::ShaderResource;
 		textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		textureDesc.NumMips = 1;
 		m_gpuTexture = MakeRef<Texture>(textureDesc);
-		GraphicsCommands::UploadTextureResource(*m_gpuTexture, m_pixels.data(), static_cast<uint32_t>(m_pixels.size()));
+
+		StagingTextureBufferDesc stagingDesc;
+		stagingDesc.Data = m_pixels;
+		stagingDesc.Destination = m_gpuTexture;
+		stagingDesc.GenerateMips = false;
+
+		StagingTextureBuffer::Upload(stagingDesc);
 	}
 
 	ImTextureID Thumbnail::GetImGUITextureID()

@@ -1,7 +1,7 @@
 #include "Renderer/Renderer.hpp"
 
 #include "Core/Application.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Core/FileSystem.hpp"
 #include "Renderer/SharedRenderResources.hpp"
 
@@ -21,11 +21,16 @@
 #include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/DebugRenderer.hpp"
 
+#include "Renderer/StagingBuffer.hpp"
+
 #include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/DebugRendererPipelineStage.hpp"
+
+#include "Renderer/D3D12/D3D12Resource.hpp"
+#include "Renderer/D3D12/D3D12Buffer.hpp"
 
 
 namespace Butterfly
@@ -63,7 +68,7 @@ namespace Butterfly
 		ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, renderSettings);
 		SkyboxRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
-		ForwardRenderPipelineStage::AddPass(builder, sceneData, viewData);
+		ForwardRenderPass::AddPass(builder, sceneData, viewData);
 		ColorspaceCorrectionRenderPipelineStage::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
 		if(renderSettings.DrawDebugLines) DebugRendererPass::AddPass(builder, sceneData, viewData);
 	}
@@ -131,7 +136,7 @@ namespace Butterfly
 		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Write();
 	}
 
-	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex)
+	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex, D3D12CommandList& list)
 	{
 		data.FrameIndex = frameIndex;
 		data.Objects.clear();
@@ -148,7 +153,7 @@ namespace Butterfly
 		WriteSceneDataToGPU(data, frameIndex);
 		data.Frames.Get(frameIndex).Materials.Validate();
 
-		SkyboxPreperationPass::AddPass(data);
+		SkyboxPreperationPass::AddPass(data, list);
 	}
 
 	inline void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
@@ -337,10 +342,26 @@ namespace Butterfly
 
 		D3D12CommandList& cmdList = *m_cmdList.Get(m_frameIndex);
 		cmdList.Reset();
+		m_isRecording = true;
 
+		while(!StagingBuffer::m_stagingBuffers.empty())
+		{
+			const auto& staging = StagingBuffer::m_stagingBuffers.front();
+			GraphicsCommands::CopyStagingBuffer(cmdList, *staging);
+			StagingBuffer::m_stagingBuffers.pop();
+		}
+
+		while(!StagingTextureBuffer::m_stagingTextureBuffers.empty())
+		{
+			const auto& stagingTexture= StagingTextureBuffer::m_stagingTextureBuffers.front();
+			GraphicsCommands::CopyStagingTexture(cmdList, *stagingTexture);
+			StagingTextureBuffer::m_stagingTextureBuffers.pop();
+		}
+
+		// Update all scenes and viewports for the current frame.
 		for (auto &[scene, data] : m_sceneData)
 		{
-			UpdateScene(scene, *m_sceneData[scene], m_frameIndex);
+			UpdateScene(scene, *m_sceneData[scene], m_frameIndex, cmdList);
 		}
 
 		for (auto &[scene, data] : m_sceneData)
@@ -354,6 +375,7 @@ namespace Butterfly
 			}
 		}
 
+		// Call OnPreRender for all registered renderer extentions for each viewport.
 		for (auto &[client, data] : m_viewData)
 		{
 			for(auto& extention : m_rendererExtentions)
@@ -387,6 +409,7 @@ namespace Butterfly
 			data->ColorTarget->Resource().TransitionAll(cmdList, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 		}
 
+		// (Re)create the output texture if it doesn't exist or if the window size has changed.
 		if(!m_outputTexture || m_outputTexture->Width() != Application::Get().GetWindow().Width() || m_outputTexture->Height() != Application::Get().GetWindow().Height())
 		{
 			m_outputTexture.reset();
@@ -400,15 +423,12 @@ namespace Butterfly
 
 		m_imGUIRenderer->Render(cmdList, *m_outputTexture);
 
-		{
-			// Submit all ImGUI and viewport render commands to the GPU.
-			BF_PROFILE_EVENT("Renderer::Render: Render Submit");
-			Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
-			cmdList.Close();
+		Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
+		cmdList.Close();
 
-			D3D12API()->Queue(QueueType::Direct).Execute(cmdList);
-			m_fenceValues.Get(m_frameIndex) = D3D12API()->Queue(QueueType::Direct).Signal();
-		}
+		D3D12API()->Queue(QueueType::Direct).Execute(cmdList);
+		m_fenceValues.Get(m_frameIndex) = D3D12API()->Queue(QueueType::Direct).Signal();
+		m_isRecording = false;
 
 		// Present the final image to the screen.
 		m_imGUIRenderer->Present();

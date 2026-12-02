@@ -6,7 +6,7 @@
 #include "Renderer/D3D12/D3D12Fence.hpp"
 #include "Renderer/D3D12/D3D12View.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 
 namespace Butterfly
 {

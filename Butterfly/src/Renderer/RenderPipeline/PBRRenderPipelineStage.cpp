@@ -17,7 +17,7 @@
 
 namespace Butterfly
 {
-	void ForwardRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void ForwardRenderPass::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
 		struct ForwardRenderer {};
 		ForwardRenderer* params = builder.AllocParameters<ForwardRenderer>();

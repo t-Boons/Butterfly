@@ -1,6 +1,6 @@
 #pragma once
 #include "Core/Common.hpp"
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 
 namespace Butterfly
 {

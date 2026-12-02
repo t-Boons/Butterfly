@@ -24,8 +24,6 @@ namespace Butterfly
 		template<typename Type, typename Args>
 		Type* Alloc(const std::string& key, Args&& args);
 
-		void ReleaseDeferred(std::any&& resource);
-
 		struct Entry
 		{
 			std::any Resource;
@@ -34,7 +32,6 @@ namespace Butterfly
 		};
 
 		std::unordered_map<std::string, Entry> m_resources;
-		std::vector<std::pair<std::any, uint32_t>> m_pendingRelease;
 	};
 
 	template<typename Type, typename Desc>
@@ -53,7 +50,7 @@ namespace Butterfly
 		{
 			if (entry.Resource.has_value())
 			{
-				ReleaseDeferred(std::move(entry.Resource));
+				entry.Resource.reset();
 				BF_CORE_LOG_TRACE("Recreating transient resource (desc changed): %s", key.c_str());
 			}
 
@@ -66,11 +63,6 @@ namespace Butterfly
 		return *std::any_cast<RefPtr<Type>&>(entry.Resource);
 	}
 
-	inline void GraphTransientResourceCache::ReleaseDeferred(std::any&& resource)
-	{
-		m_pendingRelease.emplace_back(std::move(resource), NUM_RENDER_BUFFERS);
-	}
-
 	inline void GraphTransientResourceCache::UpdateLifetimes()
 	{
 		BF_PROFILE_EVENT();
@@ -80,7 +72,7 @@ namespace Butterfly
 		{
 			if (--it->second.Lifetime == 0)
 			{
-				ReleaseDeferred(std::move(it->second.Resource));
+				it->second.Resource.reset();
 				it = m_resources.erase(it);
 			}
 			else
@@ -88,21 +80,14 @@ namespace Butterfly
 				++it;
 			}
 		}
-
-		// Deferred: actually free after the GPU is done with them
-		for (auto it = m_pendingRelease.begin(); it != m_pendingRelease.end(); )
-		{
-			if (--it->second == 0)
-				it = m_pendingRelease.erase(it);   // RefPtr inside the any is released here
-			else
-				++it;
-		}
 	}
 
 	inline void GraphTransientResourceCache::Flush()
 	{
 		for (auto& [key, entry] : m_resources)
-			ReleaseDeferred(std::move(entry.Resource));
+		{
+			entry.Resource.reset();
+		}
 		m_resources.clear();
 	}
 }

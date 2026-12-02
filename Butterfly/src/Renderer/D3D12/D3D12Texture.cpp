@@ -1,4 +1,4 @@
-#include "Renderer/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
 #include "Renderer/D3D12/D3D12CommandList.hpp"

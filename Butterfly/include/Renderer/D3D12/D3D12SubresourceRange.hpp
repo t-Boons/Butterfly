@@ -10,6 +10,27 @@ namespace Butterfly
 		uint32_t FirstSlice = 0;
 		uint32_t SliceCount = BF_ALL;
 
+		static D3D12SubresourceRange All()
+		{
+			D3D12SubresourceRange range;
+			range.FullRange();
+			return range;
+		}
+
+		static D3D12SubresourceRange Mips(uint32_t firstMip, uint32_t mipCount)
+		{
+			D3D12SubresourceRange range;
+			range.MipRange(firstMip, mipCount);
+			return range;
+		}
+
+		static D3D12SubresourceRange Slices(uint32_t firstSlice, uint32_t sliceCount)
+		{
+			D3D12SubresourceRange range;
+			range.SliceRange(firstSlice, sliceCount);
+			return range;
+		}
+
 		bool IsAll() const
 		{
 			return MipCount == BF_ALL && SliceCount == BF_ALL && FirstMip == 0 && FirstSlice == 0;

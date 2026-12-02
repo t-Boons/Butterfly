@@ -14,6 +14,7 @@ namespace Butterfly
 
 		void Execute(uint32_t numLists, ID3D12CommandList* const* lists) const;
 		void Execute(D3D12CommandList& list) const;
+		void ExecuteImmediately(D3D12CommandList& list);
 
 		void FlushQueue();
 		ID3D12CommandQueue* D3D12Queue() const { return m_queue; }
@@ -29,8 +30,10 @@ namespace Butterfly
 	private:
 		ID3D12CommandQueue* m_queue;
 		ScopePtr<D3D12Fence> m_fence;
-		D3D12_COMMAND_LIST_TYPE m_type;
 		uint64_t m_fenceValue = 0;
+		ScopePtr<D3D12Fence> m_immediateFence;
+		uint64_t m_immediateFenceValue = 0;
+		D3D12_COMMAND_LIST_TYPE m_type;
 	};
 }
 

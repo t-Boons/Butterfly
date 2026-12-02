@@ -6,7 +6,7 @@ namespace Butterfly
 	class SceneData;
 	class ViewData;
 
-	class ForwardRenderPipelineStage
+	class ForwardRenderPass
 	{
 	public:
 		static void AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData);

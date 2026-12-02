@@ -15,12 +15,21 @@ namespace Butterfly
 	class GraphTransientResourceCache;
 	class RenderPipeline;
 	class SharedRenderResources;
-
+	class StagingBuffer;
 	class SceneData;
 	class ViewData;
 	class DebugRenderer;
 	class IScene;
 	class IViewportClient;
+	class D3D12Resource;
+
+	class StagingTextureBuffer;
+	class StagingBuffer;
+	struct StagingBufferDesc;
+	struct StagingTextureBufferDesc;
+
+	class StructuredBuffer;
+	class Texture;
 
 	class ImGUIRenderer;
 
@@ -53,11 +62,13 @@ namespace Butterfly
 		void RegisterViewport(IViewportClient* client);
 		void UnRegisterViewport(IViewportClient* client);
 		ViewData* GetViewportDateTemporary(IViewportClient* client);
-
+		
 		const SharedRenderResources& GetSharedRenderResources() const { return *m_sharedRenderResources; }
 
 		ImGUIRenderer& GetImGUIRenderer() const { return *m_imGUIRenderer; }
 		DebugRenderer& GetDebugRenderer() const { return *m_debugRenderer; }
+
+		bool IsRecordingCommandList() const { return m_isRecording; }
 
 	private:
 		uint32_t m_frameIndex = 0;
@@ -77,5 +88,6 @@ namespace Butterfly
 		PerFrame<RefPtr<D3D12CommandList>> m_cmdList;
 		RefPtr<ImGUIRenderer> m_imGUIRenderer;
 		RefPtr<DebugRenderer> m_debugRenderer;
+		bool m_isRecording = false;
 	};
 }

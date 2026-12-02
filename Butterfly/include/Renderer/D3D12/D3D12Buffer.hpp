@@ -1,6 +1,5 @@
 #pragma once
-#include "D3D12/D3D12Common.hpp"
-#include "Resource.hpp"
+#include "Renderer/D3D12/D3D12Common.hpp"
 
 namespace Butterfly
 {
@@ -25,7 +24,7 @@ namespace Butterfly
 		bool operator ==(const StructuredBufferDesc& other) const = default;
 	};
 
-	class StructuredBuffer : public Resource, private NonCopyable
+	class StructuredBuffer : public NonCopyable
 	{
 	public:
 		StructuredBuffer(const StructuredBufferDesc& bufferDesc);
@@ -103,7 +102,7 @@ namespace Butterfly
 		RefPtr<StructuredBuffer> m_buffer;
 	};
 
-	class ConstantBuffer : public Resource, private NonCopyable
+	class ConstantBuffer : public NonCopyable
 	{
 	public:
 		ConstantBuffer(uint32_t numBytes, const std::string& resourceTag);
@@ -142,7 +141,7 @@ namespace Butterfly
 		ConstantBuffer m_buffer;
 	};
 
-	class IndexBuffer : public Resource, private NonCopyable
+	class IndexBuffer : private NonCopyable
 	{
 	public:
 		IndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
