@@ -5,12 +5,13 @@
 namespace Butterfly
 {
 	class D3D12CommandList;
+	class D3D12Device;
 	struct D3D12ResourceDescription;
 
-	class D3D12Resource : private NonCopyable
+	class D3D12Resource : private NonCopyableNonMoveable
 	{
 	public:
-		D3D12Resource(const D3D12ResourceDescription& desc);
+		D3D12Resource(D3D12Device& device, const D3D12ResourceDescription& desc);
 		~D3D12Resource();
 
 		D3D12Resource* Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
@@ -32,6 +33,7 @@ namespace Butterfly
 		friend class D3D12ResourceDescription;
 
 	private:
+		D3D12Device& m_device;
 		D3D12_CLEAR_VALUE m_clearValue;
 		ID3D12Resource2* m_hwResource;
 		D3D12_RESOURCE_DESC m_bufferDescription;

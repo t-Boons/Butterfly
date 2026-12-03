@@ -1,9 +1,12 @@
 #pragma once
-#include "Butterfly.hpp"
 
 namespace Butterfly
 {
-	class DebugRendererPass
+	class GraphBuilder;
+	struct SceneData;
+	struct ViewData;
+
+	class DebugLinesPass
 	{
 	public:
 		static void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData);

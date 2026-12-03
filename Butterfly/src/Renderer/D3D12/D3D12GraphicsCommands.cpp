@@ -1,17 +1,5 @@
 #include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
-#include "Renderer/D3D12/D3D12Pipeline.hpp"
-#include "Renderer/D3D12/D3D12Shader.hpp"
-#include "Renderer/D3D12/D3D12ShaderVariables.hpp"
-#include "Renderer/D3D12/D3D12Sampler.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/StagingBuffer.hpp"
 
 
@@ -29,7 +17,7 @@ namespace Butterfly
 		sdfDesc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 		sdfDesc.DebugName = "SDF";
 		sdfDesc.Dimension = TextureDimension::Texture3D;
-		RefPtr<Texture> outSDF = MakeRef<Texture>(sdfDesc);
+		RefPtr<Texture> outSDF = MakeRef<Texture>(D3D12Device::Get(), sdfDesc);
 
 		StructuredBufferDesc triangleBufferDesc;
 		triangleBufferDesc.Data = reinterpret_cast<void*>(const_cast<SDFTriangle*>(triangleBuffer.data()));
@@ -37,7 +25,7 @@ namespace Butterfly
 		triangleBufferDesc.Stride = sizeof(SDFTriangle);
 		triangleBufferDesc.DebugName = "SDF Triangles";
 		triangleBufferDesc.HeapType = HeapType::Default;
-		RefPtr<StructuredBuffer> triangleBufferGpu = MakeRef<StructuredBuffer>(triangleBufferDesc);
+		RefPtr<StructuredBuffer> triangleBufferGpu = MakeRef<StructuredBuffer>(D3D12Device::Get(), triangleBufferDesc);
 
 		struct SDFUniformData
 		{
@@ -49,35 +37,34 @@ namespace Butterfly
 			uint32_t NumTriangles;
 		};
 
-		TypedConstantBuffer<SDFUniformData> sdfUniformBuffer;
+		TypedConstantBuffer<SDFUniformData> sdfUniformBuffer(D3D12Device::Get());
 		sdfUniformBuffer.Data.MinBounds = bounds.Min;
 		sdfUniformBuffer.Data.MaxBounds = bounds.Max;
 		sdfUniformBuffer.Data.Resolution = glm::uvec3(outSDF->Width(), outSDF->Height(), outSDF->Depth());
 		sdfUniformBuffer.Data.NumTriangles = static_cast<uint32_t>(triangleBuffer.size());
 		sdfUniformBuffer.Write();
 
-		D3D12CommandList list(D3D12_COMMAND_LIST_TYPE_COMPUTE);
+		RefPtr<D3D12CommandList> list = D3D12Device::Get().CreateCommandList(D3D12_COMMAND_LIST_TYPE_COMPUTE);
 
-		list.StartComputePass("CreateSDF");
+		list->StartComputePass("CreateSDF");
 
 		ComputePSOInfo pso;
 		pso.ComputeShader = ShaderCache::GetOrCreate("CreateSDF_cs.hlsl");
 
-		ShaderVariableBuilder(list)
+		ShaderVariableBuilder(*list)
 			.Add(outSDF->UAV(UAVTextureViewInfo::Texture3D()))
 			.Add(triangleBufferGpu->SRV())
 			.Add(sdfUniformBuffer.CBV())
 			.Submit();
 
-		list.SetComputePSO(pso);
+		list->SetComputePSO(pso);
 
-		list.Dispatch((outSDF->Width() + 7) / 8, (outSDF->Height() + 7) / 8, (outSDF->Depth() + 7) / 8);
+		list->Dispatch((outSDF->Width() + 7) / 8, (outSDF->Height() + 7) / 8, (outSDF->Depth() + 7) / 8);
 
-		list.EndComputePass();
+		list->EndComputePass();
 
-		list.Close();
-		D3D12API()->Queue(QueueType::Compute).Execute(list);
-		D3D12API()->Queue(QueueType::Compute).FlushQueue();
+		list->Close();
+		D3D12Device::Get().GetQueue(QueueType::Compute).ExecuteImmediately(*list);
 
 		return outSDF;
 	}
@@ -334,10 +321,10 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		ID3D12DescriptorHeap *heaps[] = {D3D12API()->DescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12API()->DescriptorAllocatorSampler().Heap().Get()};
+		ID3D12DescriptorHeap *heaps[] = {D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12Device::Get().GetDescriptorAllocatorSampler().Heap().Get()};
 		list.List()->SetDescriptorHeaps(_countof(heaps), heaps);
 
-		list.List()->SetGraphicsRootSignature(D3D12API()->BindlessRootSignature());
-		list.List()->SetComputeRootSignature(D3D12API()->BindlessRootSignature());
+		list.List()->SetGraphicsRootSignature(D3D12Device::Get().GetBindlessRootSignature());
+		list.List()->SetComputeRootSignature(D3D12Device::Get().GetBindlessRootSignature());
 	}
 };

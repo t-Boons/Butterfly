@@ -19,20 +19,20 @@ namespace Butterfly
 		textureDesc.ViewTypes = TextureDesc::ViewType::ShaderResource;
 		textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 		textureDesc.NumMips = 1;
-		m_gpuTexture = MakeRef<Texture>(textureDesc);
+		m_gpuTexture = MakeRef<Texture>(D3D12Device::Get(), textureDesc);
 
 		StagingTextureBufferDesc stagingDesc;
 		stagingDesc.Data = m_pixels;
 		stagingDesc.Destination = m_gpuTexture;
 		stagingDesc.GenerateMips = false;
 
-		StagingTextureBuffer::Upload(stagingDesc);
+		StagingTextureBuffer::Upload(D3D12Device::Get(), stagingDesc);
 	}
 
 	ImTextureID Thumbnail::GetImGUITextureID()
 	{
 		ValidateGPUTexture();
-		return (ImTextureID)(uintptr_t)D3D12API()->DescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(m_gpuTexture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		return (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(m_gpuTexture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 	}
 
 

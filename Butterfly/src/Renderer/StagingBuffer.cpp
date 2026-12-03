@@ -1,12 +1,9 @@
 #include "Renderer/StagingBuffer.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
-    StagingTextureBuffer::StagingTextureBuffer(const StagingTextureBufferDesc &desc)
+    StagingTextureBuffer::StagingTextureBuffer(D3D12Device& device, const StagingTextureBufferDesc &desc)
         : m_desc(desc)
     {
         BF_CORE_ASSERT(!desc.Data.empty(), "Data is null");
@@ -16,9 +13,10 @@ namespace Butterfly
         D3D12_RESOURCE_DESC texDesc = CD3DX12_RESOURCE_DESC::Tex2D( desc.Destination->Format(), desc.Destination->Width(), desc.Destination->Height(), 1, 1);
         uint64_t totalSize = 0;
 
-        D3D12API()->Device()->GetCopyableFootprints(&texDesc, 0, 1, 0, &m_footprint, &m_numRows, &m_rowSize, &totalSize);
+        D3D12Device::Get().GetDevice().GetCopyableFootprints(&texDesc, 0, 1, 0, &m_footprint, &m_numRows, &m_rowSize, &totalSize);
 
         m_resource = MakeScope<D3D12Resource>(
+            device,
             D3D12ResourceDescription::Buffer(totalSize)
                 .HeapType(D3D12_HEAP_TYPE_UPLOAD)
                 .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
@@ -36,9 +34,9 @@ namespace Butterfly
         m_resource->Unmap();
     }
 
-    void StagingTextureBuffer::Upload(const StagingTextureBufferDesc& desc)
+    void StagingTextureBuffer::Upload(D3D12Device& device, const StagingTextureBufferDesc& desc)
     {
-        ScopePtr<StagingTextureBuffer> stagingBuffer = ScopePtr<StagingTextureBuffer>(new StagingTextureBuffer(desc));
+        ScopePtr<StagingTextureBuffer> stagingBuffer = ScopePtr<StagingTextureBuffer>(new StagingTextureBuffer(device, desc));
         m_stagingTextureBuffers.push({std::move(stagingBuffer)});
     }
 
@@ -53,13 +51,14 @@ namespace Butterfly
     }
 
 
-    StagingBuffer::StagingBuffer(const StagingBufferDesc &desc)
+    StagingBuffer::StagingBuffer(D3D12Device& device, const StagingBufferDesc &desc)
         : m_desc(desc)
     {
         BF_CORE_ASSERT(desc.Destination.get(), "Destination buffer is null");
         BF_CORE_ASSERT(desc.Data.size() == desc.Destination->NumBytes(), "Data size does not match total size of the buffer");
 
         m_buffer = MakeScope<D3D12Resource>(
+            device,
             D3D12ResourceDescription::Buffer(desc.Destination->NumBytes())
                 .HeapType(D3D12_HEAP_TYPE_UPLOAD)
                 .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
@@ -68,9 +67,9 @@ namespace Butterfly
         m_buffer->Write(desc.Data.data(), desc.Destination->NumBytes(), 0);
     }
 
-    void StagingBuffer::Upload(const StagingBufferDesc& desc)
+    void StagingBuffer::Upload(D3D12Device& device, const StagingBufferDesc& desc)
     {
-        ScopePtr<StagingBuffer> stagingBuffer = ScopePtr<StagingBuffer>(new StagingBuffer(desc));
+        ScopePtr<StagingBuffer> stagingBuffer = ScopePtr<StagingBuffer>(new StagingBuffer(device, desc));
         m_stagingBuffers.push({std::move(stagingBuffer)});
     }
 }

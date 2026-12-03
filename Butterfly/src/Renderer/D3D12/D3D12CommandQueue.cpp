@@ -1,12 +1,9 @@
 #include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Fence.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
-	D3D12CommandQueue::D3D12CommandQueue(D3D12_COMMAND_LIST_TYPE type, const std::string& resourceTag)
+	D3D12CommandQueue::D3D12CommandQueue(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type, const std::string& resourceTag)
 		: m_type(type)
 	{
 		BF_PROFILE_EVENT();
@@ -14,13 +11,13 @@ namespace Butterfly
 		D3D12_COMMAND_QUEUE_DESC queueDesc = {};
 		queueDesc.Type = type;
 		queueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
-		ThrowIfFailed(D3D12API()->Device()->CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)));
+		ThrowIfFailed(device.GetDevice().CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)));
 		m_queue->SetName(Utils::StringToWString(resourceTag).c_str());
 
 		BF_CORE_LOG_INFO("D3D12 command queue created: %s", resourceTag.c_str());
 
-		m_fence = MakeScope<D3D12Fence>(D3D12API()->Device());
-		m_immediateFence = MakeScope<D3D12Fence>(D3D12API()->Device());
+		m_fence = MakeScope<D3D12Fence>(device);
+		m_immediateFence = MakeScope<D3D12Fence>(device);
 	}
 
 	D3D12CommandQueue::~D3D12CommandQueue()
@@ -87,6 +84,6 @@ namespace Butterfly
 
 		m_fence->WaitForValue(value);
 
-		D3D12API()->ProcessDeferredDeletion();
+		D3D12Device::Get().ProcessDeferredDeletion();
 	}
 }

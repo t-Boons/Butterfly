@@ -1,9 +1,5 @@
 #include "Renderer/D3D12/D3D12Buffer.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
@@ -21,8 +17,8 @@ namespace Butterfly
         }
     }
 
-    StructuredBuffer::StructuredBuffer(const StructuredBufferDesc& bufferDesc)
-        : m_srv(nullptr), m_desc(bufferDesc)
+    StructuredBuffer::StructuredBuffer(D3D12Device& device, const StructuredBufferDesc& bufferDesc)
+        : m_device(device), m_srv(nullptr), m_desc(bufferDesc)
     {
         BF_PROFILE_EVENT();
 
@@ -36,6 +32,7 @@ namespace Butterfly
         const uint32_t numBytes = bufferDesc.NumElements * bufferDesc.Stride;
 
         m_resource = MakeRef<D3D12Resource>(
+            m_device,
             D3D12ResourceDescription::Buffer(numBytes)
             .HeapType(heapType)
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
@@ -44,6 +41,7 @@ namespace Butterfly
         if (bufferDesc.Data)
         {
             RefPtr<D3D12Resource> uploadResource = MakeRef<D3D12Resource>(
+                m_device,
                 D3D12ResourceDescription::Buffer(numBytes)
                 .HeapType(D3D12_HEAP_TYPE_UPLOAD)
                 .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
@@ -51,20 +49,20 @@ namespace Butterfly
 
             uploadResource->Write(bufferDesc.Data, numBytes);
 
-            D3D12CommandList copyList(D3D12_COMMAND_LIST_TYPE_COPY);
+            RefPtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
 
-            m_resource->TransitionAll(copyList, D3D12_RESOURCE_STATE_COPY_DEST);
-            copyList.List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
-            copyList.Close();
-            D3D12API()->Queue(QueueType::Copy).Execute(copyList);
-            D3D12API()->Queue(QueueType::Copy).FlushQueue();
+            m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
+            copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
+            copyList->Close();
+            m_device.GetQueue(QueueType::Copy).Execute(*copyList);
+            m_device.GetQueue(QueueType::Copy).FlushQueue();
 
-            D3D12CommandList transitionList;
-            m_resource->TransitionAll(transitionList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+            RefPtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
+            m_resource->TransitionAll(*transitionList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
-            transitionList.Close();
-            D3D12API()->Queue(QueueType::Direct).Execute(transitionList);
-            D3D12API()->Queue(QueueType::Direct).FlushQueue();
+            transitionList->Close();
+            m_device.GetQueue(QueueType::Direct).Execute(*transitionList);
+            m_device.GetQueue(QueueType::Direct).FlushQueue();
 
             uploadResource.reset();
         }
@@ -78,7 +76,7 @@ namespace Butterfly
         srvDesc.Buffer.StructureByteStride = bufferDesc.Stride;
         srvDesc.Buffer.NumElements = bufferDesc.NumElements;
 
-        m_srv = MakeRef<ShaderResourceView>(*m_resource, srvDesc);
+        m_srv = MakeRef<ShaderResourceView>(m_device, *m_resource, srvDesc);
     }
 
     StructuredBuffer::~StructuredBuffer()
@@ -112,8 +110,8 @@ namespace Butterfly
 
     // IndexBuffer
 
-    IndexBuffer::IndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag)
-        : m_numElements(numElements)
+    IndexBuffer::IndexBuffer(D3D12Device& device, const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag)
+        : m_numElements(numElements), m_device(device)
     {
         BF_PROFILE_EVENT();
 
@@ -128,6 +126,7 @@ namespace Butterfly
         const uint32_t numBytes = bytesPerElement * numElements;
 
         D3D12Resource* uploadResource = new D3D12Resource(
+            device,
             D3D12ResourceDescription::Buffer(numBytes)
             .HeapType(D3D12_HEAP_TYPE_UPLOAD)
             .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
@@ -139,6 +138,7 @@ namespace Butterfly
 
 
         m_resource = new D3D12Resource(
+            device,
             D3D12ResourceDescription::Buffer(numBytes)
             .HeapType(D3D12_HEAP_TYPE_DEFAULT)
             .Flags(D3D12_RESOURCE_FLAG_DENY_SHADER_RESOURCE)
@@ -146,20 +146,20 @@ namespace Butterfly
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
             );
 
-        D3D12CommandList copyList(D3D12_COMMAND_LIST_TYPE_COPY);
+        RefPtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
 
-        m_resource->TransitionAll(copyList, D3D12_RESOURCE_STATE_COPY_DEST);
-        copyList.List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
-        copyList.Close();
-        D3D12API()->Queue(QueueType::Copy).Execute(copyList);
-        D3D12API()->Queue(QueueType::Copy).FlushQueue();
+        m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
+        copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
+        copyList->Close();
+        m_device.GetQueue(QueueType::Copy).Execute(*copyList);
+        m_device.GetQueue(QueueType::Copy).FlushQueue();
 
-        D3D12CommandList transitionList;
-        m_resource->TransitionAll(transitionList, D3D12_RESOURCE_STATE_INDEX_BUFFER);
+        RefPtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
+        m_resource->TransitionAll(*transitionList, D3D12_RESOURCE_STATE_INDEX_BUFFER);
 
-        transitionList.Close();
-        D3D12API()->Queue(QueueType::Direct).Execute(transitionList);
-        D3D12API()->Queue(QueueType::Direct).FlushQueue();
+        transitionList->Close();
+        m_device.GetQueue(QueueType::Direct).Execute(*transitionList);
+        m_device.GetQueue(QueueType::Direct).FlushQueue();
 
         m_view.BufferLocation = m_resource->HWResource()->GetGPUVirtualAddress();
         m_view.SizeInBytes = numBytes;
@@ -178,14 +178,15 @@ namespace Butterfly
 
     // ConstantBuffer
 
-    ConstantBuffer::ConstantBuffer(uint32_t numBytes, const std::string& resourceTag)
-        : m_numBytes(0), m_mappedData(nullptr), m_cbv(nullptr)
+    ConstantBuffer::ConstantBuffer(D3D12Device& device, uint32_t numBytes, const std::string& resourceTag)
+        : m_numBytes(0), m_mappedData(nullptr), m_cbv(nullptr), m_device(device)
     {
         BF_PROFILE_EVENT();
 
         const uint32_t alignedSize = Align256(numBytes);
 		m_numBytes = alignedSize;
         D3D12Resource* resource = new D3D12Resource(
+            device,
             D3D12ResourceDescription::Buffer(alignedSize)
             .HeapType(D3D12_HEAP_TYPE_UPLOAD)
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
@@ -197,7 +198,7 @@ namespace Butterfly
 
         m_mappedData = static_cast<uint8_t*>(m_resource->Map());
 
-        m_cbv = MakeRef<UniformBufferView>(*m_resource, alignedSize, 0);
+        m_cbv = MakeRef<UniformBufferView>(m_device, *m_resource, alignedSize, 0);
     }
 
     ConstantBuffer::~ConstantBuffer()

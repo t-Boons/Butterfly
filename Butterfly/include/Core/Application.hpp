@@ -10,6 +10,7 @@ namespace Butterfly
 	class JobSystem;
 	class AssetManager;
 	class Input;
+	class GraphicsSystem;
 
 	class D3D12CommandList;
 	class IApplicationExtention : public NonCopyableNonMoveable
@@ -23,34 +24,34 @@ namespace Butterfly
 	class Application : public NonCopyableNonMoveable
 	{
 	public:
+		Application();
+		~Application();
+
 		void Init();
 		void Tick();
 		void Quit();
 
 		static Application& Get() { return *s_instance; }
-		Window& GetWindow() { return *m_window; }
-		Renderer& GetRenderer() { return *m_renderer; }
 		Time& GetTime() { return *m_time; }
 		LevelManager& GetLevel() { return *m_level; }
 		JobSystem& GetJobSystem() { return *m_jobSystem; }
 		AssetManager& GetAssetManager() { return *m_assetManager; }
-		Input& GetInput() { return *m_input; }
+		GraphicsSystem& GetGraphicsSystem() { return *m_graphicsSystem; }
+		Window& GetWindow() { return *m_window; }
 
-		void SetApplicationExtention(IApplicationExtention* extention) { m_applicationExtention = extention; }
+		void SetApplicationExtention(IApplicationExtention* extention) { m_applicationExtention.reset(extention); }
 
 	private:
 		inline static Application* s_instance;
 		bool m_running = true;
 		
-		IApplicationExtention* m_applicationExtention;
+		ScopePtr<IApplicationExtention> m_applicationExtention;
 
-
-		Window* m_window;
-		Renderer* m_renderer;
-		Time* m_time;
-		LevelManager* m_level;
-		JobSystem* m_jobSystem;
-		AssetManager* m_assetManager;
-		Input* m_input;
+		ScopePtr<GraphicsSystem> m_graphicsSystem;
+		ScopePtr<Window> m_window;
+		ScopePtr<Time> m_time;
+		ScopePtr<LevelManager> m_level;
+		ScopePtr<JobSystem> m_jobSystem;
+		ScopePtr<AssetManager> m_assetManager;
 	};
 }

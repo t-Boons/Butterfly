@@ -1,4 +1,5 @@
 #include "Asset/AssetTypes.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 
 namespace Butterfly
@@ -62,7 +63,7 @@ namespace Butterfly
 
 		GenerateSubMeshBounds();
 
-		GPUIndices = RefPtr<IndexBuffer>(new IndexBuffer(Indices.data(), static_cast<uint32_t>(Indices.size()), DXGI_FORMAT_R32_UINT, "Indices"));
+		GPUIndices = RefPtr<IndexBuffer>(new IndexBuffer(D3D12Device::Get(), Indices.data(), static_cast<uint32_t>(Indices.size()), DXGI_FORMAT_R32_UINT, "Indices"));
 
 
 		StructuredBufferDesc desc;
@@ -74,7 +75,7 @@ namespace Butterfly
 			desc.Stride = sizeof(glm::vec3);
 			desc.DebugName = "Positions";
 
-			GPUPositions = MakeRef<StructuredBuffer>(desc);
+			GPUPositions = MakeRef<StructuredBuffer>(D3D12Device::Get(), desc);
 		}
 
 		if(!Normals.empty())
@@ -83,7 +84,7 @@ namespace Butterfly
 			desc.NumElements = static_cast<uint32_t>(Normals.size());
 			desc.Stride = sizeof(glm::vec3);
 			desc.DebugName = "Normals";
-			GPUNormals = MakeRef<StructuredBuffer>(desc);
+			GPUNormals = MakeRef<StructuredBuffer>(D3D12Device::Get(), desc);
 		}
 
 		if (!Tangents.empty())
@@ -92,7 +93,7 @@ namespace Butterfly
 			desc.NumElements = static_cast<uint32_t>(Tangents.size());
 			desc.Stride = sizeof(glm::vec4);
 			desc.DebugName = "Tangents";
-			GPUTangents = MakeRef<StructuredBuffer>(desc);
+			GPUTangents = MakeRef<StructuredBuffer>(D3D12Device::Get(), desc);
 		}
 
 		if (!UVs.empty())
@@ -101,7 +102,7 @@ namespace Butterfly
 			desc.NumElements = static_cast<uint32_t>(UVs.size());
 			desc.Stride = sizeof(glm::vec2);
 			desc.DebugName = "UVs";
-			GPUUVs = MakeRef<StructuredBuffer>(desc);
+			GPUUVs = MakeRef<StructuredBuffer>(D3D12Device::Get(), desc);
 		}
 
 		m_gpuLoaded = true;

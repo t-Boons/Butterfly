@@ -7,8 +7,9 @@ namespace Butterfly
 	class Texture;
 	struct GraphicsPSOInfo;
 	class ComputePSOInfo;
-	class View;
+	class D3D12View;
 	class IndexBuffer;
+	class D3D12Device;
 
 	enum class LoadOP
 	{
@@ -44,7 +45,7 @@ namespace Butterfly
 			Compute
 		};
 
-		D3D12CommandList(D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
+		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
 		~D3D12CommandList();
 
 		virtual void Reset() override;
@@ -73,7 +74,7 @@ namespace Butterfly
 
 		void SetRootConstants(const void* data, uint32_t numDWords);
 
-		void PrepareForUse(const View& view);
+		void PrepareForUse(const D3D12View& view);
 
 		void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation);
 		void DrawInstanced(uint32_t vertexCount, uint32_t instanceCount, uint32_t startVertexLocation, uint32_t startInstanceLocation);
@@ -89,6 +90,7 @@ namespace Butterfly
 		D3D12_COMMAND_LIST_TYPE Type() const { return m_dxType; }
 
 	private:
+		D3D12Device& m_device;
 
 		bool m_cmdListClosed;
 		bool m_hasExecuted;

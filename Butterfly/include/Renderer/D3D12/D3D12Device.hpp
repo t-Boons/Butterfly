@@ -1,35 +1,40 @@
 #pragma once
 #include "D3D12Common.hpp"
-#include "Renderer/GraphicsAPI.hpp"
 #include "D3D12Types.hpp"
 
 namespace Butterfly
 {
-	class D3D12CommandQueue;
+    class D3D12CommandQueue;
 	class D3D12DescriptorAllocatorCbvSrvUav;
 	class D3D12DescriptorAllocatorSampler;
 	class D3D12DescriptorAllocatorRtv;
 	class D3D12DescriptorAllocatorDsv;
+	class D3D12CommandList;
 
-	class D3D12GraphicsAPI : public GraphicsAPI
-	{
-	public:
-		D3D12GraphicsAPI() = default;
-		~D3D12GraphicsAPI();
+    class TextureDesc;
+    class Texture;
 
-		ID3D12Device4* Device() const { return m_device; }
-		IDXGIFactory7* Factory() const { return m_factory; }
+    class D3D12Device
+    {
+    public:
+        D3D12Device(bool enableDebug);
+        ~D3D12Device();
 
-		D3D12CommandQueue& Queue(QueueType type) const;
-		D3D12DescriptorAllocatorCbvSrvUav& DescriptorAllocatorSrvCbvUav() const;
-		D3D12DescriptorAllocatorSampler& DescriptorAllocatorSampler() const;
-		D3D12DescriptorAllocatorRtv& DescriptorAllocatorRtv() const;
-		D3D12DescriptorAllocatorDsv& DescriptorAllocatorDsv() const;
+        ID3D12Device4& GetDevice();
+        IDXGIFactory7* GetFactory() const { return m_factory; }
 
-		ID3D12RootSignature* BindlessRootSignature() const { return m_bindlessRootSignature; }
-	
-		IDxcCompiler3* ShaderCompiler() const { return m_shaderCompiler; }
-		IDxcUtils* ShaderUtils() const { return m_utils; }
+		D3D12CommandQueue& GetQueue(QueueType type) const;
+		D3D12DescriptorAllocatorCbvSrvUav& GetDescriptorAllocatorSrvCbvUav() const;
+		D3D12DescriptorAllocatorSampler& GetDescriptorAllocatorSampler() const;
+		D3D12DescriptorAllocatorRtv& GetDescriptorAllocatorRtv() const;
+		D3D12DescriptorAllocatorDsv& GetDescriptorAllocatorDsv() const;
+
+		ID3D12RootSignature* GetBindlessRootSignature() const { return m_bindlessRootSignature; }
+
+        static D3D12Device& Get();
+        
+        static ScopePtr<Texture> CreateTexture(const TextureDesc& desc);
+        static ScopePtr<D3D12CommandList> CreateCommandList(D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
 
 		template <typename T>
 		void DeferRelease(T &&object)
@@ -58,11 +63,12 @@ namespace Butterfly
 		void ProcessDeferredDeletion();
 		void FlushDeferredDeletion();
 
-	protected:
-		virtual void _Init(bool enableDebug) override;
+    private:
 		uint64_t _LastSignaledValue() const;
 
-		struct DeferredRelease
+        inline static D3D12Device* s_instance;
+
+        struct DeferredRelease
 		{
 			std::shared_ptr<void> Object;
 			uint64_t FenceValue;
@@ -74,18 +80,10 @@ namespace Butterfly
 
 		D3D12CommandQueue* m_queues[static_cast<uint32_t>(QueueType::Num)];
 		D3D12DescriptorAllocatorCbvSrvUav*	m_descriptorAllocatorSrvCbvUav;
-		D3D12DescriptorAllocatorRtv*			m_descriptorAllocatorsRtv;
-		D3D12DescriptorAllocatorDsv*			m_descriptorAllocatorsDsv;
-		D3D12DescriptorAllocatorSampler*		m_descriptorAllocatorsSampler;
+		D3D12DescriptorAllocatorRtv*		m_descriptorAllocatorsRtv;
+		D3D12DescriptorAllocatorDsv*		m_descriptorAllocatorsDsv;
+		D3D12DescriptorAllocatorSampler*	m_descriptorAllocatorsSampler;
 
 		ID3D12RootSignature* m_bindlessRootSignature;
-
-		IDxcCompiler3* m_shaderCompiler;
-		IDxcUtils* m_utils;
-	};
-
-	inline D3D12GraphicsAPI* D3D12API()
-	{
-		return reinterpret_cast<D3D12GraphicsAPI*>(Graphics);
-	}
+    };
 }

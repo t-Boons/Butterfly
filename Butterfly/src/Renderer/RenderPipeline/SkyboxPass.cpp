@@ -1,20 +1,15 @@
 #pragma once
-#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/Renderer.hpp"
-#include "Renderer/D3D12/D3D12Sampler.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
+#include "Renderer/RenderPipeline/SkyboxPass.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
 
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
 
-#include "Core/Application.hpp"
-#include "Renderer/Renderer.hpp"
-#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
-	void SkyboxPreperationPass::AddPass(SceneData &sceneData, D3D12CommandList &list)
+	void SkyboxCreationPass::AddPass(SceneData& sceneData, D3D12CommandList &list)
 	{
 		if (sceneData.IsEnviromentDirty && sceneData.EnviromentSource.Type != EnviromentObject::Source::None)
 		{
@@ -57,7 +52,7 @@ namespace Butterfly
 				desc.Dimension = TextureDimension::Texture2D;
 				desc.DebugName = "SkyboxCubemap";
 
-				sceneData.Enviroment.Sky = MakeRef<Texture>(desc);
+				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
 
 				for (uint32_t i = 0; i < 6; ++i)
 				{
@@ -86,7 +81,7 @@ namespace Butterfly
 				desc.Format = asset->Texture->Format();
 				desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 				desc.DebugName = "SkyboxCubemap";
-				sceneData.Enviroment.Sky = MakeRef<Texture>(desc);
+				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
 
 				format = asset->Texture->Format();
 
@@ -109,7 +104,7 @@ namespace Butterfly
 				irradianceDesc.NumMips = 1;
 				irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 				irradianceDesc.DebugName = "SkyboxIrradiance";
-				sceneData.Enviroment.Irradiance = MakeRef<Texture>(irradianceDesc);
+				sceneData.Enviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
 
 				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
 
@@ -122,14 +117,14 @@ namespace Butterfly
 				prefilterDesc.NumMips = 6;
 				prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 				prefilterDesc.DebugName = "SkyboxPrefilter";
-				sceneData.Enviroment.Prefilter = MakeRef<Texture>(prefilterDesc);
+				sceneData.Enviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
 
 				GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
 			}
 		}
 	}
 
-	void SkyboxRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void SkyboxPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
 	{
 		if (!sceneData.Enviroment.Sky.get())
 		{

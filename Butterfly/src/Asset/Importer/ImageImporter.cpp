@@ -71,7 +71,7 @@ namespace Butterfly
 		textureDesc.NumMips = BF_ALL; // Generate all mips
 
 		RefPtr<TextureAsset> textureAsset = MakeRef<TextureAsset>();
-		textureAsset->Texture = MakeRef<Texture>(textureDesc);
+		textureAsset->Texture = MakeRef<Texture>(D3D12Device::Get(), textureDesc);
 
 		const uint32_t dataSize = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * GetBytesPerPixel(format);
 		
@@ -80,7 +80,7 @@ namespace Butterfly
 		stagingDesc.Data = std::vector<uint8_t>(data, data + dataSize);
 		stagingDesc.GenerateMips = true;
 		stagingDesc.Destination = textureAsset->Texture;
-		StagingTextureBuffer::Upload(stagingDesc);
+		StagingTextureBuffer::Upload(D3D12Device::Get(), stagingDesc);
 
 		manager.AddAssetEntry<TextureAsset>(AssetEntry{ meta.RootAssetID, TextureAsset::Type(), StaticCastRef<void>(textureAsset) });
 

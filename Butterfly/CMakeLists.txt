@@ -19,6 +19,7 @@ add_library(Butterfly STATIC
     src/Core/UUID.cpp
     src/Core/FileSystem.cpp
     src/Core/JobSystem.cpp
+    src/Core/GraphicsSystem.cpp
 
     src/Input/Input.cpp
 
@@ -41,7 +42,6 @@ add_library(Butterfly STATIC
     src/Serialization/ENTT/ComponentRegistry.cpp
 
     src/Renderer/Renderer.cpp
-    src/Renderer/GraphicsAPI.cpp
     src/Renderer/D3D12/D3D12Buffer.cpp
     src/Renderer/D3D12/D3D12Sampler.cpp
     src/Renderer/D3D12/D3D12Texture.cpp
@@ -50,7 +50,7 @@ add_library(Butterfly STATIC
     src/Renderer/D3D12/D3D12Context.cpp
     src/Renderer/D3D12/D3D12DescriptorAllocator.cpp
     src/Renderer/D3D12/D3D12Fence.cpp
-    src/Renderer/D3D12/D3D12GraphicsAPI.cpp
+    src/Renderer/D3D12/D3D12ShaderCompiler.cpp
     src/Renderer/D3D12/D3D12GraphicsCommands.cpp
     src/Renderer/D3D12/D3D12Pipeline.cpp
     src/Renderer/D3D12/D3D12Resource.cpp
@@ -65,15 +65,17 @@ add_library(Butterfly STATIC
     src/Renderer/Scene.cpp
     src/Renderer/DebugRenderer.cpp
     src/Renderer/StagingBuffer.cpp
+    src/Renderer/D3D12/D3D12Device.cpp
 
-    src/Renderer/RenderPipeline/PBRRenderPipelineStage.cpp
-    src/Renderer/RenderPipeline/SkyboxRenderPipelineStage.cpp
-    src/Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelineStage.cpp
+    src/Renderer/RenderPipeline/ForwardRenderPass.cpp
+    src/Renderer/RenderPipeline/SkyboxPass.cpp
+    src/Renderer/RenderPipeline/ColorSpaceCorrectionPass.cpp
     src/Renderer/RenderPipeline/ShadowRenderPipelineStage.cpp
-    src/Renderer/RenderPipeline/DebugRendererPipelineStage.cpp
+    src/Renderer/RenderPipeline/DebugLinesPass.cpp
 
     src/Renderer/Graph/Graph.cpp
-    src/Renderer/Graph/GraphTypes.cpp
+    src/Renderer/Graph/GraphBuilder.cpp
+    src/Renderer/Graph/GraphTransientResourceCache.cpp
 )
 
 target_compile_definitions(Butterfly PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)

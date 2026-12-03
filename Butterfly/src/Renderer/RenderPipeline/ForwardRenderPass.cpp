@@ -1,19 +1,13 @@
-#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
 #include "Renderer/Renderer.hpp"
 
-#include "Level/Level.hpp"
-#include "Level/Registry/MeshRendererComponent.hpp"
-#include "Level/Registry/TransformComponent.hpp"
-#include "Asset/AssetManager.hpp"
-#include "Renderer/Camera.hpp"
-#include "Renderer/Material.hpp"
 #include "Renderer/SharedRenderResources.hpp"
-
-#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
-
+#include "Renderer/RenderPipeline/SkyboxPass.hpp"
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
+
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
 
 namespace Butterfly
 {
@@ -91,7 +85,7 @@ namespace Butterfly
 					.Add(skyboxTextureViewIndex)
 					.Add(irradianceTextureViewIndex)
 					.Add(prefilterTextureViewIndex)
-					.Add(Application::Get().GetRenderer().GetSharedRenderResources().GetBRDFLUT()->SRV(SRVTextureViewInfo::Texture2D()))
+					.Add(SharedRenderResources::Get().GetBRDFLUT().SRV(SRVTextureViewInfo::Texture2D()))
 
 					.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearClamp()))
 					.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearBorder()))

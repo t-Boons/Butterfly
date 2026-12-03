@@ -1,6 +1,5 @@
 #include "Renderer/D3D12/D3D12Pipeline.hpp"
-#include "Renderer/D3D12/D3D12Shader.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
@@ -11,7 +10,7 @@ namespace Butterfly
 
 		D3D12_PIPELINE_STATE_STREAM_DESC pipelineStateStreamDesc = { sizeof(PipelineStateStream), &m_pss };
 
-		ThrowIfFailed(D3D12API()->Device()->CreatePipelineState(&pipelineStateStreamDesc, IID_PPV_ARGS(&m_pso)));
+		ThrowIfFailed(D3D12Device::Get().GetDevice().CreatePipelineState(&pipelineStateStreamDesc, IID_PPV_ARGS(&m_pso)));
 	}
 
 	D3D12Pipeline::D3D12Pipeline(const ComputePipelineStateStream& pss)
@@ -19,7 +18,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 		D3D12_PIPELINE_STATE_STREAM_DESC pipelineStateStreamDesc = { sizeof(ComputePipelineStateStream), &m_cpss };
-		ThrowIfFailed(D3D12API()->Device()->CreatePipelineState(&pipelineStateStreamDesc, IID_PPV_ARGS(&m_pso)));
+		ThrowIfFailed(D3D12Device::Get().GetDevice().CreatePipelineState(&pipelineStateStreamDesc, IID_PPV_ARGS(&m_pso)));
 	}
 
 	D3D12Pipeline::~D3D12Pipeline()

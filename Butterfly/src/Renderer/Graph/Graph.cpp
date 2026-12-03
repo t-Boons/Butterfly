@@ -1,11 +1,7 @@
 #include "Renderer/Graph/Graph.hpp"
 #include "Renderer/Graph/GraphTransientResourceCache.hpp"
 #include "Renderer/Graph/Pass.hpp"
-#include "Renderer/Graph/GraphTypes.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {

@@ -4,7 +4,7 @@
 
 namespace Butterfly
 {
-    ShaderVariableBuilder &ShaderVariableBuilder::Add(const View &view)
+    ShaderVariableBuilder &ShaderVariableBuilder::Add(const D3D12View &view)
     {
         m_list.PrepareForUse(view);
         return Add(view.GetViewIndex());

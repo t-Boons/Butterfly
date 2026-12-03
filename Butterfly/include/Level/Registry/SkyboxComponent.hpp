@@ -48,7 +48,7 @@ namespace Butterfly
 		uint32_t GetTypeUInt() const { return m_type; }
 
 		friend class ComponentRegistry;
-		friend class SkyboxRenderPipelineStage;
+		friend class SkyboxPass;
 
 		uint32_t m_type = static_cast<uint32_t>(SkyboxType::HDRI);
 		UUID m_hdriUUID;

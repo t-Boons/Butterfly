@@ -1,38 +1,23 @@
 #pragma once
 #include "Core/Common.hpp"
 #include "Core/EventDispatcher.hpp"
-#include "Core/Window.hpp"
-#include "Renderer/RenderIncludes.hpp"
-#include "Renderer/Material.hpp"
+#include "Core/WindowEvents.hpp"
 
-#include "Asset/AssetTypes.hpp"
-#include "Renderer/ShadowMap.hpp"
-
-#include "Renderer/GPUStructs.hpp"
 
 namespace Butterfly
 {
-	class GraphTransientResourceCache;
-	class RenderPipeline;
-	class SharedRenderResources;
-	class StagingBuffer;
 	class SceneData;
 	class ViewData;
-	class DebugRenderer;
 	class IScene;
 	class IViewportClient;
-	class D3D12Resource;
-
-	class StagingTextureBuffer;
-	class StagingBuffer;
-	struct StagingBufferDesc;
-	struct StagingTextureBufferDesc;
-
-	class StructuredBuffer;
-	class Texture;
-
+	class GraphBuilder;
 	class ImGUIRenderer;
-
+	class DebugRenderer;
+	class GraphicsSystem;
+	class Texture;
+	class D3D12CommandList;
+	class D3D12Device;
+	
 	struct ViewRenderContext
 	{
 		IViewportClient& client;
@@ -50,7 +35,7 @@ namespace Butterfly
 	class Renderer : public NonCopyable
 	{
 	public:
-		Renderer();
+		Renderer(D3D12Device& device, GraphicsSystem& graphicsSystem);
 		~Renderer();
 
 		void Render();
@@ -62,8 +47,6 @@ namespace Butterfly
 		void RegisterViewport(IViewportClient* client);
 		void UnRegisterViewport(IViewportClient* client);
 		ViewData* GetViewportDateTemporary(IViewportClient* client);
-		
-		const SharedRenderResources& GetSharedRenderResources() const { return *m_sharedRenderResources; }
 
 		ImGUIRenderer& GetImGUIRenderer() const { return *m_imGUIRenderer; }
 		DebugRenderer& GetDebugRenderer() const { return *m_debugRenderer; }
@@ -73,10 +56,11 @@ namespace Butterfly
 	private:
 		uint32_t m_frameIndex = 0;
 
+		GraphicsSystem& m_graphicsSystem;
+		D3D12Device& m_device;
+
 		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
 		EventReceiver<> m_windowRefreshReceiver;
-
-		RefPtr<SharedRenderResources> m_sharedRenderResources;
 
 		RefPtr<Texture> m_outputTexture;
 

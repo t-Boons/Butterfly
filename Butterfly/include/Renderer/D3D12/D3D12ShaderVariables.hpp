@@ -14,7 +14,7 @@ namespace Butterfly
 		ShaderVariableBuilder(D3D12CommandList& list)
 		: m_list(list) {}
 
-		ShaderVariableBuilder& Add(const View& view);
+		ShaderVariableBuilder& Add(const D3D12View& view);
 		ShaderVariableBuilder& Add(const D3D12Sampler& sampler);
 		ShaderVariableBuilder& Add(int index);
 		void Submit();

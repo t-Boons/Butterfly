@@ -1,36 +1,37 @@
 #include "Renderer/D3D12/D3D12Context.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12Fence.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Core/Window.hpp"
 
 namespace Butterfly
 {
-	RenderContext::~RenderContext()
+	GraphicsContext::~GraphicsContext()
 	{
 		FreeContext();
 	}
 
-	RenderContext::RenderContext(HWND hwnd)
-		: m_hwnd(hwnd), m_ctxInitialized(false), VSync(false)
+	GraphicsContext::GraphicsContext(D3D12Device& device, Window& window)
+		: m_device(device), m_hwnd(window.GetHWND()), m_ctxInitialized(false), VSync(false)
 	{
 		BF_PROFILE_EVENT()
 
 		RECT rect;
-		if (!GetClientRect(hwnd, &rect))
+		if (!GetClientRect(m_hwnd, &rect))
 		{
 			BF_CORE_LOG_CRITICAL("Can not get width and height from Hwnd");
 		}
 
 		Resize(rect.right - rect.left, rect.bottom - rect.top);
 		m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+
+		m_windowResizeReceiver.Subscribe(window.Events().OnWindowResize, [&](const WindowResizeEvent &ev)
+		{
+			m_width = ev.Width;
+			m_height = ev.Height;
+			Resize(ev.Width, ev.Height);
+		});
 	}
 
-	void RenderContext::Resize(uint32_t width, uint32_t height)
+	void GraphicsContext::Resize(uint32_t width, uint32_t height)
 	{
 		BF_PROFILE_EVENT()
 
@@ -54,8 +55,8 @@ namespace Butterfly
 		}
 
 		// Makes sure to flush all render commands to the previous backbuffer, and release it immediately.
-		D3D12API()->Queue(QueueType::Direct).FlushQueue();
-		D3D12API()->ProcessDeferredDeletion();
+		m_device.GetQueue(QueueType::Direct).FlushQueue();
+		m_device.ProcessDeferredDeletion();
 
 		m_width = width;
 		m_height = height;
@@ -72,7 +73,7 @@ namespace Butterfly
 			ID3D12Resource2* renderTarget;
 			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
 
-			m_backBufferResources[i] = new D3D12Resource(D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
+			m_backBufferResources[i] = new D3D12Resource(m_device, D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
 				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
 				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
 				.FromSwapchain(renderTarget, D3D12_RESOURCE_STATE_PRESENT));
@@ -83,34 +84,28 @@ namespace Butterfly
 			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeRef<RenderTargetView>(*m_backBufferResources[i], rtvDesc);
+			m_backBufferRTV[i] = MakeRef<RenderTargetView>(m_device,*m_backBufferResources[i], rtvDesc);
 		}
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 
-		BF_CORE_LOG_INFO("Resized RenderContext window to: %u x %u", width, height);
+		BF_CORE_LOG_INFO("Resized GraphicsContext window to: %u x %u", width, height);
 	}
 
-	RenderTargetView& RenderContext::GetBackBufferRTV()
+	RenderTargetView& GraphicsContext::GetBackBufferRTV()
 	{
 		return *m_backBufferRTV[m_backBufferIndex];
 	}
 
-	void RenderContext::CreateContext()
+	void GraphicsContext::CreateContext()
 	{
 		if (m_ctxInitialized)
 		{
-			BF_CORE_LOG_CRITICAL("RenderContext is already initialized");
+			BF_CORE_LOG_CRITICAL("GraphicsContext is already initialized");
 			return;
 		}
 
 		m_ctxInitialized = true;
-
-		for (uint32_t i = 0; i < BUFFER_COUNT; i++)
-		{
-			m_swapchainCmdList[i] = new D3D12CommandList();
-		}
-
 
 		DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
 		swapChainDesc.Width = m_width;                      
@@ -124,7 +119,7 @@ namespace Butterfly
 		swapChainDesc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
 
 		IDXGISwapChain1* tempSwapChain;
-		ThrowIfFailed(D3D12API()->Factory()->CreateSwapChainForHwnd(D3D12API()->Queue(QueueType::Direct).D3D12Queue(), m_hwnd, &swapChainDesc, nullptr, nullptr, &tempSwapChain));
+		ThrowIfFailed(m_device.GetFactory()->CreateSwapChainForHwnd(m_device.GetQueue(QueueType::Direct).D3D12Queue(), m_hwnd, &swapChainDesc, nullptr, nullptr, &tempSwapChain));
 		m_swapChain = reinterpret_cast<IDXGISwapChain4*>(tempSwapChain);
 
 		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
@@ -133,6 +128,7 @@ namespace Butterfly
 			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
 
 			m_backBufferResources[i] = new D3D12Resource(
+				m_device,
 				D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
 				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
 				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
@@ -142,30 +138,29 @@ namespace Butterfly
 			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeRef<RenderTargetView>(*m_backBufferResources[i], rtvDesc);
+			m_backBufferRTV[i] = MakeRef<RenderTargetView>(m_device, *m_backBufferResources[i], rtvDesc);
 		}
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	}
 
-	void RenderContext::FreeContext()
+	void GraphicsContext::FreeContext()
 	{
 		if (m_ctxInitialized)
 		{
 			m_ctxInitialized = false;
 
-			D3D12API()->Queue(QueueType::Direct).FlushQueue();
+			D3D12Device::Get().GetQueue(QueueType::Direct).FlushQueue();
 
 			for (uint32_t i = 0; i < BUFFER_COUNT; i++)
 			{
 				FREE(m_backBufferResources[i]);
-				FREE(m_swapchainCmdList[i]);
 			}
 
 			COM_FREE(m_swapChain);
 		}
 	}
 
-	void RenderContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
+	void GraphicsContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
 	{
 		BF_PROFILE_EVENT()
 
@@ -215,7 +210,7 @@ namespace Butterfly
 		}
 	}
 
-	void RenderContext::Present()
+	void GraphicsContext::Present()
 	{
 		BF_PROFILE_EVENT();
 

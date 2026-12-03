@@ -1,11 +1,12 @@
-#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelineStage.hpp"
-
+#include "Renderer/RenderPipeline/ColorSpaceCorrectionPass.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
 
 namespace Butterfly
 {
-	void ColorspaceCorrectionRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace)
+	void ColorSpaceCorrectionPass::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace)
 	{
 		struct CCPassData
 		{
@@ -20,7 +21,7 @@ namespace Butterfly
 		desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::RenderTargetable;
 		desc.DebugName = "ColorCorrected_CompositeRenderTarget";
 
-		Texture* compCopy = builder.CreateTransientTexture("CompositeRenderTarget", desc);
+		Texture* compCopy = builder.CreateTransientTexture(HASH("CompositeRenderTarget"), desc);
 
 		CCPassData* data = builder.AllocParameters<CCPassData>();
 		builder.AddPass<CCPassData>("ColorspaceCorrectionPass", [colorSpace, &viewData, compCopy](const CCPassData& data, D3D12CommandList& list)

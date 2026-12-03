@@ -6,6 +6,7 @@ namespace Butterfly
     class D3D12Resource;
     class Texture;
     class StructuredBuffer;
+    class D3D12Device;
 
     struct StagingBufferDesc
     {
@@ -24,7 +25,7 @@ namespace Butterfly
     class StagingTextureBuffer : public NonCopyable
     {
     public:
-        static void Upload(const StagingTextureBufferDesc& desc);
+        static void Upload(D3D12Device& device, const StagingTextureBufferDesc& desc);
 
         D3D12Resource& Resource();
         const D3D12_PLACED_SUBRESOURCE_FOOTPRINT& GetFootprint() const;
@@ -38,7 +39,7 @@ namespace Butterfly
     private:
         friend class Renderer;
         
-        StagingTextureBuffer(const StagingTextureBufferDesc& desc);
+        StagingTextureBuffer(D3D12Device& device, const StagingTextureBufferDesc& desc);
     
         inline static std::queue<ScopePtr<StagingTextureBuffer>> m_stagingTextureBuffers;
 
@@ -52,7 +53,7 @@ namespace Butterfly
     class StagingBuffer : public NonCopyable
     {
     public:
-        static void Upload(const StagingBufferDesc& desc);
+        static void Upload(D3D12Device& device, const StagingBufferDesc& desc);
 
         D3D12Resource& Resource() { return *m_buffer; }
         StructuredBuffer& GetDestination() const { return *m_desc.Destination; }
@@ -62,7 +63,7 @@ namespace Butterfly
     private:
         friend class Renderer;
 
-        StagingBuffer(const StagingBufferDesc& desc);
+        StagingBuffer(D3D12Device& device, const StagingBufferDesc& desc);
 
         inline static std::queue<ScopePtr<StagingBuffer>> m_stagingBuffers;
 

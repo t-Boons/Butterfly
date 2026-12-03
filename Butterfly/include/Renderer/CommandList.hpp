@@ -1,6 +1,5 @@
 #pragma once
 #include "Core/Common.hpp"
-#include "GraphicsAPI.hpp"
 #include "Types.hpp"
 
 namespace Butterfly
@@ -18,8 +17,6 @@ namespace Butterfly
 		QueueType Type() const { return m_type; }
 
 	private:
-
-
 		QueueType m_type;
 	};
 }

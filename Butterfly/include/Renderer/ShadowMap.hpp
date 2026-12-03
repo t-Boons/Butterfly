@@ -1,7 +1,8 @@
 #pragma once
 #include "Core/Common.hpp"
 #include "Level/Registry/LightComponent.hpp"
-#include "Renderer/RenderIncludes.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+	
 
 namespace Butterfly
 {

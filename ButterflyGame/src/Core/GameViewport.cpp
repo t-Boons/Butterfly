@@ -68,7 +68,7 @@ namespace Butterfly::Game
 
 		event.Viewport.GetRenderData().Update(event.Viewport, cameraData);
 
-		if (SkyboxRenderPipelineStage* srps = event.Viewport.GetRenderPipeline().TryGetStage<SkyboxRenderPipelineStage>())
+		if (SkyboxPass* srps = event.Viewport.GetRenderPipeline().TryGetStage<SkyboxPass>())
 		{
 			auto view = Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent>();
 			auto first = view.begin();

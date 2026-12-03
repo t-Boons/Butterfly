@@ -1,12 +1,14 @@
 #pragma once
 #include "Core/Common.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Asset/AssetManager.hpp"
 #include "Asset/AssetTypes.hpp"
-#include "Renderer/RenderIncludes.hpp"
 #include "Core/Application.hpp"
 
 namespace Butterfly
 {
+	class D3D12Device;
+
 	struct MaterialData
 	{
 		glm::vec4 BaseColor = glm::vec4(1.0f);
@@ -29,7 +31,7 @@ namespace Butterfly
 	class MaterialLibrary
 	{
 	public:
-		MaterialLibrary();
+		MaterialLibrary(D3D12Device& device);
 
 		void RegisterMaterial(const AssetEvent& ev);
 		void UnRegisterMaterial(const AssetEvent& ev);
@@ -47,6 +49,7 @@ namespace Butterfly
 		std::vector<UUID> m_materialUUIDs;
 		std::unordered_map<UUID, uint32_t> m_materialIndexMap;
 
+		D3D12Device& m_device;
 
 		RefPtr<StructuredBuffer> m_materialBuffer;
 		EventReceiver<AssetEvent> m_assetAddedReceiver;

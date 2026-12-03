@@ -4,11 +4,12 @@
 namespace Butterfly
 {
 	class D3D12CommandQueue;
-
+	class D3D12Device;
+	
 	class D3D12Fence : private NonCopyable
 	{
 	public:
-		D3D12Fence(ID3D12Device* device);
+		D3D12Fence(D3D12Device& device);
 		~D3D12Fence();
 
 		uint64_t Signal(const D3D12CommandQueue& queue, uint64_t value);

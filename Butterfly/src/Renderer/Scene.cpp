@@ -2,6 +2,7 @@
 #include "Core/Application.hpp"
 #include "Level/Level.hpp"
 #include "Asset/AssetManager.hpp"
+
 #include "Level/Registry/TransformComponent.hpp"
 #include "Level/Registry/MeshRendererComponent.hpp"
 #include "Level/Registry/LightComponent.hpp"
@@ -95,6 +96,35 @@ namespace Butterfly
 
             builder.SetEnviroment(env);
             break;
+        }
+    }
+
+    SceneData::SceneData(D3D12Device& device)
+    {
+        TypedStructuredBufferDesc desc;
+        desc.HeapType = HeapType::Upload;
+
+        desc.NumElements = 16;
+        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
+        {
+            Frames.Get(i).LightDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Light>>(device, desc);
+        }
+
+        desc.NumElements = 512;
+        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
+        {
+            Frames.Get(i).ModelDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Model>>(device, desc);
+            Frames.Get(i).MeshDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Mesh>>(device, desc);
+        }
+        desc.NumElements = NUM_DEBUG_VERTICES;
+        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
+        {
+            Frames.Get(i).DebugLineBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::DebugLine>>(device, desc);
+        }
+
+        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
+        {
+            Frames.Get(i).Materials = MakeRef<MaterialLibrary>(device);
         }
     }
 }

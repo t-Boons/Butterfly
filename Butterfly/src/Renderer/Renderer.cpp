@@ -1,15 +1,7 @@
 #include "Renderer/Renderer.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
-#include "Core/Application.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Core/FileSystem.hpp"
-#include "Renderer/SharedRenderResources.hpp"
-
-#include "Level/Registry/TransformComponent.hpp"
-#include "Level/Registry/MeshRendererComponent.hpp"
-#include "Level/Registry/LightComponent.hpp"
-	
-#include "Level/Level.hpp"
 
 #include "Renderer/View.hpp"
 #include "Renderer/Scene.hpp"
@@ -23,15 +15,15 @@
 
 #include "Renderer/StagingBuffer.hpp"
 
-#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
+#include "Core/GraphicsSystem.hpp"
+
+#include "Renderer/RenderPipeline/SkyboxPass.hpp"
+#include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
+#include "Renderer/RenderPipeline/ColorSpaceCorrectionPass.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/DebugRendererPipelineStage.hpp"
+#include "Renderer/RenderPipeline/DebugLinesPass.hpp"
 
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
-
+#include "Renderer/GPUStructs.hpp"
 
 namespace Butterfly
 {	
@@ -66,11 +58,11 @@ namespace Butterfly
 		}
 
 		ClearRenderTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, renderSettings);
-		SkyboxRenderPipelineStage::AddPass(builder, sceneData, viewData);
+		SkyboxPass::AddPass(builder, sceneData, viewData);
 		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ForwardRenderPass::AddPass(builder, sceneData, viewData);
-		ColorspaceCorrectionRenderPipelineStage::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
-		if(renderSettings.DrawDebugLines) DebugRendererPass::AddPass(builder, sceneData, viewData);
+		ColorSpaceCorrectionPass::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
+		if(renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
 	}
 
 	inline void WriteSceneDataToGPU(SceneData& sceneData, uint32_t frameIndex)
@@ -145,18 +137,18 @@ namespace Butterfly
 		SceneBuilder builder(data);
 		scene->Gather(builder);
 
-		data.DebugLines = Application::Get().GetRenderer().GetDebugRenderer().GetDebugDrawVertices();
+		data.DebugLines = Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().GetDebugDrawVertices();
 
 		// TODO Temporary for now, should be its own thing.
-		Application::Get().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
+		Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
 
 		WriteSceneDataToGPU(data, frameIndex);
-		data.Frames.Get(frameIndex).Materials.Validate();
+		data.Frames.Get(frameIndex).Materials->Validate();
 
-		SkyboxPreperationPass::AddPass(data, list);
+		SkyboxCreationPass::AddPass(data, list);
 	}
 
-	inline void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
+	void UpdateViewport(D3D12Device& device, IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint32_t fenceValue)
 	{
 		BF_PROFILE_EVENT();
 
@@ -173,12 +165,12 @@ namespace Butterfly
 			desc.Height = viewportSize.y;
 			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-			data.ColorTarget = MakeRef<Texture>(desc);
+			data.ColorTarget = MakeRef<Texture>(device, desc);
 
 
 			desc.Format = DXGI_FORMAT_D32_FLOAT;
 			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
-			data.DepthTarget = MakeRef<Texture>(desc);
+			data.DepthTarget = MakeRef<Texture>(device, desc);
 
 			client->OnResize(viewportSize);
 		}
@@ -262,25 +254,24 @@ namespace Butterfly
 		FrameDataBuffer->Data.ShadowMapBuffer = data.ShadowMaps.SRV().GetViewIndex();
 		FrameDataBuffer->Data.NumShadowMaps = static_cast<int>(data.ShadowMaps.GetNumShadowMaps());
 
-		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials.GetMaterialBuffer().SRV().GetViewIndex();
-		FrameDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials.GetNumMaterials());
+		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().SRV().GetViewIndex();
+		FrameDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials->GetNumMaterials());
 
 		FrameDataBuffer->Data.CameraConstantData = data.Frames.Get(frameIndex).CameraDataBuffer->CBV().GetViewIndex();
 
 		FrameDataBuffer->Write();
 	};
 
-	Renderer::Renderer()
+	Renderer::Renderer(D3D12Device& device, GraphicsSystem& graphicsSystem)
+		: m_device(device), m_graphicsSystem(graphicsSystem)
 	{
 		BF_PROFILE_EVENT()
 
 		for (int i = 0; i < NUM_RENDER_BUFFERS; ++i)
 		{
 			m_fenceValues.Get(i) = i;
-			m_cmdList.Get(i) = MakeRef<D3D12CommandList>();
+			m_cmdList.Get(i) = m_device.CreateCommandList();
 		}
-
-		m_sharedRenderResources = MakeRef<SharedRenderResources>();
 
 		m_imGUIRenderer = MakeRef<ImGUIRenderer>();
 		m_debugRenderer = MakeRef<DebugRenderer>();
@@ -303,7 +294,7 @@ namespace Butterfly
 	{
 		if (m_sceneData.find(scene) == m_sceneData.end())
 		{
-			m_sceneData[scene] = MakeRef<SceneData>();
+			m_sceneData[scene] = MakeRef<SceneData>(m_device);
 		}
 	}
 
@@ -316,7 +307,7 @@ namespace Butterfly
 	{
 		if (m_viewData.find(client) == m_viewData.end())
 		{
-			m_viewData[client] = MakeRef<ViewData>();
+			m_viewData[client] = MakeRef<ViewData>(m_device);
 		}
 	}
 
@@ -338,7 +329,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_FRAME("Renderer::Render");
 
-		D3D12API()->Queue(QueueType::Direct).AwaitValue(m_fenceValues.Get(m_frameIndex));
+		m_device.GetQueue(QueueType::Direct).AwaitValue(m_fenceValues.Get(m_frameIndex));
 
 		D3D12CommandList& cmdList = *m_cmdList.Get(m_frameIndex);
 		cmdList.Reset();
@@ -370,7 +361,7 @@ namespace Butterfly
 			{
 				if(scene == viewClient->GetScene())
 				{
-					UpdateViewport(viewClient, *viewData, *data, m_frameIndex, m_fenceValues.Get(m_frameIndex));
+					UpdateViewport(m_device,viewClient, *viewData, *data, m_frameIndex, m_fenceValues.Get(m_frameIndex));
 				}
 			}
 		}
@@ -418,21 +409,21 @@ namespace Butterfly
 			desc.Height = Application::Get().GetWindow().Height();
 			desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
-			m_outputTexture = MakeRef<Texture>(desc);
+			m_outputTexture = MakeRef<Texture>(m_device, desc);
 		}
 
 		m_imGUIRenderer->Render(cmdList, *m_outputTexture);
 
-		Application::Get().GetWindow().Context().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
+		m_graphicsSystem.GetGraphicsContext().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
 		cmdList.Close();
 
-		D3D12API()->Queue(QueueType::Direct).Execute(cmdList);
-		m_fenceValues.Get(m_frameIndex) = D3D12API()->Queue(QueueType::Direct).Signal();
+		m_device.GetQueue(QueueType::Direct).Execute(cmdList);
+		m_fenceValues.Get(m_frameIndex) = m_device.GetQueue(QueueType::Direct).Signal();
 		m_isRecording = false;
 
 		// Present the final image to the screen.
 		m_imGUIRenderer->Present();
-		Application::Get().GetWindow().Context().Present();
+		m_graphicsSystem.GetGraphicsContext().Present();
 
 		// Update the frame index for the next frame.
 		m_frameIndex++;

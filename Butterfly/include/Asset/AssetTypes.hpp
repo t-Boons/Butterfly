@@ -1,9 +1,7 @@
 #pragma once
 #include "Core/Common.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Asset/AssetHandle.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/RenderIncludes.hpp"
 #include "Math/AABB.hpp"
 
 namespace Butterfly

@@ -1,16 +1,15 @@
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
-	D3D12DescriptorAllocator::D3D12DescriptorAllocator(const D3D12_DESCRIPTOR_HEAP_DESC description, const std::wstring& resourceTag)
-		: m_desc(description), m_incrementSize(D3D12API()->Device()->GetDescriptorHandleIncrementSize(description.Type))
+	D3D12DescriptorAllocator::D3D12DescriptorAllocator(D3D12Device& device, const D3D12_DESCRIPTOR_HEAP_DESC description, const std::wstring& resourceTag)
+		: m_desc(description), m_incrementSize(device.GetDevice().GetDescriptorHandleIncrementSize(description.Type))
+		, m_device(device)
 	{
 		BF_PROFILE_EVENT();
 
-		ThrowIfFailed(D3D12API()->Device()->CreateDescriptorHeap(&m_desc, IID_PPV_ARGS(&m_heap)));
+		ThrowIfFailed(device.GetDevice().CreateDescriptorHeap(&m_desc, IID_PPV_ARGS(&m_heap)));
 		m_heap->SetName(resourceTag.c_str());
 		m_nextFreeIndex = 0;
 		m_freedDiscriptors.reserve(64);
@@ -37,7 +36,7 @@ namespace Butterfly
 		BF_CORE_ASSERT(handle <= m_nextFreeIndex, "Discriptor handle index is higher than the existing index.");
 		BF_CORE_ASSERT(std::find(m_freedDiscriptors.begin(), m_freedDiscriptors.end(), handle) == m_freedDiscriptors.end(), "Discriptor handle index is higher than the existing index.");
 
-		const uint64_t fence = D3D12API()->Queue(QueueType::Direct).GetLastSignaledValue() + 1;
+		const uint64_t fence = D3D12Device::Get().GetQueue(QueueType::Direct).GetLastSignaledValue() + 1;
 		m_pendingReleases.push_back({ handle, fence });
 	}
 
@@ -64,8 +63,9 @@ namespace Butterfly
 	// CbvSrvUav allocator.//
 	/////////////////////////
 
-	D3D12DescriptorAllocatorCbvSrvUav::D3D12DescriptorAllocatorCbvSrvUav(const uint32_t numDescriptors)
+	D3D12DescriptorAllocatorCbvSrvUav::D3D12DescriptorAllocatorCbvSrvUav(D3D12Device& device, const uint32_t numDescriptors)
 		: D3D12DescriptorAllocator(
+			device,
 			D3D12_DESCRIPTOR_HEAP_DESC
 			{
 				D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV,
@@ -101,7 +101,7 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		D3D12API()->Device()->CreateConstantBufferView(&desc, cpuHandle);
+		m_device.GetDevice().CreateConstantBufferView(&desc, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -116,7 +116,7 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = CpuHandleFromHandle(nextFreeValue);
 
-		D3D12API()->Device()->CreateShaderResourceView(resource.HWResource(), description, cpuHandle);
+		m_device.GetDevice().CreateShaderResourceView(resource.HWResource(), description, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -126,7 +126,7 @@ namespace Butterfly
 		BF_CORE_ASSERT(m_nextFreeIndex < static_cast<uint32_t>(m_desc.NumDescriptors), "Discriptor heap has overflown.");
 		const uint32_t nextFreeValue = Allocate();
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = CpuHandleFromHandle(nextFreeValue);
-		D3D12API()->Device()->CreateUnorderedAccessView(resource.HWResource(), nullptr, description, cpuHandle);
+		m_device.GetDevice().CreateUnorderedAccessView(resource.HWResource(), nullptr, description, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -166,8 +166,9 @@ namespace Butterfly
 	// Rtv allocator.//
 	/////////////////////////
 
-	D3D12DescriptorAllocatorRtv::D3D12DescriptorAllocatorRtv(const uint32_t numDescriptors)
+	D3D12DescriptorAllocatorRtv::D3D12DescriptorAllocatorRtv(D3D12Device& device, const uint32_t numDescriptors)
 		: D3D12DescriptorAllocator(
+			device,
 			D3D12_DESCRIPTOR_HEAP_DESC
 			{
 				D3D12_DESCRIPTOR_HEAP_TYPE_RTV,
@@ -188,7 +189,7 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		D3D12API()->Device()->CreateRenderTargetView(resource.HWResource(), desc, cpuHandle);
+		m_device.GetDevice().CreateRenderTargetView(resource.HWResource(), desc, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -205,8 +206,9 @@ namespace Butterfly
 	// Dsv allocator.//
 	/////////////////////////
 
-	D3D12DescriptorAllocatorDsv::D3D12DescriptorAllocatorDsv(const uint32_t numDescriptors)
+	D3D12DescriptorAllocatorDsv::D3D12DescriptorAllocatorDsv(D3D12Device& device, const uint32_t numDescriptors)
 		: D3D12DescriptorAllocator(
+			device,
 			D3D12_DESCRIPTOR_HEAP_DESC
 			{
 				D3D12_DESCRIPTOR_HEAP_TYPE_DSV,
@@ -227,7 +229,7 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		D3D12API()->Device()->CreateDepthStencilView(resource.HWResource(), desc, cpuHandle);
+		m_device.GetDevice().CreateDepthStencilView(resource.HWResource(), desc, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -242,8 +244,9 @@ namespace Butterfly
 	// Sampler allocator.//
 	/////////////////////////
 
-	D3D12DescriptorAllocatorSampler::D3D12DescriptorAllocatorSampler(const uint32_t numDescriptors)
+	D3D12DescriptorAllocatorSampler::D3D12DescriptorAllocatorSampler(D3D12Device& device, const uint32_t numDescriptors)
 		: D3D12DescriptorAllocator(
+			device,
 			D3D12_DESCRIPTOR_HEAP_DESC
 			{
 				D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER,
@@ -264,7 +267,7 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		D3D12API()->Device()->CreateSampler(desc, cpuHandle);
+		m_device.GetDevice().CreateSampler(desc, cpuHandle);
 		return nextFreeValue;
 	}
 }

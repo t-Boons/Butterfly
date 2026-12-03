@@ -9,6 +9,7 @@ namespace Butterfly
 	class RenderTargetView;
 	class ShaderResourceView;
 	class UnorderedAccessView;
+	class D3D12Device;
 
 	enum class TextureDimension
 	{
@@ -109,7 +110,7 @@ namespace Butterfly
 	class Texture : private NonCopyable
 	{
 	public:
-		Texture(const TextureDesc& desc);
+		Texture(D3D12Device& device, const TextureDesc& desc);
 		~Texture();
 
 		DXGI_FORMAT Format() const { return m_desc.Format; }
@@ -134,6 +135,7 @@ namespace Butterfly
 		const std::string& DebugName() const { return m_desc.DebugName; }
 
 	private:
+		D3D12Device& m_device;
 		RefPtr<D3D12Resource> m_resource;
 		TextureDesc m_desc{};
 
@@ -149,7 +151,7 @@ namespace Butterfly
 	class TextureReadback
 	{
 	public:
-		TextureReadback();
+		TextureReadback(D3D12Device& device);
 		~TextureReadback();
 
 		bool Readback(D3D12CommandList& list, Texture& texture);
@@ -161,6 +163,7 @@ namespace Butterfly
 
 	private:
 		State m_state = State::Idle;
+		D3D12Device& m_device;
 		D3D12Resource* m_readbackBuffer = nullptr;
 		glm::uvec2 m_requestedPixel;
 		uint32_t m_outValue = 0;

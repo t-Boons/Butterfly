@@ -5,89 +5,58 @@
 
 namespace Butterfly
 {
-	class GraphTransientResourceCache : private NonCopyable
-	{
-	public:
-		void UpdateLifetimes();
-		void Flush();
+    class D3D12Device;
+    class Texture;
+    class StructuredBuffer;
 
-		void FlushValue(const std::string& key);
+    struct TextureDesc;
+    struct StructuredBufferDesc;
 
-		bool HasValue(const std::string& key) const;
+    class GraphTransientResourceCache : private NonCopyable
+    {
+    public:
+        GraphTransientResourceCache(D3D12Device& device);
+        ~GraphTransientResourceCache();
 
-		uint32_t NumResources() const { return static_cast<uint32_t>(m_resources.size()); }
+        void UpdateLifetimes();
+        void Flush();
 
-		template<typename Type, typename Desc>
-		Type& GetOrCreate(const std::string& key, const Desc& desc);
+        Texture& GetTexture(const TextureDesc& desc, uint64_t hashName);
+        StructuredBuffer& GetBuffer(const StructuredBufferDesc& desc, uint64_t hashName);
 
-	private:
-		template<typename Type, typename Args>
-		Type* Alloc(const std::string& key, Args&& args);
+    private:
+        struct TextureEntry
+        {
+            uint32_t Lifetime = 0;
+            ScopePtr<Texture> Resource;
+            ScopePtr<TextureDesc> Desc;
+        };
 
-		struct Entry
-		{
-			std::any Resource;
-			std::any Desc;
-			uint32_t Lifetime = GRAPHRESOURCE_LIFETIME;
-		};
+        struct BufferEntry
+        {
+            uint32_t Lifetime = 0;
+            ScopePtr<StructuredBuffer> Resource;
+            ScopePtr<StructuredBufferDesc> Desc;
+        };
 
-		std::unordered_map<std::string, Entry> m_resources;
-	};
+        struct RetiredTexture
+        {
+            uint32_t Lifetime = 0;
+            ScopePtr<Texture> Resource;
+        };
 
-	template<typename Type, typename Desc>
-	inline Type& GraphTransientResourceCache::GetOrCreate(const std::string& key, const Desc& desc)
-	{
-		BF_PROFILE_EVENT();
+        struct RetiredBuffer
+        {
+            uint32_t Lifetime = 0;
+            ScopePtr<StructuredBuffer> Resource;
+        };
 
-		static_assert(std::equality_comparable<Desc>, "GraphTransientResourceCache: Desc must define bool operator==");
+        std::unordered_map<uint64_t, TextureEntry> m_textureResources;
+        std::unordered_map<uint64_t, BufferEntry> m_bufferResources;
 
-		Entry& entry = m_resources[key];
+        std::vector<RetiredTexture> m_retiredTextures;
+        std::vector<RetiredBuffer> m_retiredBuffers;
 
-		const Desc* cachedDesc = std::any_cast<Desc>(&entry.Desc);
-		const bool  needsCreate = !entry.Resource.has_value() || !cachedDesc || !(*cachedDesc == desc);
-
-		if (needsCreate)
-		{
-			if (entry.Resource.has_value())
-			{
-				entry.Resource.reset();
-				BF_CORE_LOG_TRACE("Recreating transient resource (desc changed): %s", key.c_str());
-			}
-
-			entry.Resource = MakeRef<Type>(desc);
-			entry.Desc     = desc;
-			BF_CORE_LOG_TRACE("Allocated new transient resource: %s", key.c_str());
-		}
-
-		entry.Lifetime = GRAPHRESOURCE_LIFETIME;
-		return *std::any_cast<RefPtr<Type>&>(entry.Resource);
-	}
-
-	inline void GraphTransientResourceCache::UpdateLifetimes()
-	{
-		BF_PROFILE_EVENT();
-
-		// Unused resources: move to the deferred queue once their lifetime ends
-		for (auto it = m_resources.begin(); it != m_resources.end(); )
-		{
-			if (--it->second.Lifetime == 0)
-			{
-				it->second.Resource.reset();
-				it = m_resources.erase(it);
-			}
-			else
-			{
-				++it;
-			}
-		}
-	}
-
-	inline void GraphTransientResourceCache::Flush()
-	{
-		for (auto& [key, entry] : m_resources)
-		{
-			entry.Resource.reset();
-		}
-		m_resources.clear();
-	}
+        D3D12Device& m_device;
+    };
 }

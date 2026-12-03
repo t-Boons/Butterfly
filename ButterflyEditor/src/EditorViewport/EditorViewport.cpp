@@ -9,12 +9,13 @@
 #include "EditorViewport/AssetLibrary.hpp"
 #include "EditorViewport/MenuBar.hpp"
 #include "EditorViewport/GameViewport.hpp"
+#include "Core/GraphicsSystem.hpp"
 
 namespace Butterfly
 {
 	EditorViewport::EditorViewport()
 	{
-		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
+		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetGraphicsSystem().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
 
 		m_viewportExtentions.push_back(MakeRef<LevelViewport>());
 		m_viewportExtentions.push_back(MakeRef<LevelHierarchy>());
@@ -33,12 +34,12 @@ namespace Butterfly
 				ext->OnTick();
 			}
 
-		if (Application::Get().GetInput().IsKeyDown(BFB_F11))
+		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_F11))
 		{
 			Application::Get().GetWindow().SetFullscreen(!Application::Get().GetWindow().Fullscreen());
 		}
 
-		if (Application::Get().GetInput().IsKeyDown(BFB_Y))
+		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_Y))
 		{
 			Application::Get().GetLevel().SaveCurrentLevel();
 		}

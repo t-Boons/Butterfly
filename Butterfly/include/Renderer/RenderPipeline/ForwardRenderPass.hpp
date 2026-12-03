@@ -3,8 +3,9 @@
 namespace Butterfly
 {
 	class GraphBuilder;
-	class SceneData;
-	class ViewData;
+	class Texture;
+	struct SceneData;
+	struct ViewData;
 
 	class ForwardRenderPass
 	{

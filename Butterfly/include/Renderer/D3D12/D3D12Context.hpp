@@ -1,21 +1,24 @@
 #pragma once
 #include "D3D12Common.hpp"
+#include "Core/WindowEvents.hpp"
 
 #define BUFFER_COUNT 2
 
 namespace Butterfly
 {
+	class Window;
 	class Texture;
 	class D3D12Resource;
 	class D3D12CommandList;
 	class D3D12Fence;
+	class D3D12Device;
 	class RenderTargetView;
 
-	class RenderContext : private NonCopyable
+	class GraphicsContext : private NonCopyable
 	{
 	public:
-		RenderContext(HWND hwnd);
-		~RenderContext();
+		GraphicsContext(D3D12Device& device,Window& window);
+		~GraphicsContext();
 
 		RenderTargetView& GetBackBufferRTV();
 
@@ -30,7 +33,6 @@ namespace Butterfly
 		void FreeContext();
 
 		IDXGISwapChain4* m_swapChain;
-		D3D12CommandList* m_swapchainCmdList[BUFFER_COUNT];
 		D3D12Resource* m_backBufferResources[BUFFER_COUNT];
 		RefPtr<RenderTargetView> m_backBufferRTV[BUFFER_COUNT];
 		bool m_ctxInitialized;
@@ -40,5 +42,9 @@ namespace Butterfly
 		uint32_t m_height;
 		uint32_t m_frameIndex;
 		uint32_t m_backBufferIndex;
+
+		D3D12Device& m_device;
+
+		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
 	};
 }

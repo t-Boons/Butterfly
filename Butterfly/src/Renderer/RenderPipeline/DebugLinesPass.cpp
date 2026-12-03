@@ -1,16 +1,20 @@
-#include "Renderer/RenderPipeline/DebugRendererPipelineStage.hpp"
+#include "Renderer/RenderPipeline/DebugLinesPass.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
+#include "Renderer/Scene.hpp"
+#include "Renderer/View.hpp"
 
 namespace Butterfly
 {
-    void DebugRendererPass::AddPass(GraphBuilder &builder, const SceneData &sceneData, const ViewData &viewData)
+    void DebugLinesPass::AddPass(GraphBuilder &builder, const SceneData &sceneData, const ViewData &viewData)
     {
-        struct DebugRendererPassData
+        struct DebugLinesPassData
         {
         };
 
-        DebugRendererPassData *data = builder.AllocParameters<DebugRendererPassData>();
+        DebugLinesPassData *data = builder.AllocParameters<DebugLinesPassData>();
 
-        builder.AddPass<DebugRendererPassData>("DebugRenderer", [&sceneData, &viewData](const DebugRendererPassData &data, D3D12CommandList &list)
+        builder.AddPass<DebugLinesPassData>("DebugRenderer", [&sceneData, &viewData](const DebugLinesPassData &data, D3D12CommandList &list)
                                                {
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 

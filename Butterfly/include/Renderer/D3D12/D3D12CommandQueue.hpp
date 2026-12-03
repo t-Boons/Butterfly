@@ -5,11 +5,12 @@ namespace Butterfly
 {
 	class D3D12CommandList;
 	class D3D12Fence;
+	class D3D12Device;
 
 	class D3D12CommandQueue
 	{
 	public:
-		D3D12CommandQueue(D3D12_COMMAND_LIST_TYPE type, const std::string& resourceTag);
+		D3D12CommandQueue(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type, const std::string& resourceTag);
 		~D3D12CommandQueue();
 
 		void Execute(uint32_t numLists, ID3D12CommandList* const* lists) const;

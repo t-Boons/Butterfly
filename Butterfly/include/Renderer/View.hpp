@@ -1,13 +1,8 @@
 #pragma once
-#include "Renderer/RenderIncludes.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/GPUStructs.hpp"
-
 #include "ShadowMap.hpp"
-
-#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
-#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
+#include "Renderer/Types.hpp"
 
 namespace Butterfly
 {
@@ -29,10 +24,11 @@ namespace Butterfly
         float Far;
     };
 
-    class RenderPipeline;
+    class D3D12Device;
+    class GraphTransientResourceCache;
     struct ViewData
     {
-        ViewData();
+        ViewData(D3D12Device& device);
 
         struct Frame
         {

@@ -8,6 +8,8 @@ namespace Butterfly
 	class ShaderResourceView;
 	class UniformBufferView;
 
+	class D3D12Device;
+
 	enum class HeapType
 	{
 		Default, Upload
@@ -21,13 +23,19 @@ namespace Butterfly
 		HeapType HeapType = HeapType::Default;
 		std::string DebugName = "StructuredBuffer";
 
-		bool operator ==(const StructuredBufferDesc& other) const = default;
+		bool operator ==(const StructuredBufferDesc& other) const
+		{
+			return NumElements == other.NumElements &&
+				   Stride == other.Stride &&
+				   HeapType == other.HeapType &&
+				   DebugName == other.DebugName;
+		}
 	};
 
 	class StructuredBuffer : public NonCopyable
 	{
 	public:
-		StructuredBuffer(const StructuredBufferDesc& bufferDesc);
+		StructuredBuffer(D3D12Device& device, const StructuredBufferDesc& bufferDesc);
 		~StructuredBuffer();
 
 		uint32_t NumBytes() const { return m_desc.NumElements * m_desc.Stride; }
@@ -40,6 +48,7 @@ namespace Butterfly
 		const ShaderResourceView& SRV() const;
 
 	private:
+		D3D12Device& m_device;
 		RefPtr<D3D12Resource> m_resource;
 		RefPtr<ShaderResourceView> m_srv;
 		StructuredBufferDesc m_desc;
@@ -56,7 +65,7 @@ namespace Butterfly
 	class TypedStructuredBuffer
 	{
 	public:
-		TypedStructuredBuffer(const TypedStructuredBufferDesc& desc)
+		TypedStructuredBuffer(D3D12Device& device, const TypedStructuredBufferDesc& desc)
 		{
 			StructuredBufferDesc bufferDesc;
 			bufferDesc.NumElements = desc.NumElements;
@@ -64,7 +73,7 @@ namespace Butterfly
 			bufferDesc.Data = desc.Data;
 			bufferDesc.HeapType = desc.HeapType;
 			bufferDesc.DebugName = "TypedStructuredBuffer::" + std::string(typeid(T).name());
-			m_buffer = MakeRef<StructuredBuffer>(bufferDesc);
+			m_buffer = MakeRef<StructuredBuffer>(device, bufferDesc);
 		}
 
 		const ShaderResourceView& SRV() const { return m_buffer->SRV(); }
@@ -105,7 +114,7 @@ namespace Butterfly
 	class ConstantBuffer : public NonCopyable
 	{
 	public:
-		ConstantBuffer(uint32_t numBytes, const std::string& resourceTag);
+		ConstantBuffer(D3D12Device& device, uint32_t numBytes, const std::string& resourceTag);
 		~ConstantBuffer();
 
 		const UniformBufferView& CBV() const;
@@ -113,6 +122,7 @@ namespace Butterfly
 		void Write(const std::vector<uint8_t>& data, uint32_t offset = 0);
 
 	private:
+		D3D12Device& m_device;
 		uint32_t m_numBytes;
 		RefPtr<D3D12Resource> m_resource;
 		uint8_t* m_mappedData;
@@ -123,8 +133,8 @@ namespace Butterfly
 	class TypedConstantBuffer
 	{
 	public:
-		TypedConstantBuffer()
-			: m_buffer(sizeof(T), "TypedConstantBuffer::" + std::string(typeid(T).name()))
+		TypedConstantBuffer(D3D12Device& device)
+			: m_buffer(device, sizeof(T), "TypedConstantBuffer::" + std::string(typeid(T).name()))
 		{
 		}
 
@@ -144,7 +154,7 @@ namespace Butterfly
 	class IndexBuffer : private NonCopyable
 	{
 	public:
-		IndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
+		IndexBuffer(D3D12Device& device, const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
 		~IndexBuffer();
 
 		const uint32_t NumElements() const { return m_numElements; }
@@ -152,7 +162,8 @@ namespace Butterfly
 
 	private:
 		uint32_t m_numElements;
-		D3D12Resource* m_resource;
+		D3D12Device& m_device;
+		D3D12Resource* m_resource = nullptr;
 		D3D12_INDEX_BUFFER_VIEW m_view;
 	};
 }

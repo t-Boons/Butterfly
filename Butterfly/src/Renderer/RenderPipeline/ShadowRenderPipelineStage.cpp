@@ -1,11 +1,10 @@
 #pragma once
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
-#include "Renderer/RenderIncludes.hpp"
-#include "Renderer/Renderer.hpp"
 #include "Renderer/ShadowMap.hpp"
-
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
 
 namespace Butterfly
 {
@@ -22,7 +21,6 @@ namespace Butterfly
 				{
 					return;
 				}
-
 
 				RasterPassStartInfo info;
 				info.DepthStencil = firstValidShadow->ShadowMapTexture.get();

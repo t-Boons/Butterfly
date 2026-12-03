@@ -4,9 +4,9 @@ namespace Butterfly
 {
 	class Texture;
 	class D3D12CommandList;
-	class SceneData;
 	class GraphBuilder;
-	class ViewData;
+	struct SceneData;
+	struct ViewData;
 
 	struct SkyboxPassParams
 	{
@@ -15,13 +15,13 @@ namespace Butterfly
 		Texture* PrefilterTexture;
 	};
 
-	class SkyboxPreperationPass
+	class SkyboxCreationPass
 	{
 	public:
 		static void AddPass(SceneData& sceneData, D3D12CommandList& list);
 	};
 
-	class SkyboxRenderPipelineStage
+	class SkyboxPass
 	{
 	public:
 		static void AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData);

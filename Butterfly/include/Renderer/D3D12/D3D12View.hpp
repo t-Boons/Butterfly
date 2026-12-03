@@ -1,10 +1,13 @@
 #pragma once
 #include "Renderer/D3D12/D3D12Common.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-
+#include "Renderer/D3D12/D3D12SubresourceRange.hpp"
+	
 namespace Butterfly
 {
-	class View : public NonCopyable
+	class D3D12Device;
+	class D3D12Resource;
+
+	class D3D12View : public NonCopyable
 	{
 	public:
 		D3D12_RESOURCE_STATES RequiredState() const { return m_requiredState; }
@@ -14,18 +17,19 @@ namespace Butterfly
 		uint32_t GetViewIndex() const { return m_viewIndex; }
 
 	protected:
-		View(D3D12Resource& resource);
+		D3D12View(D3D12Device& device, D3D12Resource& resource);
 		
+		D3D12Device& m_device;
 		D3D12Resource& m_resource;
 		D3D12_RESOURCE_STATES m_requiredState = D3D12_RESOURCE_STATE_COMMON;
 		D3D12SubresourceRange m_subresourceRange;
 		uint32_t m_viewIndex = INT_MAX;
 	};
 
-	class RenderTargetView : public View
+	class RenderTargetView : public D3D12View
 	{
 	public:
-		RenderTargetView(D3D12Resource& resource, const D3D12_RENDER_TARGET_VIEW_DESC& desc);
+		RenderTargetView(D3D12Device& device, D3D12Resource& resource, const D3D12_RENDER_TARGET_VIEW_DESC& desc);
 		~RenderTargetView();
 
 		const D3D12_CPU_DESCRIPTOR_HANDLE& Handle() const { return m_handle; }
@@ -35,10 +39,10 @@ namespace Butterfly
 		D3D12_RENDER_TARGET_VIEW_DESC m_desc;
 	};
 
-	class DepthStencilView : public View
+	class DepthStencilView : public D3D12View
 	{
 	public:
-		DepthStencilView(D3D12Resource& resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc);
+		DepthStencilView(D3D12Device& device, D3D12Resource& resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc);
 		~DepthStencilView();
 
 		const D3D12_CPU_DESCRIPTOR_HANDLE& Handle() const { return m_handle; }
@@ -48,20 +52,20 @@ namespace Butterfly
 		D3D12_DEPTH_STENCIL_VIEW_DESC m_desc;
 	};
 
-	class ShaderResourceView : public View
+	class ShaderResourceView : public D3D12View
 	{
 	public:
-		ShaderResourceView(D3D12Resource& resource, const D3D12_SHADER_RESOURCE_VIEW_DESC& desc);
+		ShaderResourceView(D3D12Device& device, D3D12Resource& resource, const D3D12_SHADER_RESOURCE_VIEW_DESC& desc);
 		~ShaderResourceView();
 
 	private:
 		D3D12_SHADER_RESOURCE_VIEW_DESC m_desc;
 	};
 
-	class UniformBufferView : public View
+	class UniformBufferView : public D3D12View
 	{
 	public:
-		UniformBufferView(D3D12Resource& resource, uint32_t sizeInBytes, uint32_t offset);
+		UniformBufferView(D3D12Device& device, D3D12Resource& resource, uint32_t sizeInBytes, uint32_t offset);
 		~UniformBufferView();
 
 		uint32_t Offset() const { return m_offset; }
@@ -73,11 +77,10 @@ namespace Butterfly
 		uint32_t m_offset;
 	};
 
-
-	class UnorderedAccessView : public View
+	class UnorderedAccessView : public D3D12View
 	{
 	public:
-		UnorderedAccessView(D3D12Resource& resource, const D3D12_UNORDERED_ACCESS_VIEW_DESC& desc);
+		UnorderedAccessView(D3D12Device& device, D3D12Resource& resource, const D3D12_UNORDERED_ACCESS_VIEW_DESC& desc);
 		~UnorderedAccessView();
 
 	private:

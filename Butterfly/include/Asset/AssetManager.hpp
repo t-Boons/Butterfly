@@ -20,6 +20,7 @@ namespace Butterfly
     {
     public:
         AssetManager();
+        ~AssetManager();
 
         void Tick();
 

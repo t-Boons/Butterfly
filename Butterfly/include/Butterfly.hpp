@@ -1,9 +1,5 @@
 #pragma once
 
-// API
-#include "Renderer/GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-
 // Platform agnostic types.
 #include "Renderer/CommandList.hpp"
 
@@ -32,21 +28,11 @@
 #include "Renderer/Renderer.hpp" 
 #include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/Camera.hpp"
-#include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Context.hpp"
-#include "Renderer/D3D12/D3D12Fence.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12Pipeline.hpp"
-#include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12Shader.hpp"
-#include "Renderer/D3D12/D3D12ShaderVariables.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
-#include "Renderer/RenderPipeline/SkyboxRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/PBRRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ColorspaceCorrectionRenderPipelinestage.hpp"
+#include "Renderer/RenderPipeline/SkyboxPass.hpp"
+#include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
+#include "Renderer/RenderPipeline/ColorSpaceCorrectionPass.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 
 #include "Serialization/ENTT/ComponentRegistry.hpp"

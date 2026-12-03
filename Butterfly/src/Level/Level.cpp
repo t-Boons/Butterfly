@@ -18,6 +18,8 @@
 
 #include "Renderer/Scene.hpp"
 
+#include "Core/GraphicsSystem.hpp"
+
 namespace Butterfly
 {
 	Level::Level()
@@ -187,7 +189,7 @@ namespace Butterfly
 
 		if(m_activeLevel)
 		{
-			Application::Get().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
+			Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
 		}
 
 		// Unload previous level.
@@ -195,7 +197,7 @@ namespace Butterfly
 
 		m_activeLevel = level;
 
-		Application::Get().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
+		Application::Get().GetGraphicsSystem().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
 
 		Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
 	}

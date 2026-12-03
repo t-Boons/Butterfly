@@ -1,5 +1,5 @@
 #include "Renderer/D3D12/D3D12Sampler.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/D3D12/D3D12DescriptorAllocator.hpp"
 
 namespace Butterfly
@@ -9,12 +9,12 @@ namespace Butterfly
         BF_PROFILE_EVENT();
 
         const D3D12_SAMPLER_DESC* samplerDesc = desc;
-		m_viewIndex = D3D12API()->DescriptorAllocatorSampler().CreateSampler(samplerDesc);
+		m_viewIndex = D3D12Device::Get().GetDescriptorAllocatorSampler().CreateSampler(samplerDesc);
 	}
 
 	D3D12Sampler::~D3D12Sampler()
 	{
-		D3D12API()->DescriptorAllocatorSampler().FreeHandle(m_viewIndex);
+		D3D12Device::Get().GetDescriptorAllocatorSampler().FreeHandle(m_viewIndex);
 	}
 
     D3D12Sampler& SamplerCache::GetOrCreate(const SamplerDesc& desc)

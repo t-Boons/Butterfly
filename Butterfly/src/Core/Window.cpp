@@ -1,5 +1,6 @@
 #include "Core/Common.hpp"
 #include "Core/Window.hpp"
+#include "Input/Input.hpp"
 #include "Utils/Profiler.hpp"
 #include <commdlg.h>
 
@@ -11,12 +12,14 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 		InitGLFW();
 		BindGLFWCallbacks();
-		BindEvents();
+
+		m_input = MakeScope<Input>();
+		m_input->Init(this);
 	}
 
 	Window::~Window()
 	{
-		FREE(m_context);
+		m_input.reset();
 	}
 
 	bool Window::ShouldClose() const
@@ -28,6 +31,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
+		m_input->Poll();
 		glfwPollEvents();
 	}
 
@@ -52,7 +56,6 @@ namespace Butterfly
 		glfwShowWindow(m_window);
 		glfwMakeContextCurrent(m_window);
 		m_hwnd = glfwGetWin32Window(m_window);
-		m_context = new RenderContext(m_hwnd);
 	}
 
 	void Window::BindGLFWCallbacks()
@@ -120,18 +123,6 @@ namespace Butterfly
 			{
 				WindowEvents* data = static_cast<WindowEvents*>(glfwGetWindowUserPointer(window));
 				data->OnWindowRefresh.Broadcast();
-			});
-	}
-
-	void Window::BindEvents()
-	{
-		BF_PROFILE_EVENT()
-
-		m_windowResizeReceiver.Subscribe(m_events.OnWindowResize, [&](const WindowResizeEvent& ev)
-			{
-				m_width = ev.Width;
-				m_height = ev.Height;
-				m_context->Resize(ev.Width, ev.Height);
 			});
 	}
 

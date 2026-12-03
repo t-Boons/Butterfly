@@ -1,8 +1,6 @@
 #include "Renderer/ShadowMap.hpp"
-#include "Core/Application.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 #include "Level/Registry/TransformComponent.hpp"
-#include "Renderer/RenderIncludes.hpp"
-#include "Renderer/Renderer.hpp"
 
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
@@ -145,7 +143,7 @@ namespace Butterfly
 		desc.Stride = sizeof(GPUShadowMap);
 		desc.DebugName = "ShadowMapBuffer";
 		desc.HeapType = HeapType::Upload;
-		m_gpuShadowMapsBuffer = MakeRef<StructuredBuffer>(desc);
+		m_gpuShadowMapsBuffer = MakeRef<StructuredBuffer>(D3D12Device::Get(), desc);
 	}
 
 	void ShadowMapBuffer::Update(const CameraData& cam, const SceneData& sceneData)
@@ -201,7 +199,7 @@ namespace Butterfly
 
 				if (!shadow.ShadowMapTexture || shadow.NumSlices != shadow.ShadowMapTexture->ArraySize() || shadow.Resolution != shadow.ShadowMapTexture->Width())
 				{
-					shadow.ShadowMapTexture = MakeRef<Texture>(Utils::ShadowMapTextureDesc(static_cast<int>(shadow.Resolution), "ShadowMap", light.Type));
+					shadow.ShadowMapTexture = MakeRef<Texture>(D3D12Device::Get(), Utils::ShadowMapTextureDesc(static_cast<int>(shadow.Resolution), "ShadowMap", light.Type));
 				}
 			}
 			else

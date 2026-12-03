@@ -1,4 +1,5 @@
 #include "Renderer/Material.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
@@ -77,7 +78,8 @@ namespace Butterfly
 		}
 	}
 
-	MaterialLibrary::MaterialLibrary()
+	MaterialLibrary::MaterialLibrary(D3D12Device& device)
+		: m_device(device)
 	{
 		// Add Fallback material.
 		UUID id; // Invalid UUID.
@@ -100,7 +102,7 @@ namespace Butterfly
 		desc.Stride = sizeof(MaterialData);
 		desc.HeapType = HeapType::Upload;
 		desc.DebugName = "Materials";
-		m_materialBuffer = MakeRef<StructuredBuffer>(desc);
+		m_materialBuffer = MakeRef<StructuredBuffer>(device, desc);
 		m_materialBuffer->Write(m_materialData.data(), static_cast<uint32_t>(m_materialData.size() * sizeof(MaterialData)));
 
 		m_assetAddedReceiver.Subscribe(Application::Get().GetAssetManager().OnAssetAddedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::RegisterMaterial));
@@ -148,7 +150,7 @@ namespace Butterfly
 				desc.Stride = sizeof(MaterialData);
 				desc.HeapType = HeapType::Upload;
 				desc.DebugName = "Materials";
-				m_materialBuffer = MakeRef<StructuredBuffer>(desc);
+				m_materialBuffer = MakeRef<StructuredBuffer>(m_device,desc);
 			}
 
 			m_materialBuffer->Write(m_materialData.data(), static_cast<uint32_t>(m_materialData.size() * sizeof(MaterialData)));

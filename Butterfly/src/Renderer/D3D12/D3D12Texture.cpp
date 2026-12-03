@@ -1,11 +1,5 @@
 #include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
@@ -15,7 +9,6 @@ namespace Butterfly
 		{
 			return 1 + static_cast<uint32_t>(std::floor(std::log2(std::max(width, height))));
 		}
-
 
 		inline DXGI_FORMAT SRVCompatibleFormat(DXGI_FORMAT format)
 		{
@@ -29,6 +22,7 @@ namespace Butterfly
 				return format; // Return the original format if no compatible SRV format exists
 			}
 		}
+
 		inline DXGI_FORMAT GetSRGBFormat(DXGI_FORMAT format)
 		{
 			switch (format)
@@ -200,8 +194,8 @@ namespace Butterfly
 		}
 	}
 
-	Texture::Texture(const TextureDesc& desc)
-		: m_desc(desc)
+	Texture::Texture(D3D12Device& device, const TextureDesc& desc)
+		: m_device(device), m_desc(desc)
 	{
 		BF_CORE_ASSERT(desc.Width > 0 && desc.Height > 0, "Texture width and height must be greater than 0");
 		BF_CORE_ASSERT(desc.ArraySize > 0, "Texture array size must be greater than 0");
@@ -241,7 +235,7 @@ namespace Butterfly
 
 		resourceDesc.InitialState(Utils::GetInitialResourceState(m_desc.ViewTypes));
 		resourceDesc.SetName(m_desc.DebugName);
-		m_resource = MakeRef<D3D12Resource>(resourceDesc);
+		m_resource = MakeRef<D3D12Resource>(m_device, resourceDesc);
 	}
 
 	Texture::~Texture()
@@ -286,7 +280,7 @@ namespace Butterfly
 		if (it == m_rtvSlices.end())
 		{
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = Utils::CreateRTVDescFromHWTextureDesc(m_desc, info);
-			m_rtvSlices[key] = MakeRef<RenderTargetView>(*m_resource, rtvDesc);
+			m_rtvSlices[key] = MakeRef<RenderTargetView>(m_device, *m_resource, rtvDesc);
 			it = m_rtvSlices.find(key);
 		}
 
@@ -315,7 +309,7 @@ namespace Butterfly
 		if (it == m_dsvSlices.end())
 		{
 			D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = Utils::CreateDsvDescFromHWTextureDesc(m_desc, info);
-			m_dsvSlices[key] = MakeRef<DepthStencilView>(*m_resource, dsvDesc);
+			m_dsvSlices[key] = MakeRef<DepthStencilView>(m_device, *m_resource, dsvDesc);
 			it = m_dsvSlices.find(key);
 		}
 
@@ -350,7 +344,7 @@ namespace Butterfly
 		if (it == m_srvSlices.end())
 		{
 			const D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = Utils::CreateSrvFromHWTextureDesc(m_desc, info);
-			it = m_srvSlices.emplace(key, MakeRef<ShaderResourceView>(*m_resource, srvDesc)).first;
+			it = m_srvSlices.emplace(key, MakeRef<ShaderResourceView>(m_device, *m_resource, srvDesc)).first;
 		}
 
 		return *it->second;
@@ -381,15 +375,17 @@ namespace Butterfly
 		if (it == m_uavSlices.end())
 		{
 			const D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = Utils::CreateUavFromHWTextureDesc(m_desc, info);
-			it = m_uavSlices.emplace(key, MakeRef<UnorderedAccessView>(*m_resource, uavDesc)).first;
+			it = m_uavSlices.emplace(key, MakeRef<UnorderedAccessView>(m_device, *m_resource, uavDesc)).first;
 		}
 
 		return *it->second;
 	}
 
-	TextureReadback::TextureReadback()
+	TextureReadback::TextureReadback(D3D12Device& device)
+		: m_device(device)
 	{
 		m_readbackBuffer = new D3D12Resource(
+			m_device,
 			D3D12ResourceDescription::Buffer(D3D12_TEXTURE_DATA_PITCH_ALIGNMENT)
 			.HeapType(D3D12_HEAP_TYPE_READBACK)
 			.InitialState(D3D12_RESOURCE_STATE_COPY_DEST)
@@ -421,7 +417,7 @@ namespace Butterfly
 			return false;
 		}
 
-		const uint64_t completedFenceValue = D3D12API()->Queue(QueueType::Direct).GetCompletedFenceValue();
+		const uint64_t completedFenceValue = m_device.GetQueue(QueueType::Direct).GetCompletedFenceValue();
 		if(completedFenceValue < m_fenceValue)
 		{
 			return false;
@@ -446,7 +442,7 @@ namespace Butterfly
 			return false;
 		}
 
-		m_fenceValue = D3D12API()->Queue(QueueType::Direct).GetLastSignaledValue() + 1;
+		m_fenceValue = m_device.GetQueue(QueueType::Direct).GetLastSignaledValue() + 1;
 
 		// Cancel the request if it is out of bounds.
 		if (m_requestedPixel.x >= texture.Width() || m_requestedPixel.y >= texture.Height())

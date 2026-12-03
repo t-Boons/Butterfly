@@ -1,11 +1,5 @@
 #include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12View.hpp"
-#include "Renderer/D3D12/D3D12Pipeline.hpp"
-#include "Renderer/D3D12/D3D12GraphicsCommands.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 
 namespace Butterfly
@@ -39,13 +33,13 @@ namespace Butterfly
 		return viewport;
 	}
 
-	D3D12CommandList::D3D12CommandList(D3D12_COMMAND_LIST_TYPE type)
-		: m_hasExecuted(false), m_cmdListClosed(false)
+	D3D12CommandList::D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type)
+		: m_device(device), m_hasExecuted(false), m_cmdListClosed(false)
 	{
 		BF_PROFILE_EVENT();
 
-		ThrowIfFailed(D3D12API()->Device()->CreateCommandAllocator(type, IID_PPV_ARGS(&m_allocator)));
-		ThrowIfFailed(D3D12API()->Device()->CreateCommandList(0, type, m_allocator, nullptr, IID_PPV_ARGS(&m_cmdList)));
+		ThrowIfFailed(m_device.GetDevice().CreateCommandAllocator(type, IID_PPV_ARGS(&m_allocator)));
+		ThrowIfFailed(m_device.GetDevice().CreateCommandList(0, type, m_allocator, nullptr, IID_PPV_ARGS(&m_cmdList)));
 	}
 
 	D3D12CommandList::~D3D12CommandList()
@@ -175,7 +169,7 @@ namespace Butterfly
 			m_cmdList->SetComputeRoot32BitConstants(0, numDWords, data, 0);
 	}
 
-	void D3D12CommandList::PrepareForUse(const View& view)
+	void D3D12CommandList::PrepareForUse(const D3D12View& view)
 	{
 		BF_PROFILE_EVENT();
 
@@ -259,7 +253,7 @@ namespace Butterfly
 
 		PipelineStateStream pss;
 
-		pss.RootSignature = D3D12API()->BindlessRootSignature();
+		pss.RootSignature = D3D12Device::Get().GetBindlessRootSignature();
 
 		uint64_t psoHash = 0;
 
@@ -361,7 +355,7 @@ namespace Butterfly
 		BF_CORE_ASSERT(pso.ComputeShader, "D3D12CommandList::SetComputePSO needs to have a ComputeShader.");
 
 		ComputePipelineStateStream pss;
-		pss.RootSignature = D3D12API()->BindlessRootSignature();
+		pss.RootSignature = D3D12Device::Get().GetBindlessRootSignature();
 		uint64_t psoHash = 0;
 
 		// Set compute shader.

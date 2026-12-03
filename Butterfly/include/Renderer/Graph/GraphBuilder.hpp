@@ -2,14 +2,16 @@
 #include "Core/Common.hpp"
 #include "Pass.hpp"
 #include "Graph.hpp"
-#include "GraphTypes.hpp"
-#include "GraphTransientResourceCache.hpp"
 
 namespace Butterfly
 {
+	class D3D12CommandList;
 	class Graph;
-	class RGTexture;
-	struct RGTextureInitializer;
+	class Texture;
+	class StructuredBuffer;
+	struct TextureDesc;
+	struct StructuredBufferDesc;
+	class GraphTransientResourceCache;
 
 	class GraphBuilder : private NonCopyable
 	{
@@ -26,11 +28,8 @@ namespace Butterfly
 		template<typename ParamStruct>
 		ParamStruct* AllocParameters();
 			
-		template<typename Args>
-		[[nodiscard]] Texture* CreateTransientTexture(const std::string& key, Args&& args);
-
-		template<typename Args>
-		[[nodiscard]] StructuredBuffer* CreateTransientStructuredBuffer(const std::string& key, Args&& args);
+		Texture* CreateTransientTexture(uint64_t hashName, const TextureDesc& desc);
+		StructuredBuffer* CreateTransientStructuredBuffer(uint64_t hashName, const StructuredBufferDesc& desc);
 
 		template<typename ParamStruct>
 		bool HasPassType() const;
@@ -52,35 +51,6 @@ namespace Butterfly
 	////////////////////
 	// Implementation //
 	////////////////////
-
-	inline GraphBuilder::GraphBuilder(GraphTransientResourceCache& initializer)
-		: m_graph(new Graph(initializer)), m_hasBeenCreated(false)
-	{
-	}
-
-	inline GraphBuilder::~GraphBuilder()
-	{
-		BF_PROFILE_EVENT();
-
-		if (!m_hasBeenCreated)
-		{
-			BF_CORE_LOG_WARN("GraphBuilder instance has been deleted without a graph being made.");
-			delete m_graph;
-		}
-	}
-
-	template<typename Args>
-	inline Texture* GraphBuilder::CreateTransientTexture(const std::string& key, Args&& args)
-	{
-		return &m_graph->ResourceInitializer.GetOrCreate<Texture>(key, args);
-	}
-
-	template<typename Args>
-	inline StructuredBuffer* GraphBuilder::CreateTransientStructuredBuffer(const std::string& key, Args&& args)
-	{
-		return &m_graph->ResourceInitializer.GetOrCreate<StructuredBuffer>(key, args);
-	}
-
 
 	template<typename PassType, typename ParamStruct>
 	inline ParamStruct* GraphBuilder::GetPassData() const
@@ -140,13 +110,5 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 
 		return m_graph->PassTypes.find(typeid(ParamStruct)) != m_graph->PassTypes.end();
-	}
-
-	inline const Graph* GraphBuilder::Create()
-	{
-		BF_PROFILE_EVENT();
-
-		m_hasBeenCreated = true;
-		return m_graph;
 	}
 }

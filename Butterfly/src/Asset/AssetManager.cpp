@@ -7,6 +7,11 @@ namespace Butterfly
     {
     }
 
+	AssetManager::~AssetManager()
+	{
+		m_entries.clear();
+	}
+
 	void AssetManager::Tick()
 	{
 		if (m_tickCounter % 60 == 0)

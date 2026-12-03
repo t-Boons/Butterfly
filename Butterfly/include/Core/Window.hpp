@@ -6,52 +6,15 @@
 #include "Core/Common.hpp"
 #include "Renderer/D3D12/D3D12Context.hpp"
 #include "EventDispatcher.hpp"
+#include "Core/WindowEvents.hpp"
 
 namespace Butterfly
 {
-	struct WindowResizeEvent
-	{
-		uint32_t Width;
-		uint32_t Height;
-	};
-
-	struct KeyEvent
-	{
-		int Key;
-		bool Pressed;
-	};
-
-	struct MouseButtonEvent
-	{
-		int Button;
-		bool Pressed;
-	};
-
-	struct MousePointerEvent
-	{
-		int X;
-		int Y;
-	};
-
-	struct MouseScrollEvent
-	{
-		int Delta;
-	};
+	class Input;
 
 	class Window : private NonCopyable
 	{
 	public:
-		struct WindowEvents
-		{
-			EventDispatcher<WindowResizeEvent> OnWindowResize;
-			EventDispatcher<KeyEvent> OnKeyEvent;
-			EventDispatcher<MousePointerEvent> OnPointerEvent;
-			EventDispatcher<MouseButtonEvent> OnMouseEvent;
-			EventDispatcher<MouseScrollEvent> OnScrollEvent;
-			EventDispatcher<> OnWindowRefresh;
-		};
-
-
 		Window(const std::string& name, uint32_t width, uint32_t height);
 		~Window();
 
@@ -62,11 +25,12 @@ namespace Butterfly
 		uint32_t Height() const { return m_height; }
 		std::string Name() const { return m_name; }
 		GLFWwindow* GLFWWindow() const { return m_window; }
-		RenderContext& Context() { return *m_context; }
+		HWND GetHWND() const { return m_hwnd; }
 		float AspectRatio() const { return static_cast<float>(m_width) / static_cast<float>(m_height); }
 		bool OpenFileDialog(std::string& path) const;
 		void SetWindowTitle(const std::string& title);
 		WindowEvents& Events() { return m_events; }
+		Input& GetInput() { return *m_input; }
 
 		void Resize(uint32_t width, uint32_t height);
 
@@ -76,20 +40,18 @@ namespace Butterfly
 	private:
 		void InitGLFW();
 		void BindGLFWCallbacks();
-		void BindEvents();
 
 		uint32_t m_width;
 		uint32_t m_height;
 		GLFWwindow* m_window;
 		std::string m_name;
 		HWND m_hwnd;
-		RenderContext* m_context;
 		WindowEvents m_events;
 
 		bool m_fullscreen = false;
 		glm::ivec2 m_preFullScreenPos;
 		glm::ivec2 m_preFullScreenSize;
 
-		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
+		ScopePtr<Input> m_input;
 	};
 }

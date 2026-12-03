@@ -1,14 +1,13 @@
 #include "Renderer/D3D12/D3D12Fence.hpp"
-#include "Renderer/D3D12/D3D12CommandQueue.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
-	D3D12Fence::D3D12Fence(ID3D12Device* device)
+	D3D12Fence::D3D12Fence(D3D12Device& device)
 	{
 		BF_PROFILE_EVENT();
 
-		ThrowIfFailed(device->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
+		ThrowIfFailed(device.GetDevice().CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&m_fence)));
 		m_fenceEvent = CreateEvent(nullptr, FALSE, FALSE, nullptr);
 		BF_CORE_ASSERT(m_fenceEvent, "Failed to create fence event.");
 	}

@@ -1,19 +1,13 @@
 #pragma once
-#include "Core/Common.hpp"
-	
+#include "Renderer/Types.hpp"
+
 namespace Butterfly
 {
-	enum class ColorSpace : uint32_t
-	{
-		SRGB,
-		GammaApprox,
-		Linear
-	};
-
 	class GraphBuilder;
-	class SceneData;
-	class ViewData;
-	class ColorspaceCorrectionRenderPipelineStage
+	struct SceneData;
+	struct ViewData;
+
+	class ColorSpaceCorrectionPass
 	{
 	public:
 		static void AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace);

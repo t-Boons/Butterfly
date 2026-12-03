@@ -3,8 +3,8 @@
 namespace Butterfly
 {
 	class GraphBuilder;
-	class SceneData;
-	class ViewData;
+	struct SceneData;
+	struct ViewData;
 	
 	struct ShadowMapPass
 	{

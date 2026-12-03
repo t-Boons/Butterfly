@@ -4,16 +4,18 @@
 namespace Butterfly
 {
     class Texture;
+    class D3D12Device;
 
     class SharedRenderResources
     {
     public:
-        SharedRenderResources();
+        SharedRenderResources(D3D12Device& device);
         ~SharedRenderResources();
 
-        RefPtr<Texture> GetWhiteTexture() const {return m_whiteTexture;};
-        RefPtr<Texture> GetBRDFLUT() const {return m_brdfLUT;};
+        Texture& GetWhiteTexture() const {return *m_whiteTexture;};
+        Texture& GetBRDFLUT() const {return *m_brdfLUT;};
 
+        static SharedRenderResources& Get();
     private:
         RefPtr<Texture> m_whiteTexture;
         RefPtr<Texture> m_brdfLUT;

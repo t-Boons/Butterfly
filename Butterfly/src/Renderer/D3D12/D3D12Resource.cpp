@@ -1,7 +1,5 @@
 #include "Renderer/D3D12/D3D12Resource.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
-#include "Renderer/D3D12/D3D12GraphicsAPI.hpp"
-#include "Renderer/D3D12/D3D12SubresourceRange.hpp"
+#include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
 {
@@ -31,8 +29,9 @@ namespace Butterfly
 		}
 	}
 
-		D3D12Resource::D3D12Resource(const D3D12ResourceDescription& desc)
-			: m_clearValue(desc.ClearValue),
+		D3D12Resource::D3D12Resource(D3D12Device& device, const D3D12ResourceDescription& desc)
+			: m_device(device),
+			  m_clearValue(desc.ClearValue),
 			  m_bufferDescription(desc.BufferDescription),
 			  m_heapProperties(desc.HeapProperties),
 			  m_wholeState(desc.WholeState),
@@ -61,7 +60,7 @@ namespace Butterfly
 
 			if(!desc.ResourceReference)
 			{
-				ThrowIfFailed(D3D12API()->Device()->CreateCommittedResource(
+				ThrowIfFailed(m_device.GetDevice().CreateCommittedResource(
 					&m_heapProperties,
 					D3D12_HEAP_FLAG_NONE,
 					&m_bufferDescription,
@@ -267,7 +266,7 @@ namespace Butterfly
 		D3D12Resource::~D3D12Resource()
 		{
 			BF_PROFILE_EVENT();
-			D3D12API()->DeferReleaseCom(m_hwResource);
+			m_device.DeferReleaseCom(m_hwResource);
 		}
 
 		D3D12ResourceDescription& D3D12ResourceDescription::FromSwapchain(ID3D12Resource2* resource, D3D12_RESOURCE_STATES state)
