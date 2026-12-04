@@ -102,7 +102,7 @@ namespace Butterfly
 		desc.Stride = sizeof(MaterialData);
 		desc.HeapType = HeapType::Upload;
 		desc.DebugName = "Materials";
-		m_materialBuffer = MakeRef<StructuredBuffer>(device, desc);
+		m_materialBuffer = D3D12Device::CreateStructuredBuffer(desc);
 		m_materialBuffer->Write(m_materialData.data(), static_cast<uint32_t>(m_materialData.size() * sizeof(MaterialData)));
 
 		m_assetAddedReceiver.Subscribe(Application::Get().GetAssetManager().OnAssetAddedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::RegisterMaterial));
@@ -150,7 +150,7 @@ namespace Butterfly
 				desc.Stride = sizeof(MaterialData);
 				desc.HeapType = HeapType::Upload;
 				desc.DebugName = "Materials";
-				m_materialBuffer = MakeRef<StructuredBuffer>(m_device,desc);
+				m_materialBuffer = D3D12Device::CreateStructuredBuffer(desc);
 			}
 
 			m_materialBuffer->Write(m_materialData.data(), static_cast<uint32_t>(m_materialData.size() * sizeof(MaterialData)));

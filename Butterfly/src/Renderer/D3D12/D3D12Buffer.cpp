@@ -49,7 +49,7 @@ namespace Butterfly
 
             uploadResource->Write(bufferDesc.Data, numBytes);
 
-            RefPtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
+            ScopePtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
 
             m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
             copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
@@ -57,7 +57,7 @@ namespace Butterfly
             m_device.GetQueue(QueueType::Copy).Execute(*copyList);
             m_device.GetQueue(QueueType::Copy).FlushQueue();
 
-            RefPtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
+            ScopePtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
             m_resource->TransitionAll(*transitionList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
 
             transitionList->Close();
@@ -178,15 +178,15 @@ namespace Butterfly
 
     // ConstantBuffer
 
-    ConstantBuffer::ConstantBuffer(D3D12Device& device, uint32_t numBytes, const std::string& resourceTag)
-        : m_numBytes(0), m_mappedData(nullptr), m_cbv(nullptr), m_device(device)
+    ConstantBuffer::ConstantBuffer(uint32_t numBytes, const std::string& resourceTag)
+        : m_numBytes(0), m_mappedData(nullptr), m_cbv(nullptr)
     {
         BF_PROFILE_EVENT();
 
         const uint32_t alignedSize = Align256(numBytes);
 		m_numBytes = alignedSize;
         D3D12Resource* resource = new D3D12Resource(
-            device,
+            D3D12Device::Get(),
             D3D12ResourceDescription::Buffer(alignedSize)
             .HeapType(D3D12_HEAP_TYPE_UPLOAD)
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
@@ -198,7 +198,7 @@ namespace Butterfly
 
         m_mappedData = static_cast<uint8_t*>(m_resource->Map());
 
-        m_cbv = MakeRef<UniformBufferView>(m_device, *m_resource, alignedSize, 0);
+        m_cbv = MakeRef<UniformBufferView>(D3D12Device::Get(), *m_resource, alignedSize, 0);
     }
 
     ConstantBuffer::~ConstantBuffer()

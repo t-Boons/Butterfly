@@ -28,7 +28,7 @@ namespace Butterfly
     class GraphTransientResourceCache;
     struct ViewData
     {
-        ViewData(D3D12Device& device);
+        ViewData();
 
         struct Frame
         {

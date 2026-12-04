@@ -107,19 +107,19 @@ namespace Butterfly
         desc.NumElements = 16;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).LightDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Light>>(device, desc);
+            Frames.Get(i).LightDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Light>>(desc);
         }
 
         desc.NumElements = 512;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).ModelDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Model>>(device, desc);
-            Frames.Get(i).MeshDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Mesh>>(device, desc);
+            Frames.Get(i).ModelDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Model>>(desc);
+            Frames.Get(i).MeshDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Mesh>>(desc);
         }
         desc.NumElements = NUM_DEBUG_VERTICES;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).DebugLineBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::DebugLine>>(device, desc);
+            Frames.Get(i).DebugLineBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::DebugLine>>(desc);
         }
 
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)

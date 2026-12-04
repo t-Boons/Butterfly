@@ -165,12 +165,12 @@ namespace Butterfly
 			desc.Height = viewportSize.y;
 			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-			data.ColorTarget = MakeRef<Texture>(device, desc);
+			data.ColorTarget = D3D12Device::CreateTexture(desc);
 
 
 			desc.Format = DXGI_FORMAT_D32_FLOAT;
 			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
-			data.DepthTarget = MakeRef<Texture>(device, desc);
+			data.DepthTarget = D3D12Device::CreateTexture(desc);
 
 			client->OnResize(viewportSize);
 		}
@@ -307,7 +307,7 @@ namespace Butterfly
 	{
 		if (m_viewData.find(client) == m_viewData.end())
 		{
-			m_viewData[client] = MakeRef<ViewData>(m_device);
+			m_viewData[client] = MakeRef<ViewData>();
 		}
 	}
 
@@ -409,7 +409,7 @@ namespace Butterfly
 			desc.Height = Application::Get().GetWindow().Height();
 			desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
-			m_outputTexture = MakeRef<Texture>(m_device, desc);
+			m_outputTexture = D3D12Device::CreateTexture(desc);
 		}
 
 		m_imGUIRenderer->Render(cmdList, *m_outputTexture);

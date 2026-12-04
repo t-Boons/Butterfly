@@ -110,7 +110,6 @@ namespace Butterfly
 	class Texture : private NonCopyable
 	{
 	public:
-		Texture(D3D12Device& device, const TextureDesc& desc);
 		~Texture();
 
 		DXGI_FORMAT Format() const { return m_desc.Format; }
@@ -135,6 +134,9 @@ namespace Butterfly
 		const std::string& DebugName() const { return m_desc.DebugName; }
 
 	private:
+		Texture(D3D12Device& device, const TextureDesc& desc);
+		friend class D3D12Device;
+
 		D3D12Device& m_device;
 		RefPtr<D3D12Resource> m_resource;
 		TextureDesc m_desc{};

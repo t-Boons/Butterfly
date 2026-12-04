@@ -5,8 +5,7 @@
 
 namespace Butterfly
 {
-    GraphTransientResourceCache::GraphTransientResourceCache(D3D12Device& device)
-        : m_device(device)
+    GraphTransientResourceCache::GraphTransientResourceCache()
     {
     }
 
@@ -61,7 +60,7 @@ namespace Butterfly
 
         TextureEntry& entry = m_textureResources[hashName];
         entry.Lifetime = GRAPHRESOURCE_LIFETIME;
-        entry.Resource = MakeScope<Texture>(m_device, desc);
+        entry.Resource = D3D12Device::CreateTexture(desc);
         entry.Desc = MakeScope<TextureDesc>(desc);
         return *entry.Resource;
     }
@@ -82,7 +81,7 @@ namespace Butterfly
 
         BufferEntry& entry = m_bufferResources[hashName];
         entry.Lifetime = GRAPHRESOURCE_LIFETIME;
-        entry.Resource = MakeScope<StructuredBuffer>(m_device, desc);
+        entry.Resource = D3D12Device::CreateStructuredBuffer(desc);
         entry.Desc = MakeScope<StructuredBufferDesc>(desc);
         return *entry.Resource;
     }

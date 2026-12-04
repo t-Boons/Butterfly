@@ -46,12 +46,22 @@ namespace Butterfly
 
     ScopePtr<Texture> D3D12Device::CreateTexture(const TextureDesc& desc)
     {
-        return MakeScope<Texture>(Get(), desc);
+        return ScopePtr<Texture>(new Texture(Get(), desc));
     }
 
     ScopePtr<D3D12CommandList> D3D12Device::CreateCommandList(D3D12_COMMAND_LIST_TYPE type)
     {
-        return MakeScope<D3D12CommandList>(Get(), type);
+        return ScopePtr<D3D12CommandList>(new D3D12CommandList(Get(), type));
+    }
+
+    ScopePtr<StructuredBuffer> D3D12Device::CreateStructuredBuffer(const StructuredBufferDesc& desc)
+    {
+        return ScopePtr<StructuredBuffer>(new StructuredBuffer(Get(), desc));
+    }
+
+    ScopePtr<IndexBuffer> D3D12Device::CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag)
+    {
+        return ScopePtr<IndexBuffer>(new IndexBuffer(Get(), src, numElements, format, resourceTag));
     }
 
     D3D12Device::D3D12Device(bool enableDebug)

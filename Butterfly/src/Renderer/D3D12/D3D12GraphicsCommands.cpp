@@ -17,7 +17,7 @@ namespace Butterfly
 		sdfDesc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 		sdfDesc.DebugName = "SDF";
 		sdfDesc.Dimension = TextureDimension::Texture3D;
-		RefPtr<Texture> outSDF = MakeRef<Texture>(D3D12Device::Get(), sdfDesc);
+		RefPtr<Texture> outSDF = D3D12Device::CreateTexture(sdfDesc);
 
 		StructuredBufferDesc triangleBufferDesc;
 		triangleBufferDesc.Data = reinterpret_cast<void*>(const_cast<SDFTriangle*>(triangleBuffer.data()));
@@ -25,7 +25,7 @@ namespace Butterfly
 		triangleBufferDesc.Stride = sizeof(SDFTriangle);
 		triangleBufferDesc.DebugName = "SDF Triangles";
 		triangleBufferDesc.HeapType = HeapType::Default;
-		RefPtr<StructuredBuffer> triangleBufferGpu = MakeRef<StructuredBuffer>(D3D12Device::Get(), triangleBufferDesc);
+		RefPtr<StructuredBuffer> triangleBufferGpu = D3D12Device::CreateStructuredBuffer(triangleBufferDesc);
 
 		struct SDFUniformData
 		{
@@ -44,7 +44,7 @@ namespace Butterfly
 		sdfUniformBuffer.Data.NumTriangles = static_cast<uint32_t>(triangleBuffer.size());
 		sdfUniformBuffer.Write();
 
-		RefPtr<D3D12CommandList> list = D3D12Device::Get().CreateCommandList(D3D12_COMMAND_LIST_TYPE_COMPUTE);
+		ScopePtr<D3D12CommandList> list = D3D12Device::CreateCommandList(D3D12_COMMAND_LIST_TYPE_COMPUTE);
 
 		list->StartComputePass("CreateSDF");
 

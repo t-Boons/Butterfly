@@ -71,7 +71,7 @@ namespace Butterfly
 		textureDesc.NumMips = BF_ALL; // Generate all mips
 
 		RefPtr<TextureAsset> textureAsset = MakeRef<TextureAsset>();
-		textureAsset->Texture = MakeRef<Texture>(D3D12Device::Get(), textureDesc);
+		textureAsset->Texture = D3D12Device::CreateTexture(textureDesc);
 
 		const uint32_t dataSize = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * GetBytesPerPixel(format);
 		

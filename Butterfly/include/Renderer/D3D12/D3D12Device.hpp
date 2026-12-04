@@ -10,9 +10,12 @@ namespace Butterfly
 	class D3D12DescriptorAllocatorRtv;
 	class D3D12DescriptorAllocatorDsv;
 	class D3D12CommandList;
-
-    class TextureDesc;
+    
     class Texture;
+    struct TextureDesc;
+	class StructuredBuffer;
+    struct StructuredBufferDesc;
+	class IndexBuffer;
 
     class D3D12Device
     {
@@ -32,9 +35,11 @@ namespace Butterfly
 		ID3D12RootSignature* GetBindlessRootSignature() const { return m_bindlessRootSignature; }
 
         static D3D12Device& Get();
-        
+
         static ScopePtr<Texture> CreateTexture(const TextureDesc& desc);
         static ScopePtr<D3D12CommandList> CreateCommandList(D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
+        static ScopePtr<StructuredBuffer> CreateStructuredBuffer(const StructuredBufferDesc& desc);
+        static ScopePtr<IndexBuffer> CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
 
 		template <typename T>
 		void DeferRelease(T &&object)

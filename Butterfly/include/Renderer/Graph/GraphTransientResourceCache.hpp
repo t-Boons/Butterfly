@@ -15,7 +15,7 @@ namespace Butterfly
     class GraphTransientResourceCache : private NonCopyable
     {
     public:
-        GraphTransientResourceCache(D3D12Device& device);
+        GraphTransientResourceCache();
         ~GraphTransientResourceCache();
 
         void UpdateLifetimes();
@@ -56,7 +56,5 @@ namespace Butterfly
 
         std::vector<RetiredTexture> m_retiredTextures;
         std::vector<RetiredBuffer> m_retiredBuffers;
-
-        D3D12Device& m_device;
     };
 }

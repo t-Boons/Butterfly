@@ -203,7 +203,7 @@ namespace Butterfly
 
 		desc.DebugName = name;
 		RefPtr<TextureAsset> outAsset = MakeRef<TextureAsset>();
-		outAsset->Texture = MakeRef<Texture>(D3D12Device::Get(), desc);
+		outAsset->Texture = D3D12Device::CreateTexture(desc);
 
 		StagingTextureBufferDesc stagingDesc;
 		stagingDesc.Data = img.image;

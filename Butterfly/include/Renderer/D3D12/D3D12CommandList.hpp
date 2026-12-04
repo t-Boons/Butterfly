@@ -45,51 +45,53 @@ namespace Butterfly
 			Compute
 		};
 
-		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
 		~D3D12CommandList();
-
+		
 		virtual void Reset() override;
 		virtual void Close() override;
 		virtual void Marker(const std::string& str) override;
 		virtual void BeginGPUMarker(const std::string& str) override;
 		virtual void EndGPUMarker() override;
-
+		
 		void StartRenderPass(const RasterPassStartInfo& info, const std::string& name);
 		void StartComputePass(const std::string& name);
 		void EndRenderPass();
 		void EndComputePass();
-
+		
 		void SetColorTarget(Texture& color, uint32_t slice = 0, uint32_t mip = 0);
 		void SetDepthStencilTarget(Texture& depthStencil, uint32_t slice = 0);
-
+		
 		void ClearRenderTarget(Texture& color, const glm::vec4& clearColor);
 		void ClearDepthStencilTarget(Texture& depthStencil, float depthValue = 1.0f, uint8_t stencilValue = 0, uint32_t slice = 0);
-
+		
 		void SetGraphicsPSO(const GraphicsPSOInfo& pso);
 		void SetComputePSO(const ComputePSOInfo& pso);
-
+		
 		void SetIndexBuffer(const IndexBuffer& buffer);
-
+		
 		void SetViewport(const RenderViewport& viewport);
-
+		
 		void SetRootConstants(const void* data, uint32_t numDWords);
-
+		
 		void PrepareForUse(const D3D12View& view);
-
+		
 		void DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation);
 		void DrawInstanced(uint32_t vertexCount, uint32_t instanceCount, uint32_t startVertexLocation, uint32_t startInstanceLocation);
-
+		
 		void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ);
-
+		
 		PassType CurrentPassType() const { return m_currentPassType; }
-
+		
 		bool IsClosed() const { return m_cmdListClosed; }
 		bool IsRootSignatureBound() const { return m_bindlessBound; }
-
+		
 		ID3D12GraphicsCommandList* List() const { return m_cmdList; }
 		D3D12_COMMAND_LIST_TYPE Type() const { return m_dxType; }
-
+		
 	private:
+		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
+		friend class D3D12Device;
+		
 		D3D12Device& m_device;
 
 		bool m_cmdListClosed;

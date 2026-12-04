@@ -17,7 +17,7 @@ namespace Butterfly
         whiteTextureDesc.DebugName = "WhiteTexture";
         whiteTextureDesc.ViewTypes = TextureDesc::ViewType::ShaderResource;
         whiteTextureDesc.NumMips = 1;
-        m_whiteTexture = MakeRef<Texture>(device, whiteTextureDesc);
+        m_whiteTexture = D3D12Device::CreateTexture(whiteTextureDesc);
 
         const std::filesystem::path brdfLUTPath = FileSystem::EngineAssetDirectory() / "LUT/BRDFLUT.bin";
         const std::vector<uint8_t> pixels = FileSystem::ReadBinary(brdfLUTPath);
@@ -30,7 +30,7 @@ namespace Butterfly
 		brdfLUTDesc.Format = DXGI_FORMAT_R16G16_FLOAT;
 		brdfLUTDesc.NumMips = 1;
 
-        m_brdfLUT = MakeRef<Texture>(device, brdfLUTDesc);
+        m_brdfLUT = D3D12Device::CreateTexture(brdfLUTDesc);
 
 		StagingTextureBufferDesc stagingDesc;
 		stagingDesc.Data = pixels;
