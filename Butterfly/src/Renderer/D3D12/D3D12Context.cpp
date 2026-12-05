@@ -22,13 +22,6 @@ namespace Butterfly
 
 		Resize(rect.right - rect.left, rect.bottom - rect.top);
 		m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
-
-		m_windowResizeReceiver.Subscribe(window.Events().OnWindowResize, [&](const WindowResizeEvent &ev)
-		{
-			m_width = ev.Width;
-			m_height = ev.Height;
-			Resize(ev.Width, ev.Height);
-		});
 	}
 
 	void GraphicsContext::Resize(uint32_t width, uint32_t height)
@@ -164,7 +157,10 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		BF_CORE_ASSERT(m_width == toDisplay.Width() && m_height == toDisplay.Height(), "Texture size must match back buffer size");
+		if(m_width != toDisplay.Width() || m_height != toDisplay.Height())
+		{
+			Resize(toDisplay.Width(), toDisplay.Height());
+		}
 
 		m_frameIndex++;
 

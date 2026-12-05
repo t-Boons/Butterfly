@@ -16,6 +16,7 @@ namespace Butterfly
 	class StructuredBuffer;
     struct StructuredBufferDesc;
 	class IndexBuffer;
+	class ConstantBuffer;
 
     class D3D12Device
     {
@@ -40,6 +41,7 @@ namespace Butterfly
         static ScopePtr<D3D12CommandList> CreateCommandList(D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
         static ScopePtr<StructuredBuffer> CreateStructuredBuffer(const StructuredBufferDesc& desc);
         static ScopePtr<IndexBuffer> CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
+		static ScopePtr<ConstantBuffer> CreateConstantBuffer(uint32_t size, const std::string& resourceTag);
 
 		template <typename T>
 		void DeferRelease(T &&object)

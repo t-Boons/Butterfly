@@ -40,6 +40,7 @@ namespace Butterfly
 	private:
 		void InitGLFW();
 		void BindGLFWCallbacks();
+		void BindOtherCallbacks();
 
 		uint32_t m_width;
 		uint32_t m_height;
@@ -51,6 +52,8 @@ namespace Butterfly
 		bool m_fullscreen = false;
 		glm::ivec2 m_preFullScreenPos;
 		glm::ivec2 m_preFullScreenSize;
+
+		EventReceiver<WindowResizeEvent> m_windowResizeDispatcher;
 
 		ScopePtr<Input> m_input;
 	};

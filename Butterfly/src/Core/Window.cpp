@@ -12,6 +12,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 		InitGLFW();
 		BindGLFWCallbacks();
+		BindOtherCallbacks();
 
 		m_input = MakeScope<Input>();
 		m_input->Init(this);
@@ -123,6 +124,15 @@ namespace Butterfly
 			{
 				WindowEvents* data = static_cast<WindowEvents*>(glfwGetWindowUserPointer(window));
 				data->OnWindowRefresh.Broadcast();
+			});
+	}
+
+	void Window::BindOtherCallbacks()
+	{
+		m_windowResizeDispatcher.Subscribe(m_events.OnWindowResize, [&](const WindowResizeEvent &ev)
+			{
+				m_width = ev.Width;
+				m_height = ev.Height;
 			});
 	}
 

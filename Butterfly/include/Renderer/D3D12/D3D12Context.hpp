@@ -17,7 +17,7 @@ namespace Butterfly
 	class GraphicsContext : private NonCopyable
 	{
 	public:
-		GraphicsContext(D3D12Device& device,Window& window);
+		GraphicsContext(D3D12Device& device, Window& window);
 		~GraphicsContext();
 
 		RenderTargetView& GetBackBufferRTV();
@@ -44,7 +44,5 @@ namespace Butterfly
 		uint32_t m_backBufferIndex;
 
 		D3D12Device& m_device;
-
-		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
 	};
 }

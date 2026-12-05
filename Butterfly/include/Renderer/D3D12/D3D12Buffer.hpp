@@ -109,26 +109,28 @@ namespace Butterfly
 		std::vector<T> Data;
 		
 		private:
-		uint32_t m_numWritten = 0;
-		RefPtr<StructuredBuffer> m_buffer;
+			uint32_t m_numWritten = 0;
+			ScopePtr<StructuredBuffer> m_buffer;
 	};
 
 	class ConstantBuffer : public NonCopyable
 	{
 	public:
-		ConstantBuffer(uint32_t numBytes, const std::string& resourceTag);
 		~ConstantBuffer();
 
-		const UniformBufferView& CBV() const;
-		void Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
-		void Write(const std::vector<uint8_t>& data, uint32_t offset = 0);
+		const UniformBufferView &CBV() const;
+		void Write(const void *src, uint32_t numBytes, uint32_t offset = 0);
+		void Write(const std::vector<uint8_t> &data, uint32_t offset = 0);
 
 	private:
+		ConstantBuffer(D3D12Device &device, uint32_t numBytes, const std::string &resourceTag);
+		friend class D3D12Device;
+
 		D3D12Device& m_device;
 		uint32_t m_numBytes;
 		RefPtr<D3D12Resource> m_resource;
-		uint8_t* m_mappedData;
-		RefPtr<UniformBufferView> m_cbv;
+		uint8_t *m_mappedData;
+		ScopePtr<UniformBufferView> m_cbv;
 	};
 
 	template <typename T>
@@ -136,21 +138,21 @@ namespace Butterfly
 	{
 	public:
 		TypedConstantBuffer()
-			: m_buffer(sizeof(T), "TypedConstantBuffer::" + std::string(typeid(T).name()))
 		{
+			m_buffer = D3D12Device::CreateConstantBuffer(sizeof(T), "TypedConstantBuffer::" + std::string(typeid(T).name()));
 		}
 
-		const UniformBufferView& CBV() const { return m_buffer.CBV(); }
+		const UniformBufferView& CBV() const { return m_buffer->CBV(); }
 
 		void Write()
 		{
-			m_buffer.Write(&Data, sizeof(T));
+			m_buffer->Write(&Data, sizeof(T));
 		}
 
 		T Data{};
 
 	private:
-		ConstantBuffer m_buffer;
+		ScopePtr<ConstantBuffer> m_buffer;
 	};
 
 	class IndexBuffer : private NonCopyable

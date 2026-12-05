@@ -37,7 +37,7 @@ namespace Butterfly
 			uint32_t NumTriangles;
 		};
 
-		TypedConstantBuffer<SDFUniformData> sdfUniformBuffer(D3D12Device::Get());
+		TypedConstantBuffer<SDFUniformData> sdfUniformBuffer;
 		sdfUniformBuffer.Data.MinBounds = bounds.Min;
 		sdfUniformBuffer.Data.MaxBounds = bounds.Max;
 		sdfUniformBuffer.Data.Resolution = glm::uvec3(outSDF->Width(), outSDF->Height(), outSDF->Depth());

@@ -43,8 +43,8 @@ namespace Butterfly
 		m_time->Tick();
 		m_level->Tick();
 		m_assetManager->Tick();
+		
 		m_window->Tick();
-
 		m_graphicsSystem->Render();
 
 		if (m_applicationExtention)

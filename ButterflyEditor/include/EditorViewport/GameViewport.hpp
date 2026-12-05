@@ -16,7 +16,7 @@ namespace Butterfly
 			m_hasCamera = false;
 			for (const auto &[entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
 			{
-					camera.SetAspectRatio(static_cast<float>(m_viewportSize.x) / static_cast<float>(m_viewportSize.y));
+				camera.SetAspectRatio(static_cast<float>(m_viewportSize.x) / static_cast<float>(m_viewportSize.y));
 
 				if (camera.GetCameraIndex() == m_mainCameraIndex)
 				{

@@ -6,11 +6,13 @@
 // Core types.
 #include "Core/Common.hpp"
 #include "Core/Window.hpp"
+#include "Core/WindowEvents.hpp"
 #include "Core/Application.hpp"
 #include "Core/Time.hpp"
 #include "Core/FileSystem.hpp"
 #include "Core/JobSystem.hpp"
 #include "Input/Input.hpp"
+#include "Core/GraphicsSystem.hpp"
 
 // Asset types
 #include "Asset/AssetManager.hpp"

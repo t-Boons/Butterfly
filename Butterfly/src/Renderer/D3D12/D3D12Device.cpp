@@ -64,6 +64,11 @@ namespace Butterfly
         return ScopePtr<IndexBuffer>(new IndexBuffer(Get(), src, numElements, format, resourceTag));
     }
 
+	ScopePtr<ConstantBuffer> D3D12Device::CreateConstantBuffer(uint32_t size, const std::string& resourceTag)
+	{
+		return ScopePtr<ConstantBuffer>(new ConstantBuffer(Get(), size, resourceTag));
+	}
+
     D3D12Device::D3D12Device(bool enableDebug)
     {
 		BF_PROFILE_EVENT();

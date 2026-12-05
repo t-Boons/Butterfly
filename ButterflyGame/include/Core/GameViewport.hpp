@@ -3,25 +3,60 @@
 
 namespace Butterfly::Game
 {
-	class GameViewport
+	class GameViewport : public IViewportClient
 	{
 	public:
 		GameViewport();
+		~GameViewport();
+
+		void OnTick()
+		{
+			m_hasCamera = false;
+			for (const auto &[entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
+			{
+				camera.SetAspectRatio(static_cast<float>(m_viewportSize.x) / static_cast<float>(m_viewportSize.y));
+
+				if (camera.GetCameraIndex() == m_mainCameraIndex)
+				{
+					m_hasCamera = true;
+					m_cameraData.CameraPosition = transform.GetPosition();
+					m_cameraData.InverseView = glm::transpose(glm::inverse(camera.GetViewMatrix(transform.GetPosition(), transform.GetRotation())));
+					m_cameraData.ViewProjection = camera.GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation());
+					m_cameraData.InverseProjection = glm::transpose(glm::inverse(camera.GetProjectionMatrix()));
+					m_cameraData.Near = camera.GetZNear();
+					m_cameraData.Far = camera.GetZFar();
+				}
+			}
+		}
+
+		
+		void RenderImGUI();
+		
+		virtual std::string GetName() const { return "Game Viewport"; }
+		virtual glm::ivec2 GetViewportSize() const { return m_viewportSize; }
+		virtual CameraData GetCamera() const { return m_cameraData; }
+		virtual const IScene* GetScene() const { return Application::Get().GetLevel().GetActiveLevel().m_scene.get(); }
+        virtual RenderSettings GetSettings() const
+		{
+			RenderSettings settings;
+			settings.ShouldBeRendered = m_hasCamera;
+			return settings;
+		}
+
+		virtual void OnResize(const glm::ivec2 &size) override
+		{
+			for (const auto &[entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
+			{
+				camera.SetAspectRatio(static_cast<float>(size.x) / static_cast<float>(size.y));
+			}
+		}
 
 		void OnRenderImGUI();
 
-		void OnPrerender(const ViewportPrerenderEvent& event);
-		void RenderObjectPicker(const ViewportRenderEvent& event);
-
 	private:
-		RefPtr<Viewport> m_viewport;
+		glm::ivec2 m_viewportSize = {1, 1};
 		uint32_t m_mainCameraIndex = 0;
-
-		EventReceiver<ViewportResizeEvent> m_viewportResizeReceiver;
-		EventReceiver<ViewportPrerenderEvent> m_viewportPrerenderReceiver;
-		EventReceiver<> m_imGUIRenderReceiver;
-
-		bool m_oldCameraFound = false;
-		bool m_shouldUpdateRenderPipeline = true;
+		bool m_hasCamera = false;
+		CameraData m_cameraData;
 	};
 }
