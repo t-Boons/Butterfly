@@ -63,6 +63,6 @@ namespace Butterfly
 		bool m_gizmosVisible = true;
 		bool m_drawDebugLines = true;
 
-		RefPtr<TextureReadback> m_objectPickerReadback;
+		ScopePtr<TextureReadback> m_objectPickerReadback;
 	};
 }

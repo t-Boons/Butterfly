@@ -61,7 +61,7 @@ namespace Butterfly
 
 							ShaderVariableBuilder(list)
 								.Add(mesh->GPUPositions->SRV())
-								.Add(viewData.GetCameraDataBuffer()->CBV())
+								.Add(viewData.GetCameraDataBuffer().CBV())
 								.Add(viewData.ShadowMaps.SRV())
 								.Add(shadowMapIndex)
 								.Add(sceneData.GetModelDataBuffer().SRV())

@@ -58,20 +58,20 @@ namespace Butterfly
         
         struct EnviromentMap
         {
-            RefPtr<Texture> Sky;
-            RefPtr<Texture> Irradiance;
-            RefPtr<Texture> Prefilter;
+            ScopePtr<Texture> Sky;
+            ScopePtr<Texture> Irradiance;
+            ScopePtr<Texture> Prefilter;
         };
         
         EnviromentMap Enviroment{};
 
 		struct Frame
 		{
-			RefPtr<MaterialLibrary> Materials;
-			RefPtr<TypedStructuredBuffer<GPUStructs::Light>> LightDataBuffer;
-			RefPtr<TypedStructuredBuffer<GPUStructs::Model>> ModelDataBuffer;
-			RefPtr<TypedStructuredBuffer<GPUStructs::Mesh>> MeshDataBuffer;
-			RefPtr<TypedStructuredBuffer<GPUStructs::DebugLine>> DebugLineBuffer;
+			ScopePtr<MaterialLibrary> Materials;
+			ScopePtr<TypedStructuredBuffer<GPUStructs::Light>> LightDataBuffer;
+			ScopePtr<TypedStructuredBuffer<GPUStructs::Model>> ModelDataBuffer;
+			ScopePtr<TypedStructuredBuffer<GPUStructs::Mesh>> MeshDataBuffer;
+			ScopePtr<TypedStructuredBuffer<GPUStructs::DebugLine>> DebugLineBuffer;
 		};
 
 		PerFrame<Frame> Frames;

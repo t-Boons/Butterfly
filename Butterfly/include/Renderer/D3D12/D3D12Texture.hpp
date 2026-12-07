@@ -138,13 +138,13 @@ namespace Butterfly
 		friend class D3D12Device;
 
 		D3D12Device& m_device;
-		RefPtr<D3D12Resource> m_resource;
+		ScopePtr<D3D12Resource> m_resource;
 		TextureDesc m_desc{};
 
-		std::unordered_map<uint64_t, RefPtr<ShaderResourceView>> m_srvSlices;
-		std::unordered_map<uint32_t, RefPtr<DepthStencilView>> m_dsvSlices;
-		std::unordered_map<uint64_t, RefPtr<UnorderedAccessView>> m_uavSlices;
-		std::unordered_map<uint64_t, RefPtr<RenderTargetView>> m_rtvSlices;
+		std::unordered_map<uint64_t, ScopePtr<ShaderResourceView>> m_srvSlices;
+		std::unordered_map<uint32_t, ScopePtr<DepthStencilView>> m_dsvSlices;
+		std::unordered_map<uint64_t, ScopePtr<UnorderedAccessView>> m_uavSlices;
+		std::unordered_map<uint64_t, ScopePtr<RenderTargetView>> m_rtvSlices;
 	};
 
 

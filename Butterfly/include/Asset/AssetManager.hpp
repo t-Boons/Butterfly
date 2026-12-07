@@ -36,12 +36,12 @@ namespace Butterfly
         template<typename T>
         bool Acquire(const UUID& id, AssetHandle<T>& ret);
 
-        const std::vector<RefPtr<IAssetImporter>>& GetImporters() const { return s_importers; }
+        const std::vector<ScopePtr<IAssetImporter>>& GetImporters() const { return s_importers; }
 
         void GarbageCollect();
 
 		template<typename T>
-        AssetHandle<T> AddAssetEntry(const AssetEntry& entry);
+        AssetHandle<T> AddAssetEntry(AssetEntry entry);
 
 		void RemoveAssetEntry(const UUID& id);
 
@@ -71,13 +71,13 @@ namespace Butterfly
         static void RegisterImporter()
         {
             BF_CORE_LOG_INFO("Registering Asset Importer: %s", typeid(T).name());
-            s_importers.push_back(MakeRef<T>());
+            s_importers.push_back(MakeScope<T>());
         }
 
         void AddRef(const UUID& id);
         void SubtractRef(const UUID& id);
 
-        inline static std::vector<RefPtr<IAssetImporter>> s_importers;
+        inline static std::vector<ScopePtr<IAssetImporter>> s_importers;
         AssetRegistry m_assetRegistry;
         std::unordered_map<UUID, AssetEntry> m_entries;
 
@@ -159,7 +159,7 @@ namespace Butterfly
     }
 
     template<typename T>
-    inline AssetHandle<T> AssetManager::AddAssetEntry(const AssetEntry& entry)
+    inline AssetHandle<T> AssetManager::AddAssetEntry(AssetEntry entry)
     {   
         BF_PROFILE_EVENT();
 
@@ -168,8 +168,9 @@ namespace Butterfly
         {
 			m_onAssetAdded.Broadcast({entry.Type, entry.ID});
             BF_CORE_LOG_TRACE("Adding asset entry of type %s with ID: %s", entry.Type.TypeName().data(), entry.ID.ToString().c_str());
-            m_entries[entry.ID] = entry;
-            return AssetHandle<T>(this, entry.ID);
+            const UUID id = entry.ID;
+            m_entries[id] = std::move(entry);
+            return AssetHandle<T>(this, id);
         }
 
         BF_CORE_LOG_WARN("Asset with ID: %s already exists", entry.ID.ToString().c_str());

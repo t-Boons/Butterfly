@@ -76,7 +76,7 @@ namespace Butterfly
 					list.SetIndexBuffer(*mesh->GPUIndices);
 
 					ShaderVariableBuilder(list)
-					.Add(viewData.GetFrameDataBuffer()->CBV())
+					.Add(viewData.GetFrameDataBuffer().CBV())
 
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(renderObject.ModelDataArrayIndex)

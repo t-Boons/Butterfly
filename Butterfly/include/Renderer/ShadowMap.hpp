@@ -23,7 +23,7 @@ namespace Butterfly
 		std::array<glm::mat4, CUBEMAP_SLICES> LightViewProjections;
 		std::array<float, MAX_CASCADES> CascadeSplits;
 		std::array<float, MAX_CASCADES> TexelSizes;
-		RefPtr<Texture> ShadowMapTexture;
+		ScopePtr<Texture> ShadowMapTexture;
 		int NumSlices = -1;
 		float Resolution = 0.0f;
 	};
@@ -44,7 +44,7 @@ namespace Butterfly
 		uint32_t GetNumShadowMaps() const { return static_cast<uint32_t>(m_shadowMaps.size()); }
 
 	private:
-		RefPtr<StructuredBuffer> m_gpuShadowMapsBuffer;
+		ScopePtr<StructuredBuffer> m_gpuShadowMapsBuffer;
 		std::array<GPUShadowMap, MAX_SHADOW_MAPS> m_gpuShadowMaps;
 		std::array<ShadowMap, MAX_SHADOW_MAPS> m_shadowMaps;
 	};

@@ -163,7 +163,7 @@ namespace Butterfly
 				D3D12Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer()->CBV())
+					.Add(viewData.GetCameraDataBuffer().CBV())
 					.Add(sampler)
 					.Add(sceneData.Enviroment.Sky->SRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();

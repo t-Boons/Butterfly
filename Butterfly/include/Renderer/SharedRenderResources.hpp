@@ -17,7 +17,7 @@ namespace Butterfly
 
         static SharedRenderResources& Get();
     private:
-        RefPtr<Texture> m_whiteTexture;
+        ScopePtr<Texture> m_whiteTexture;
         RefPtr<Texture> m_brdfLUT;
     };
 }

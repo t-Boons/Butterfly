@@ -62,16 +62,16 @@ namespace Butterfly
 		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
 		EventReceiver<> m_windowRefreshReceiver;
 
-		RefPtr<Texture> m_outputTexture;
+		ScopePtr<Texture> m_outputTexture;
 
-		std::unordered_map<const IScene*, RefPtr<SceneData>> m_sceneData;
-		std::unordered_map<IViewportClient*, RefPtr<ViewData>> m_viewData;
+		std::unordered_map<const IScene*, ScopePtr<SceneData>> m_sceneData;
+		std::unordered_map<IViewportClient*, ScopePtr<ViewData>> m_viewData;
 		std::vector<IRendererExtention*> m_rendererExtentions;
 
 		PerFrame<uint32_t> m_fenceValues;
-		PerFrame<RefPtr<D3D12CommandList>> m_cmdList;
-		RefPtr<ImGUIRenderer> m_imGUIRenderer;
-		RefPtr<DebugRenderer> m_debugRenderer;
+		PerFrame<ScopePtr<D3D12CommandList>> m_cmdList;
+		ScopePtr<ImGUIRenderer> m_imGUIRenderer;
+		ScopePtr<DebugRenderer> m_debugRenderer;
 		bool m_isRecording = false;
 	};
 }

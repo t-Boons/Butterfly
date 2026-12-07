@@ -24,8 +24,10 @@ namespace Butterfly
 {
 	Level::Level()
 	{
-		m_scene = MakeRef<LevelScene>(*this);
+		m_scene = MakeScope<LevelScene>(*this);
 	}
+
+	Level::~Level() = default;
 
 	entt::entity Level::CreateEntity(const std::string &name)
 	{
@@ -98,18 +100,18 @@ namespace Butterfly
 		return out.c_str();
 	}
 
-	RefPtr<Level> Level::DeserializeFromFilePath(const std::filesystem::path& filePath)
+	ScopePtr<Level> Level::DeserializeFromFilePath(const std::filesystem::path& filePath)
 	{
 		BF_PROFILE_EVENT()
 
 		return Deserialize(FileSystem::ReadText(filePath));
 	}
 
-	RefPtr<Level> Level::Deserialize(const std::string& text)
+	ScopePtr<Level> Level::Deserialize(const std::string& text)
 	{
 		BF_PROFILE_EVENT()
 
-		RefPtr<Level> out = MakeRef<Level>();
+		ScopePtr<Level> out = MakeScope<Level>();
 		YAML::Node node = YAML::Load(text);
 		YAML::Node level = node["Level"];
 		out->m_name = node["LevelName"].as<std::string>();
@@ -169,10 +171,10 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		RefPtr<Level> emptyLevel = MakeRef<Level>();
+		ScopePtr<Level> emptyLevel = MakeScope<Level>();
 		emptyLevel->m_name = "Untitled Level";
 		emptyLevel->m_rootEntity = emptyLevel->CreateEntity("Root");
-		SetActiveLevel(emptyLevel);
+		SetActiveLevel(std::move(emptyLevel));
 	}
 
 	void LevelManager::SaveCurrentLevel()
@@ -183,7 +185,7 @@ namespace Butterfly
 		Application::Get().GetAssetManager().GetAssetRegistry().NewFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
 	}
 
-	void LevelManager::SetActiveLevel(const RefPtr<Level>& level)
+	void LevelManager::SetActiveLevel(ScopePtr<Level> level)
 	{
 		BF_PROFILE_EVENT()
 
@@ -192,10 +194,7 @@ namespace Butterfly
 			Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
 		}
 
-		// Unload previous level.
-		m_activeLevel.reset();
-
-		m_activeLevel = level;
+		m_activeLevel = std::move(level);
 
 		Application::Get().GetGraphicsSystem().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
 

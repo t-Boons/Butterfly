@@ -44,7 +44,7 @@ namespace Butterfly
 			return false;
 		}
 
-		RefPtr<MeshAsset> mesh = MakeRef<MeshAsset>();
+		ScopePtr<MeshAsset> mesh = MakeScope<MeshAsset>();
 
 		mesh->Indices.resize(shapes[0].mesh.indices.size());
 		std::iota(mesh->Indices.begin(), mesh->Indices.end(), 0);
@@ -93,7 +93,7 @@ namespace Butterfly
 		mesh->LoadToGPU();
 
 
-		manager.AddAssetEntry<MeshAsset>(AssetEntry{ meta.RootAssetID, MeshAsset::Type(), StaticCastRef<void>(mesh) });
+		manager.AddAssetEntry<MeshAsset>(AssetEntry{ meta.RootAssetID, MeshAsset::Type(), std::move(mesh) });
 		return true;
 	}
 

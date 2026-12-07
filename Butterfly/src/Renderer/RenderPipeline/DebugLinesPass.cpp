@@ -37,7 +37,7 @@ namespace Butterfly
 				list.SetGraphicsPSO(psoInfo);
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer()->CBV())
+					.Add(viewData.GetCameraDataBuffer().CBV())
 					.Add(sceneData.Frames.Get(sceneData.FrameIndex).DebugLineBuffer->SRV())
 					.Submit();
 

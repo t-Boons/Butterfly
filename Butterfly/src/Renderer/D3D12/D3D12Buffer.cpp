@@ -31,7 +31,7 @@ namespace Butterfly
 
         const uint32_t numBytes = bufferDesc.NumElements * bufferDesc.Stride;
 
-        m_resource = MakeRef<D3D12Resource>(
+        m_resource = MakeScope<D3D12Resource>(
             m_device,
             D3D12ResourceDescription::Buffer(numBytes)
             .HeapType(heapType)
@@ -40,7 +40,7 @@ namespace Butterfly
 
         if (bufferDesc.Data)
         {
-            RefPtr<D3D12Resource> uploadResource = MakeRef<D3D12Resource>(
+            ScopePtr<D3D12Resource> uploadResource = MakeScope<D3D12Resource>(
                 m_device,
                 D3D12ResourceDescription::Buffer(numBytes)
                 .HeapType(D3D12_HEAP_TYPE_UPLOAD)
@@ -76,7 +76,7 @@ namespace Butterfly
         srvDesc.Buffer.StructureByteStride = bufferDesc.Stride;
         srvDesc.Buffer.NumElements = bufferDesc.NumElements;
 
-        m_srv = MakeRef<ShaderResourceView>(m_device, *m_resource, srvDesc);
+        m_srv = MakeScope<ShaderResourceView>(m_device, *m_resource, srvDesc);
     }
 
     StructuredBuffer::~StructuredBuffer()
@@ -146,7 +146,7 @@ namespace Butterfly
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
             );
 
-        RefPtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
+        ScopePtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
 
         m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
         copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
@@ -154,7 +154,7 @@ namespace Butterfly
         m_device.GetQueue(QueueType::Copy).Execute(*copyList);
         m_device.GetQueue(QueueType::Copy).FlushQueue();
 
-        RefPtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
+        ScopePtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
         m_resource->TransitionAll(*transitionList, D3D12_RESOURCE_STATE_INDEX_BUFFER);
 
         transitionList->Close();
@@ -185,16 +185,12 @@ namespace Butterfly
 
         const uint32_t alignedSize = Align256(numBytes);
 		m_numBytes = alignedSize;
-        D3D12Resource* resource = new D3D12Resource(
+        m_resource = MakeScope<D3D12Resource>(
             device,
             D3D12ResourceDescription::Buffer(alignedSize)
             .HeapType(D3D12_HEAP_TYPE_UPLOAD)
             .InitialState(D3D12_RESOURCE_STATE_COMMON)
-            .SetName(resourceTag)
-            );
-
-		m_resource = RefPtr<D3D12Resource>(resource);
-
+            .SetName(resourceTag));
 
         m_mappedData = static_cast<uint8_t*>(m_resource->Map());
 

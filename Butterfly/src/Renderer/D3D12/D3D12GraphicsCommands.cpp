@@ -4,7 +4,7 @@
 
 namespace Butterfly
 {
-	RefPtr<Texture> GraphicsCommands::CreateSDF(const std::vector<SDFTriangle>& triangleBuffer, const AABB& bounds, const glm::uvec3& resolution)
+	ScopePtr<Texture> GraphicsCommands::CreateSDF(const std::vector<SDFTriangle>& triangleBuffer, const AABB& bounds, const glm::uvec3& resolution)
 	{
 		BF_PROFILE_EVENT()
 			
@@ -16,7 +16,7 @@ namespace Butterfly
 		sdfDesc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 		sdfDesc.DebugName = "SDF";
 		sdfDesc.Dimension = TextureDimension::Texture3D;
-		RefPtr<Texture> outSDF = D3D12Device::CreateTexture(sdfDesc);
+		ScopePtr<Texture> outSDF = D3D12Device::CreateTexture(sdfDesc);
 
 		StructuredBufferDesc triangleBufferDesc;
 		triangleBufferDesc.Data = reinterpret_cast<void*>(const_cast<SDFTriangle*>(triangleBuffer.data()));
@@ -24,7 +24,7 @@ namespace Butterfly
 		triangleBufferDesc.Stride = sizeof(SDFTriangle);
 		triangleBufferDesc.DebugName = "SDF Triangles";
 		triangleBufferDesc.HeapType = HeapType::Default;
-		RefPtr<StructuredBuffer> triangleBufferGpu = D3D12Device::CreateStructuredBuffer(triangleBufferDesc);
+		ScopePtr<StructuredBuffer> triangleBufferGpu = D3D12Device::CreateStructuredBuffer(triangleBufferDesc);
 
 		struct SDFUniformData
 		{

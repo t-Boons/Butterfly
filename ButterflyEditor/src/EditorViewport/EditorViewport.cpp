@@ -17,13 +17,15 @@ namespace Butterfly
 	{
 		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetGraphicsSystem().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
 
-		m_viewportExtentions.push_back(MakeRef<LevelViewport>());
-		m_viewportExtentions.push_back(MakeRef<LevelHierarchy>());
-		m_viewportExtentions.push_back(MakeRef<EntityProperties>());
-		m_viewportExtentions.push_back(MakeRef<AssetLibrary>());
-		m_viewportExtentions.push_back(MakeRef<MenuBar>());
-		m_viewportExtentions.push_back(MakeRef<GameViewport>());
+		m_viewportExtentions.push_back(MakeScope<LevelViewport>());
+		m_viewportExtentions.push_back(MakeScope<LevelHierarchy>());
+		m_viewportExtentions.push_back(MakeScope<EntityProperties>());
+		m_viewportExtentions.push_back(MakeScope<AssetLibrary>());
+		m_viewportExtentions.push_back(MakeScope<MenuBar>());
+		m_viewportExtentions.push_back(MakeScope<GameViewport>());
 	}
+
+	EditorViewport::~EditorViewport() = default;
 
 	void EditorViewport::Tick()
 	{

@@ -107,24 +107,24 @@ namespace Butterfly
         desc.NumElements = 16;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).LightDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Light>>(desc);
+            Frames.Get(i).LightDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Light>>(desc);
         }
 
         desc.NumElements = 512;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).ModelDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Model>>(desc);
-            Frames.Get(i).MeshDataBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::Mesh>>(desc);
+            Frames.Get(i).ModelDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Model>>(desc);
+            Frames.Get(i).MeshDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Mesh>>(desc);
         }
         desc.NumElements = NUM_DEBUG_VERTICES;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).DebugLineBuffer = MakeRef<TypedStructuredBuffer<GPUStructs::DebugLine>>(desc);
+            Frames.Get(i).DebugLineBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::DebugLine>>(desc);
         }
 
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).Materials = MakeRef<MaterialLibrary>(device);
+            Frames.Get(i).Materials = MakeScope<MaterialLibrary>(device);
         }
     }
 }

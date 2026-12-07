@@ -235,7 +235,7 @@ namespace Butterfly
 
 		resourceDesc.InitialState(Utils::GetInitialResourceState(m_desc.ViewTypes));
 		resourceDesc.SetName(m_desc.DebugName);
-		m_resource = MakeRef<D3D12Resource>(m_device, resourceDesc);
+		m_resource = MakeScope<D3D12Resource>(m_device, resourceDesc);
 	}
 
 	Texture::~Texture()
@@ -280,7 +280,7 @@ namespace Butterfly
 		if (it == m_rtvSlices.end())
 		{
 			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = Utils::CreateRTVDescFromHWTextureDesc(m_desc, info);
-			m_rtvSlices[key] = MakeRef<RenderTargetView>(m_device, *m_resource, rtvDesc);
+			m_rtvSlices[key] = MakeScope<RenderTargetView>(m_device, *m_resource, rtvDesc);
 			it = m_rtvSlices.find(key);
 		}
 
@@ -309,7 +309,7 @@ namespace Butterfly
 		if (it == m_dsvSlices.end())
 		{
 			D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = Utils::CreateDsvDescFromHWTextureDesc(m_desc, info);
-			m_dsvSlices[key] = MakeRef<DepthStencilView>(m_device, *m_resource, dsvDesc);
+			m_dsvSlices[key] = MakeScope<DepthStencilView>(m_device, *m_resource, dsvDesc);
 			it = m_dsvSlices.find(key);
 		}
 
@@ -344,7 +344,7 @@ namespace Butterfly
 		if (it == m_srvSlices.end())
 		{
 			const D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = Utils::CreateSrvFromHWTextureDesc(m_desc, info);
-			it = m_srvSlices.emplace(key, MakeRef<ShaderResourceView>(m_device, *m_resource, srvDesc)).first;
+			it = m_srvSlices.emplace(key, MakeScope<ShaderResourceView>(m_device, *m_resource, srvDesc)).first;
 		}
 
 		return *it->second;
@@ -375,7 +375,7 @@ namespace Butterfly
 		if (it == m_uavSlices.end())
 		{
 			const D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = Utils::CreateUavFromHWTextureDesc(m_desc, info);
-			it = m_uavSlices.emplace(key, MakeRef<UnorderedAccessView>(m_device, *m_resource, uavDesc)).first;
+			it = m_uavSlices.emplace(key, MakeScope<UnorderedAccessView>(m_device, *m_resource, uavDesc)).first;
 		}
 
 		return *it->second;

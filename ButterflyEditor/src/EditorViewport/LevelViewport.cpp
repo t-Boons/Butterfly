@@ -74,7 +74,7 @@ namespace Butterfly
 						MeshAsset* mesh = renderObject.MeshAsset;
 						ShaderVariableBuilder(list)
 							.Add(mesh->GPUPositions->SRV())
-							.Add(viewData.GetCameraDataBuffer()->CBV())
+							.Add(viewData.GetCameraDataBuffer().CBV())
 							.Add(sceneData.GetModelDataBuffer().SRV())
 							.Add(renderObject.ModelDataArrayIndex)
 							.Add(static_cast<int>(renderObject.Entity)) // uint32_t Entity ID in registry.
@@ -102,7 +102,7 @@ namespace Butterfly
 		Application::Get().GetGraphicsSystem().GetRenderer().RegisterViewport(this);
 		Application::Get().GetGraphicsSystem().GetRenderer().RegisterRendererExtention(this);
 
-		m_objectPickerReadback = MakeRef<TextureReadback>(D3D12Device::Get());
+		m_objectPickerReadback = MakeScope<TextureReadback>(D3D12Device::Get());
 	}
 
 	LevelViewport::~LevelViewport()
@@ -116,19 +116,19 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		m_spectatorCam.Tick(Application::Get().GetWindow().GetInput(), Application::Get().GetTime().DeltaTime());
-		m_cameraData.ViewProjection = m_spectatorCam.GetCamera()->ViewProjectionMatrix();
-		m_cameraData.CameraPosition = m_spectatorCam.GetCamera()->Position();
-		m_cameraData.InverseView = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ViewMatrix()));
-		m_cameraData.InverseProjection = glm::transpose(glm::inverse(m_spectatorCam.GetCamera()->ProjectionMatrix()));
-		m_cameraData.Near = m_spectatorCam.GetCamera()->Near();
-		m_cameraData.Far = m_spectatorCam.GetCamera()->Far();
+		m_cameraData.ViewProjection = m_spectatorCam.GetCamera().ViewProjectionMatrix();
+		m_cameraData.CameraPosition = m_spectatorCam.GetCamera().Position();
+		m_cameraData.InverseView = glm::transpose(glm::inverse(m_spectatorCam.GetCamera().ViewMatrix()));
+		m_cameraData.InverseProjection = glm::transpose(glm::inverse(m_spectatorCam.GetCamera().ProjectionMatrix()));
+		m_cameraData.Near = m_spectatorCam.GetCamera().Near();
+		m_cameraData.Far = m_spectatorCam.GetCamera().Far();
 	}
 
 	void LevelViewport::RenderGrid()
 	{
 		if (m_gridVisible)
 		{
-			glm::vec3 position = m_spectatorCam.GetCamera()->Position();
+			glm::vec3 position = m_spectatorCam.GetCamera().Position();
 			position.x = std::round(position.x);
 			position.y = std::round(position.y);
 			position.z = std::round(position.z);
@@ -210,9 +210,9 @@ namespace Butterfly
 
 	void LevelViewport::OnResize(const glm::ivec2& size)
 	{
-		auto p = m_spectatorCam.GetCamera()->Projection();
+		auto p = m_spectatorCam.GetCamera().Projection();
 		p.AspectRatio = static_cast<float>(size.x) / static_cast<float>(size.y);
-		m_spectatorCam.GetCamera()->SetProjection(p);
+		m_spectatorCam.GetCamera().SetProjection(p);
 	}
 
 	void LevelViewport::OnRenderImGUI()
@@ -273,8 +273,8 @@ namespace Butterfly
 
 			glm::mat4 changableMatrix = entityTransform.GetWorldMatrix();
 			ImGuizmo::Manipulate(
-				&m_spectatorCam.GetCamera()->ViewMatrix()[0][0],
-				&m_spectatorCam.GetCamera()->ProjectionMatrix()[0][0],
+				&m_spectatorCam.GetCamera().ViewMatrix()[0][0],
+				&m_spectatorCam.GetCamera().ProjectionMatrix()[0][0],
 				m_currentOperation,
 				m_objectMovementSpace == ObjectMovementSpace::World ? ImGuizmo::WORLD : ImGuizmo::LOCAL,
 				&changableMatrix[0][0]
@@ -365,7 +365,7 @@ namespace Butterfly
 
 			for (const auto& [entity, camera, transform] : Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent, TransformComponent>().each())
 			{
-				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), GetViewportSize());
+				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera().ViewProjectionMatrix(), GetViewportSize());
 				screenPos += viewportOffset;
 
 				const char* icon = FontAwesome::VideoCamera;
@@ -378,7 +378,7 @@ namespace Butterfly
 
 			for (const auto& [entity, light, transform] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent>().each())
 			{
-				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera()->ViewProjectionMatrix(), GetViewportSize());
+				glm::ivec2 screenPos = WorldToViewport(transform.GetPosition(), m_spectatorCam.GetCamera().ViewProjectionMatrix(), GetViewportSize());
 				screenPos += viewportOffset;
 
 				const char* icon = FontAwesome::Lightbulb;

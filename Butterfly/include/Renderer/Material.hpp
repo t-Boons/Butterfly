@@ -51,7 +51,7 @@ namespace Butterfly
 
 		D3D12Device& m_device;
 
-		RefPtr<StructuredBuffer> m_materialBuffer;
+		ScopePtr<StructuredBuffer> m_materialBuffer;
 		EventReceiver<AssetEvent> m_assetAddedReceiver;
 		EventReceiver<AssetEvent> m_assetRemovedReceiver;
 	};

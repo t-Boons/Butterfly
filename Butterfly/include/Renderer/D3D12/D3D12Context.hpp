@@ -34,7 +34,7 @@ namespace Butterfly
 
 		IDXGISwapChain4* m_swapChain;
 		D3D12Resource* m_backBufferResources[BUFFER_COUNT];
-		RefPtr<RenderTargetView> m_backBufferRTV[BUFFER_COUNT];
+		ScopePtr<RenderTargetView> m_backBufferRTV[BUFFER_COUNT];
 		bool m_ctxInitialized;
 
 		HWND m_hwnd;

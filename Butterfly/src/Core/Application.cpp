@@ -69,10 +69,10 @@ namespace Butterfly
 
 		m_applicationExtention.reset();
 		m_time.reset();
-		m_level.reset();
 		m_jobSystem.reset();
+		m_level.reset();
 		m_window.reset();
-		m_assetManager.reset();
 		m_graphicsSystem.reset();
+		m_assetManager.reset();
 	}
 }

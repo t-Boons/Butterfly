@@ -51,8 +51,8 @@ namespace Butterfly
 		
 		friend class D3D12Device;
 		D3D12Device& m_device;
-		RefPtr<D3D12Resource> m_resource;
-		RefPtr<ShaderResourceView> m_srv;
+		ScopePtr<D3D12Resource> m_resource;
+		ScopePtr<ShaderResourceView> m_srv;
 		StructuredBufferDesc m_desc;
 	};
 
@@ -128,7 +128,7 @@ namespace Butterfly
 
 		D3D12Device& m_device;
 		uint32_t m_numBytes;
-		RefPtr<D3D12Resource> m_resource;
+		ScopePtr<D3D12Resource> m_resource;
 		uint8_t *m_mappedData;
 		ScopePtr<UniformBufferView> m_cbv;
 	};

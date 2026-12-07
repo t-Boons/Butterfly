@@ -8,6 +8,7 @@ namespace Butterfly
 	{
 	public:
 		EditorViewport();
+		~EditorViewport();
 
 		void Tick();
 		void OnRenderImGUI();
@@ -17,7 +18,7 @@ namespace Butterfly
 		Entity m_selectedEntity;
 	private:
 
-		std::vector<RefPtr<IEditorViewportExtention>> m_viewportExtentions;
+		std::vector<ScopePtr<IEditorViewportExtention>> m_viewportExtentions;
 		EventReceiver<> m_ImGUIRenderReceiver;
 		std::queue<std::function<void()>> m_runBeforeImGuiRender;
 	};

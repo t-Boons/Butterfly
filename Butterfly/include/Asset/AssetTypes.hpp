@@ -22,11 +22,11 @@ namespace Butterfly
 		std::vector<glm::vec4> Tangents;
 		std::vector<uint32_t> Indices;
 
-		RefPtr<StructuredBuffer> GPUPositions;
-		RefPtr<StructuredBuffer> GPUNormals;
-		RefPtr<StructuredBuffer> GPUTangents;
-		RefPtr<StructuredBuffer> GPUUVs;
-		RefPtr<IndexBuffer> GPUIndices;
+		ScopePtr<StructuredBuffer> GPUPositions;
+		ScopePtr<StructuredBuffer> GPUNormals;
+		ScopePtr<StructuredBuffer> GPUTangents;
+		ScopePtr<StructuredBuffer> GPUUVs;
+		ScopePtr<IndexBuffer> GPUIndices;
 
 
 
@@ -45,7 +45,7 @@ namespace Butterfly
 		void AddSubMesh(const SubMesh& subMesh) { m_subMeshes.push_back(subMesh); }
 
 		AABB GetBounds() const { return m_meshBounds; }
-		const RefPtr<SDF>& GetSDF() const { return m_sdf; }
+		const SDF* GetSDF() const { return m_sdf.get(); }
 
 		void LoadToGPU();
 
@@ -55,7 +55,7 @@ namespace Butterfly
 
 		bool m_gpuLoaded = false;
 		bool m_createSDF = false;
-		RefPtr<SDF> m_sdf;
+		ScopePtr<SDF> m_sdf;
 	};
 
 	struct SDF
@@ -63,12 +63,12 @@ namespace Butterfly
 	public:
 		void GenerateSDF(const std::vector<glm::vec3>& positions, const std::vector<uint32_t>& indices, const std::vector<MeshAsset::SubMesh>& subMeshes, const AABB& meshBounds);
 
-		const RefPtr<Texture>& GetSDFTexture() const { return m_sdf; }
+		Texture* GetSDFTexture() const { return m_sdf.get(); }
 		const glm::vec3& GetSDFResolution() const { return m_sdfResolution; }
 		const AABB& GetSDFBounds() const { return m_sdfBounds; }
 
 	private:
-		RefPtr<Texture> m_sdf;
+		ScopePtr<Texture> m_sdf;
 		glm::vec3 m_sdfResolution;
 		AABB m_sdfBounds;
 	};
@@ -85,7 +85,7 @@ namespace Butterfly
 	{
 		std::string Name;
 		glm::mat4 ModelMatrix = glm::mat4(1.0f);
-		std::vector<RefPtr<ModelNode>> Children;
+		std::vector<ScopePtr<ModelNode>> Children;
 
 		AssetHandle<MeshAsset> Mesh;
 	};
@@ -93,7 +93,7 @@ namespace Butterfly
 	struct ModelAsset
 	{
 		inline static const AssetType Type() { return { "Model" }; }
-		RefPtr<ModelNode> RootNode;
+		ScopePtr<ModelNode> RootNode;
 	};
 
 	struct MaterialAsset

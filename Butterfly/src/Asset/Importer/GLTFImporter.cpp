@@ -201,7 +201,7 @@ namespace Butterfly
 		}
 
 		desc.DebugName = name;
-		RefPtr<TextureAsset> outAsset = MakeRef<TextureAsset>();
+		ScopePtr<TextureAsset> outAsset = MakeScope<TextureAsset>();
 		outAsset->Texture = D3D12Device::CreateTexture(desc);
 
 		StagingTextureBufferDesc stagingDesc;
@@ -223,7 +223,7 @@ namespace Butterfly
 			return {};
 		}
 
-		return manager.AddAssetEntry<TextureAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, outAsset });
+		return manager.AddAssetEntry<TextureAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, std::move(outAsset) });
 	}
 
 	bool LoadTextureMetadataFromGltfMaterial(const tinygltf::Model& model, const tinygltf::Material& material, const std::string& attribName, std::unordered_map<UUID, AssetMetadata>& metadata)
@@ -270,7 +270,7 @@ namespace Butterfly
 		for (size_t i = 0; i < count; i++)
 		{
 			const tinygltf::Material& material = model.materials[i];
-			RefPtr<MaterialAsset> outMaterial = MakeRef<MaterialAsset>();
+			ScopePtr<MaterialAsset> outMaterial = MakeScope<MaterialAsset>();
 			outMaterial->ColorTexture = LoadTextureFromMaterial(model, material, true, "baseColorTexture", manager, meta);
 			outMaterial->MetallicRoughnessTexture = LoadTextureFromMaterial(model, material, false, "metallicRoughnessTexture", manager, meta);
 			outMaterial->NormalTexture = LoadTextureFromMaterial(model, material, false, "normalTexture", manager, meta);
@@ -322,7 +322,7 @@ namespace Butterfly
 				return {};
 			}
 
-			materials.push_back(manager.AddAssetEntry<MaterialAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, outMaterial }));
+			materials.push_back(manager.AddAssetEntry<MaterialAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, std::move(outMaterial) }));
 		}
 
 		return materials;
@@ -361,7 +361,7 @@ namespace Butterfly
 		{
 			const tinygltf::Mesh& mesh = model.meshes[i];
 
-			RefPtr<MeshAsset> outMesh = MakeRef<MeshAsset>();
+			ScopePtr<MeshAsset> outMesh = MakeScope<MeshAsset>();
 			outMesh->Name = mesh.name;
 
 			// Load attributes.
@@ -425,7 +425,7 @@ namespace Butterfly
 				return {};
 			}
 
-			meshes.push_back(manager.AddAssetEntry<MeshAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, outMesh }));
+			meshes.push_back(manager.AddAssetEntry<MeshAsset>(AssetEntry{ subMetaData->second.AssetID, subMetaData->second.Type, std::move(outMesh) }));
 		}
 
 		return meshes;
@@ -448,9 +448,9 @@ namespace Butterfly
 		}
 	}
 
-	RefPtr<ModelNode> LoadNode(const tinygltf::Model& gltfModel, const tinygltf::Node& gltfNode, uint32_t nodeIndex, const std::vector<AssetHandle<MeshAsset>>& meshes)
+	ScopePtr<ModelNode> LoadNode(const tinygltf::Model& gltfModel, const tinygltf::Node& gltfNode, uint32_t nodeIndex, const std::vector<AssetHandle<MeshAsset>>& meshes)
 	{
-		RefPtr<ModelNode> newNode = MakeRef<ModelNode>();
+		ScopePtr<ModelNode> newNode = MakeScope<ModelNode>();
 		newNode->Name = gltfNode.name;
 		if (newNode->Name.empty())
 		{
@@ -502,27 +502,24 @@ namespace Butterfly
 		return newNode;
 	}
 
-	std::vector<RefPtr<ModelNode>> TraverseNode(const tinygltf::Model& gltfModel, const std::vector<int>& childrenIndices, const std::vector<AssetHandle<MeshAsset>>& meshes)
+	std::vector<ScopePtr<ModelNode>> TraverseNode(const tinygltf::Model& gltfModel, const std::vector<int>& childrenIndices, const std::vector<AssetHandle<MeshAsset>>& meshes)
 	{
-		std::vector<RefPtr<ModelNode>> outNodes;
-		outNodes.resize(childrenIndices.size());
-
-		int childIndex = 0;
+		std::vector<ScopePtr<ModelNode>> outNodes;
+		outNodes.reserve(childrenIndices.size());
 		for (int nodeIndex : childrenIndices)
 		{
-			RefPtr<ModelNode> newNode = LoadNode(gltfModel, gltfModel.nodes[nodeIndex], nodeIndex, meshes);
+			ScopePtr<ModelNode> newNode = LoadNode(gltfModel, gltfModel.nodes[nodeIndex], nodeIndex, meshes);
 			newNode->Children = TraverseNode(gltfModel, gltfModel.nodes[nodeIndex].children, meshes);
 
-			outNodes[childIndex] = newNode;
-			childIndex++;
+			outNodes.push_back(std::move(newNode));
 		}
 
 		return outNodes;
 	}
 
-	RefPtr<ModelNode> CreateNodes(const tinygltf::Model& gltfModel, const std::vector<AssetHandle<MeshAsset>>& meshes)
+	ScopePtr<ModelNode> CreateNodes(const tinygltf::Model& gltfModel, const std::vector<AssetHandle<MeshAsset>>& meshes)
 	{
-		RefPtr<ModelNode> root = MakeRef<ModelNode>();
+		ScopePtr<ModelNode> root = MakeScope<ModelNode>();
 		const tinygltf::Scene& scene = gltfModel.scenes[gltfModel.defaultScene];
 		root->Name = scene.name;
 		root->ModelMatrix = glm::mat4(1.0f);
@@ -530,9 +527,9 @@ namespace Butterfly
 		{
 			const int nodeIndex = scene.nodes[i];
 			const tinygltf::Node& gltfNode = gltfModel.nodes[nodeIndex];
-			RefPtr<ModelNode> newNode = LoadNode(gltfModel, gltfNode, nodeIndex, meshes);
+			ScopePtr<ModelNode> newNode = LoadNode(gltfModel, gltfNode, nodeIndex, meshes);
 			newNode->Children = TraverseNode(gltfModel, gltfNode.children, meshes);
-			root->Children.push_back(newNode);
+			root->Children.push_back(std::move(newNode));
 		}
 
 		return root;
@@ -558,12 +555,11 @@ namespace Butterfly
 
 		std::vector<AssetHandle<MaterialAsset>> materials = LoadMaterials(gltfModel, manager, meta);
 		std::vector<AssetHandle<MeshAsset>> meshes = LoadMeshes(gltfModel, materials, manager, meta);
-		RefPtr<ModelNode> root = CreateNodes(gltfModel, meshes);
 
-		RefPtr<ModelAsset> outModel = MakeRef<ModelAsset>();
-		outModel->RootNode = root;
+		ScopePtr<ModelAsset> outModel = MakeScope<ModelAsset>();
+		outModel->RootNode = CreateNodes(gltfModel, meshes);
 
-		manager.AddAssetEntry<ModelAsset>(AssetEntry{ meta.RootAssetID, ModelAsset::Type(), outModel, true});
+		manager.AddAssetEntry<ModelAsset>(AssetEntry{ meta.RootAssetID, ModelAsset::Type(), std::move(outModel), true});
 
 		return true;
 	}

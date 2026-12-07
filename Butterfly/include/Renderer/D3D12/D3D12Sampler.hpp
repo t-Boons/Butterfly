@@ -96,6 +96,6 @@ namespace Butterfly
 		static D3D12Sampler& GetOrCreate(const SamplerDesc& desc);
 
 	private:
-		inline static std::unordered_map<uint64_t, RefPtr<D3D12Sampler>> s_samplerCache;
+		inline static std::unordered_map<uint64_t, ScopePtr<D3D12Sampler>> s_samplerCache;
 	};
 }

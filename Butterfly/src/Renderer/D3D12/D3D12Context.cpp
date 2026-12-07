@@ -77,7 +77,7 @@ namespace Butterfly
 			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeRef<RenderTargetView>(m_device,*m_backBufferResources[i], rtvDesc);
+			m_backBufferRTV[i] = MakeScope<RenderTargetView>(m_device,*m_backBufferResources[i], rtvDesc);
 		}
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
@@ -131,7 +131,7 @@ namespace Butterfly
 			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
 			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
 			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeRef<RenderTargetView>(m_device, *m_backBufferResources[i], rtvDesc);
+			m_backBufferRTV[i] = MakeScope<RenderTargetView>(m_device, *m_backBufferResources[i], rtvDesc);
 		}
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	}

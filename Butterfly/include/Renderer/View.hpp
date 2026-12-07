@@ -29,16 +29,17 @@ namespace Butterfly
     struct ViewData
     {
         ViewData();
+        ~ViewData();
 
         struct Frame
         {
-            RefPtr<TypedConstantBuffer<GPUStructs::FrameData>> FrameDataBuffer;
-            RefPtr<TypedConstantBuffer<GPUStructs::CameraData>> CameraDataBuffer;
-            RefPtr<GraphTransientResourceCache> GraphResources;
+            ScopePtr<TypedConstantBuffer<GPUStructs::FrameData>> FrameDataBuffer;
+            ScopePtr<TypedConstantBuffer<GPUStructs::CameraData>> CameraDataBuffer;
+            ScopePtr<GraphTransientResourceCache> GraphResources;
         };
 
-        const RefPtr<TypedConstantBuffer<GPUStructs::FrameData>> &GetFrameDataBuffer() const { return Frames.Get(FrameIndex).FrameDataBuffer; }
-        const RefPtr<TypedConstantBuffer<GPUStructs::CameraData>> &GetCameraDataBuffer() const { return Frames.Get(FrameIndex).CameraDataBuffer; }
+        const TypedConstantBuffer<GPUStructs::FrameData>& GetFrameDataBuffer() const { return *Frames.Get(FrameIndex).FrameDataBuffer; }
+        const TypedConstantBuffer<GPUStructs::CameraData>& GetCameraDataBuffer() const { return *Frames.Get(FrameIndex).CameraDataBuffer; }
 
         PerFrame<Frame> Frames;
         CameraData CurrentCameraData;
@@ -50,8 +51,8 @@ namespace Butterfly
         std::array<std::array<Frustum, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowLightFrustums;
         std::array<std::array<std::vector<RenderObject>, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowRenderObjects;
 
-        RefPtr<Texture> ColorTarget;
-        RefPtr<Texture> DepthTarget;
+        ScopePtr<Texture> ColorTarget;
+        ScopePtr<Texture> DepthTarget;
 
         uint32_t FrameIndex = 0;
         uint32_t FenceValue = 0;

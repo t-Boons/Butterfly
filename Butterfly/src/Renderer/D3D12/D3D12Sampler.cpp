@@ -29,9 +29,8 @@ namespace Butterfly
 		}
 		else
 		{
-			RefPtr<D3D12Sampler> newSampler = MakeRef<D3D12Sampler>(&desc.Desc);
-			s_samplerCache[hash] = newSampler;
-			return *newSampler;
+			auto inserted = s_samplerCache.emplace(hash, MakeScope<D3D12Sampler>(&desc.Desc));
+			return *inserted.first->second;
 		}
     }
 }

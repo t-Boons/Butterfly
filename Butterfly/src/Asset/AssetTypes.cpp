@@ -125,7 +125,7 @@ namespace Butterfly
 
 		if (m_createSDF)
 		{
-			m_sdf = MakeRef<SDF>();
+			m_sdf = MakeScope<SDF>();
 			m_sdf->GenerateSDF(Positions, Indices, m_subMeshes, m_meshBounds);
 		}
 	}

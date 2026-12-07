@@ -271,8 +271,8 @@ namespace Butterfly
 			m_cmdList.Get(i) = m_device.CreateCommandList();
 		}
 
-		m_imGUIRenderer = MakeRef<ImGUIRenderer>();
-		m_debugRenderer = MakeRef<DebugRenderer>();
+		m_imGUIRenderer = MakeScope<ImGUIRenderer>();
+		m_debugRenderer = MakeScope<DebugRenderer>();
 	}
 
 	void Renderer::RegisterRendererExtention(IRendererExtention* extention)
@@ -292,7 +292,7 @@ namespace Butterfly
 	{
 		if (m_sceneData.find(scene) == m_sceneData.end())
 		{
-			m_sceneData[scene] = MakeRef<SceneData>(m_device);
+			m_sceneData[scene] = MakeScope<SceneData>(m_device);
 		}
 	}
 
@@ -305,7 +305,7 @@ namespace Butterfly
 	{
 		if (m_viewData.find(client) == m_viewData.end())
 		{
-			m_viewData[client] = MakeRef<ViewData>();
+			m_viewData[client] = MakeScope<ViewData>();
 		}
 	}
 
