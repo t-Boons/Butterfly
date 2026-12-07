@@ -179,13 +179,7 @@ namespace Butterfly
 
 					const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.Range);
 
-					const glm::vec3& p = light.Position;
-					shadow.LightViewProjections[0] = shadowProj * glm::lookAt(p, p + glm::vec3(1, 0, 0), glm::vec3(0, 1, 0));
-					shadow.LightViewProjections[1] = shadowProj * glm::lookAt(p, p + glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0));
-					shadow.LightViewProjections[2] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 1, 0), glm::vec3(0, 0, -1));
-					shadow.LightViewProjections[3] = shadowProj * glm::lookAt(p, p + glm::vec3(0, -1, 0), glm::vec3(0, 0, 1));
-					shadow.LightViewProjections[4] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 0, 1), glm::vec3(0, 1, 0));
-					shadow.LightViewProjections[5] = shadowProj * glm::lookAt(p, p + glm::vec3(0, 0, -1), glm::vec3(0, 1, 0));
+					Utils::GetCubemapProjections(light.Position, shadow.LightViewProjections, 0.1f, light.Range);
 				}
 				else if (light.Type == static_cast<uint32_t>(LightType::Spot))
 				{

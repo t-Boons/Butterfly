@@ -11,10 +11,10 @@ namespace Butterfly
 {
 	void SkyboxCreationPass::AddPass(SceneData& sceneData, D3D12CommandList &list)
 	{
+		bool shouldLoadSkybox = false;
 		if (sceneData.IsEnviromentDirty && sceneData.EnviromentSource.Type != EnviromentObject::Source::None)
 		{
 			uint32_t width = 0, height = 0;
-			DXGI_FORMAT format = DXGI_FORMAT_UNKNOWN;
 
 			if (sceneData.EnviromentSource.Type == EnviromentObject::Source::Cubemap)
 			{
@@ -29,7 +29,6 @@ namespace Butterfly
 							textures[i] = asset->Texture.get();
 							width = asset->Texture->Width();
 							height = asset->Texture->Height();
-							format = asset->Texture->Format();
 						}
 					}
 				}
@@ -42,13 +41,15 @@ namespace Butterfly
 					return;
 				};
 
+				shouldLoadSkybox = true;
+
 				TextureDesc desc;
 				desc.Width = width;
 				desc.Height = height;
 				desc.ArraySize = 6;
 				desc.NumMips = 6;
-				desc.Format = format;
-				desc.ViewTypes = TextureDesc::ViewType::ShaderResource;
+				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+				desc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::RenderTargetable;
 				desc.Dimension = TextureDimension::Texture2D;
 				desc.DebugName = "SkyboxCubemap";
 
@@ -60,7 +61,7 @@ namespace Butterfly
 					{
 						continue;
 					}
-					GraphicsCommands::CopyTexture(list, *textures[i], *sceneData.Enviroment.Sky, 0, i);
+					GraphicsCommands::Blit(list, *textures[i], *sceneData.Enviroment.Sky, 0, i);
 				}
 			}
 
@@ -72,23 +73,23 @@ namespace Butterfly
 					return;
 				}
 
+				shouldLoadSkybox = true;
+
 				const uint32_t cubemapSize = asset->Texture->Height();
 				TextureDesc desc;
 				desc.Width = cubemapSize;
 				desc.Height = cubemapSize;
 				desc.ArraySize = 6;
 				desc.NumMips = 6;
-				desc.Format = asset->Texture->Format();
+				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 				desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 				desc.DebugName = "SkyboxCubemap";
 				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
 
-				format = asset->Texture->Format();
-
 				GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
 			}
 
-			if (format != DXGI_FORMAT_UNKNOWN)
+			if (shouldLoadSkybox)
 			{
 				for (uint32_t i = 0; i < 6; ++i)
 				{
@@ -96,7 +97,7 @@ namespace Butterfly
 				}
 
 				TextureDesc irradianceDesc;
-				irradianceDesc.Format = format;
+				irradianceDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 				irradianceDesc.Dimension = TextureDimension::Texture2D;
 				irradianceDesc.Width = 32;
 				irradianceDesc.Height = 32;
@@ -109,7 +110,7 @@ namespace Butterfly
 				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
 
 				TextureDesc prefilterDesc;
-				prefilterDesc.Format = format;
+				prefilterDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 				prefilterDesc.Dimension = TextureDimension::Texture2D;
 				prefilterDesc.Width = 256;
 				prefilterDesc.Height = 256;

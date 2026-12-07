@@ -3,6 +3,8 @@
 #include <filesystem>
 #include <random>
 #include <algorithm>
+#include "glm/glm.hpp"
+#include "glm/gtc/matrix_transform.hpp"
 
 #define HASH(str) Utils::HashString(str)
 
@@ -120,6 +122,19 @@ namespace Butterfly
 
 			return hash;
 		}
+
+		inline void GetCubemapProjections(const glm::vec3 &position, std::array<glm::mat4, 6> &outProjections, float nearPlane = 0.1f, float farPlane = 100.0f)
+        {
+            const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, nearPlane, farPlane);
+
+            const glm::vec3 &p = position;
+            outProjections[0] = projection * glm::lookAt(p, p + glm::vec3(1, 0, 0), glm::vec3(0, 1, 0));
+            outProjections[1] = projection * glm::lookAt(p, p + glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0));
+            outProjections[2] = projection * glm::lookAt(p, p + glm::vec3(0, 1, 0), glm::vec3(0, 0, -1));
+            outProjections[3] = projection * glm::lookAt(p, p + glm::vec3(0, -1, 0), glm::vec3(0, 0, 1));
+            outProjections[4] = projection * glm::lookAt(p, p + glm::vec3(0, 0, 1), glm::vec3(0, 1, 0));
+            outProjections[5] = projection * glm::lookAt(p, p + glm::vec3(0, 0, -1), glm::vec3(0, 1, 0));
+        }
 	}
 
 	class NonCopyableNonMoveable
