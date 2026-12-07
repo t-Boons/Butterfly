@@ -263,7 +263,7 @@ namespace Butterfly
 	Renderer::Renderer(D3D12Device& device, GraphicsSystem& graphicsSystem)
 		: m_device(device), m_graphicsSystem(graphicsSystem)
 	{
-		BF_PROFILE_EVENT()
+		BF_CORE_LOG_INFO("Initializing Renderer");
 
 		for (int i = 0; i < NUM_RENDER_BUFFERS; ++i)
 		{

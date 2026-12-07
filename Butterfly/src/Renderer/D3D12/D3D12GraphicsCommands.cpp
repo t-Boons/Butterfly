@@ -48,7 +48,7 @@ namespace Butterfly
 		list->StartComputePass("CreateSDF");
 
 		ComputePSOInfo pso;
-		pso.ComputeShader = ShaderCache::GetOrCreate("CreateSDF_cs.hlsl");
+		pso.ComputeShader = D3D12Device::GetOrCreateShader("CreateSDF_cs.hlsl");
 
 		ShaderVariableBuilder(*list)
 			.Add(outSDF->UAV(UAVTextureViewInfo::Texture3D()))
@@ -81,8 +81,8 @@ namespace Butterfly
 
 		list.SetViewport(RenderViewport::FromTexture(dst));
 		GraphicsPSOInfo psoInfo;
-		psoInfo.VertexShader = ShaderCache::GetOrCreate("Fullscreen_vert.hlsl");
-		psoInfo.PixelShader = ShaderCache::GetOrCreate("Blit_frag.hlsl");
+		psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
+		psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Blit_frag.hlsl");
 		psoInfo.DepthStencil.EnableDepth = false;
 		psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 
@@ -128,7 +128,7 @@ namespace Butterfly
 		list.StartComputePass("Generate Mips: " + texture.DebugName());
 
 		ComputePSOInfo psoInfo;
-		psoInfo.ComputeShader = ShaderCache::GetOrCreate("Mip_cs.hlsl");
+		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Mip_cs.hlsl");
 
 		list.SetComputePSO(psoInfo);
 
@@ -163,10 +163,10 @@ namespace Butterfly
 
 		const uint32_t cubemapSize = cubemap.Height();
 		ComputePSOInfo pso;
-		pso.ComputeShader = ShaderCache::GetOrCreate("EquirectangularToCubemap_cs.hlsl");
+		pso.ComputeShader = D3D12Device::GetOrCreateShader("EquirectangularToCubemap_cs.hlsl");
 
 
-		D3D12Sampler& smp = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap());
+		D3D12Sampler& smp = D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap());
 		ShaderVariableBuilder(list)
 			.Add(equirectangular.SRV(SRVTextureViewInfo::Texture2D()))
 			.Add(cubemap.UAV(UAVTextureViewInfo::Texture2DArray()))
@@ -259,14 +259,14 @@ namespace Butterfly
 		list.StartComputePass("GenerateIrradiance: " + cubemapAtmosphere.DebugName() + " -> " + irradiance.DebugName());
 
 		ComputePSOInfo psoInfo;
-		psoInfo.ComputeShader = ShaderCache::GetOrCreate("Irradiance_cs.hlsl");
+		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Irradiance_cs.hlsl");
 
 		list.SetComputePSO(psoInfo);
 
 		ShaderVariableBuilder(list)
 			.Add(cubemapAtmosphere.SRV(SRVTextureViewInfo::Cubemap()))
 			.Add(irradiance.UAV(UAVTextureViewInfo::Texture2DArray()))
-			.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearClamp()))
+			.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 			.Submit();
 
 		list.Dispatch((size + 7) / 8, (size + 7) / 8, 6);
@@ -292,7 +292,7 @@ namespace Butterfly
 		list.StartComputePass("GeneratePrefilter: " + cubemapAtmosphere.DebugName() + " -> " + prefilter.DebugName());
 
 		ComputePSOInfo psoInfo;
-		psoInfo.ComputeShader = ShaderCache::GetOrCreate("Prefilter_cs.hlsl");
+		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Prefilter_cs.hlsl");
 		list.SetComputePSO(psoInfo);
 
 		for (uint32_t mip = 0; mip < mipCount; ++mip)
@@ -303,7 +303,7 @@ namespace Butterfly
 			ShaderVariableBuilder(list)
 				.Add(cubemapAtmosphere.SRV(SRVTextureViewInfo::Cubemap()))
 				.Add(prefilter.UAV(UAVTextureViewInfo::Texture2DArray().Mip(mip)))
-				.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearClamp()))
+				.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 				.Add(std::bit_cast<uint32_t>(roughness))
 				.Add(std::bit_cast<uint32_t>(sourceSize))
 				.Submit();

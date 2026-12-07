@@ -67,6 +67,8 @@ namespace Butterfly
     public:
         ImGUIRenderer()
         {
+            BF_CORE_LOG_INFO("Initializing ImGUI Renderer");
+
             ImGui::CreateContext();
 
             ImGuizmo::SetImGuiContext(ImGui::GetCurrentContext());
@@ -136,6 +138,7 @@ namespace Butterfly
 
         ~ImGUIRenderer()
         {
+            BF_CORE_LOG_INFO("Destroying ImGUI Renderer");
             ImGui_ImplDX12_Shutdown();
             ImGui_ImplGlfw_Shutdown();
             ImGui::DestroyContext();

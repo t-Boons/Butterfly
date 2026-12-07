@@ -34,7 +34,7 @@ namespace Butterfly
 		auto pso = s_pipelines.find(hash);
 		if (pso == s_pipelines.end())
 		{
-			BF_CORE_LOG_INFO("Created New PSO with hash: %llu", hash);
+			BF_CORE_LOG_TRACE("Created New Graphics PSO with hash: %llu", hash);
 			s_pipelines[hash] = new D3D12Pipeline(*pss);
 		}
 		return *s_pipelines[hash];
@@ -47,7 +47,7 @@ namespace Butterfly
 		auto pso = s_pipelines.find(hash);
 		if (pso == s_pipelines.end())
 		{
-			BF_CORE_LOG_INFO("Created New PSO with hash: %llu", hash);
+			BF_CORE_LOG_TRACE("Created New Compute PSO with hash: %llu", hash);
 			s_pipelines[hash] = new D3D12Pipeline(*pss);
 		}
 		return *s_pipelines[hash];

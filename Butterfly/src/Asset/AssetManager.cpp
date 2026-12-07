@@ -1,14 +1,30 @@
 #include "Asset/AssetManager.hpp"
+#include "Asset/AssetRegistry.hpp"
 
 namespace Butterfly
 {
 	AssetManager::AssetManager()
-        : m_assetRegistry(this)
     {
+		BF_CORE_LOG_INFO("Initializing Asset Manager");
+
+		m_assetRegistry = MakeScope<AssetRegistry>(*this);
     }
 
 	AssetManager::~AssetManager()
 	{
+
+		for (auto& [id, entry] : m_entries)
+		{
+			if(entry.RefCount > 0 && !entry.Persistant)
+			{
+				BF_CORE_LOG_WARN("Asset still holds references:");
+				AssetMetadata meta;
+				m_assetRegistry->FindAsset(entry.ID, meta);
+				BF_CORE_LOG_WARN("	Asset name: %s", meta.Name.c_str());
+				BF_CORE_LOG_WARN("	Asset ID: %s", entry.ID.ToString().c_str());
+			}
+		}
+
 		m_entries.clear();
 	}
 
@@ -80,7 +96,7 @@ namespace Butterfly
 	bool AssetManager::LoadSourceFile(const AssetMetadata& meta)
 	{
 		AssetFileMetadata fileMeta;
-		m_assetRegistry.FindFile(meta.SourceFileID, fileMeta);
+		m_assetRegistry->FindFile(meta.SourceFileID, fileMeta);
 
 		IAssetImporter* importer = GetImporterForExtention(fileMeta.Path.extension().string());
 
@@ -121,6 +137,22 @@ namespace Butterfly
 			{
 				out.push_back(id);
 			}
+		}
+	}
+
+	void AssetManager::FlushCompletely()
+	{
+		for (auto it = m_entries.begin(); it != m_entries.end();)
+		{
+			BF_CORE_LOG_TRACE("Flushing asset: %s", it->first.ToString().c_str());
+			if(it->second.RefCount > 0)
+			{
+				BF_CORE_LOG_WARN("Asset: %s has non-zero refs, skipping flush", it->first.ToString().c_str());
+				it++;
+				continue;
+			}
+			RemoveAssetEntry(it->first);
+			it = m_entries.begin(); // Reset iterator after removal
 		}
 	}
 }

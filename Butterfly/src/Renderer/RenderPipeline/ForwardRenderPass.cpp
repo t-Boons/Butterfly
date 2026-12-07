@@ -47,8 +47,8 @@ namespace Butterfly
 				GraphicsPSOInfo psoInfo;
 				psoInfo.DepthStencil.EnableDepth = true;
 				psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
-				psoInfo.VertexShader = ShaderCache::GetOrCreate("Forward_vert.hlsl");
-				psoInfo.PixelShader = ShaderCache::GetOrCreate("Forward_frag.hlsl", {{"USE_PCSS_SHADOWS"}});
+				psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Forward_vert.hlsl");
+				psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Forward_frag.hlsl", {{"USE_PCSS_SHADOWS"}});
 
 				list.SetGraphicsPSO(psoInfo);
 
@@ -67,7 +67,7 @@ namespace Butterfly
 				pcssSamplerDesc.Desc.MinLOD = 0.0f;
 				pcssSamplerDesc.Desc.MaxLOD = 0.0f;
 
-				D3D12Sampler& pcssShadowMapSampler = SamplerCache::GetOrCreate(pcssSamplerDesc);
+				D3D12Sampler& pcssShadowMapSampler = D3D12Device::GetOrCreateSampler(pcssSamplerDesc);
 
 				for (const RenderObject& renderObject : viewData.CulledRenderObjects)
 				{
@@ -87,8 +87,8 @@ namespace Butterfly
 					.Add(prefilterTextureViewIndex)
 					.Add(SharedRenderResources::Get().GetBRDFLUT().SRV(SRVTextureViewInfo::Texture2D()))
 
-					.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearClamp()))
-					.Add(SamplerCache::GetOrCreate(SamplerDesc::LinearBorder()))
+					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
+					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
 					.Add(pcssShadowMapSampler)
 					.Submit();
 

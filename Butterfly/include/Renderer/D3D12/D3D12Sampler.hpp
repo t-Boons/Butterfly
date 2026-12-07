@@ -93,9 +93,9 @@ namespace Butterfly
 	class SamplerCache : public NonCopyableNonMoveable
 	{
 	public:
-		static D3D12Sampler& GetOrCreate(const SamplerDesc& desc);
+		D3D12Sampler& GetOrCreate(const SamplerDesc& desc);
 
 	private:
-		inline static std::unordered_map<uint64_t, ScopePtr<D3D12Sampler>> s_samplerCache;
+		std::unordered_map<uint64_t, ScopePtr<D3D12Sampler>> s_samplerCache;
 	};
 }

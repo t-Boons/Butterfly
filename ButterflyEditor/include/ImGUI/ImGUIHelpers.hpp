@@ -48,18 +48,16 @@ namespace Butterfly
 			ImGui::Text((propertyName + ": ").c_str());
 			ImGui::SameLine(0.0f, 0.0f);
 
-			static int currentItem = out;
 			bool changed = false;
 
-			if (ImGui::BeginCombo(("##combo" + propertyName).c_str(), enumNames[currentItem].c_str()))
+			if (ImGui::BeginCombo(("##combo" + propertyName).c_str(), enumNames[out].c_str()))
 			{
-				for (int i = 0; i < enumNames.size(); i++)
+				for (uint32_t i = 0; i < enumNames.size(); ++i)
 				{
-					bool selected = currentItem == i;
+					bool selected = out == i;
 
 					if (ImGui::Selectable(enumNames[i].c_str(), selected))
 					{
-						currentItem = i;
 						out = i;
 						changed = true;
 					}

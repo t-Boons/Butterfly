@@ -6,9 +6,10 @@
 
 namespace Butterfly
 {
-	AssetRegistry::AssetRegistry(AssetManager* manager)
+	AssetRegistry::AssetRegistry(AssetManager& manager)
+		: m_manager(manager)
 	{
-		m_manager = manager;
+		BF_CORE_LOG_INFO("Initializing Asset Registry");
 		m_assetPath = FileSystem::AssetDirectory();
 
 		BF_CORE_LOG_TRACE("Asset root path: %s", m_assetPath.string().c_str());
@@ -188,13 +189,15 @@ namespace Butterfly
 				Register(meta);
 			}
 		}
+
+		BF_CORE_LOG_INFO("AssetRegistry::Scan complete");
 	}
 
 	AssetFileMetadata AssetRegistry::WriteNewMetaForFile(const std::filesystem::path& file) const
 	{
 		const std::filesystem::path metaPath = file.string() + m_metaFileExtention;
 
-		IAssetImporter* importer = m_manager->GetImporterForExtention(file.extension().string());
+		IAssetImporter* importer = m_manager.GetImporterForExtention(file.extension().string());
 
 		AssetFileMetadata meta;
 		if(importer)

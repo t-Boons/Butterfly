@@ -137,7 +137,7 @@ namespace Butterfly
 	}
 
 
-	Shader* ShaderCache::GetOrCreate(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+	Shader& ShaderCache::GetOrCreate(const std::string& filePath, const std::vector<ShaderMacro>& macros)
 	{
 		BF_PROFILE_EVENT();
 
@@ -151,11 +151,11 @@ namespace Butterfly
 		auto shader = m_map.find(hash);
 		if (shader == m_map.end())
 		{
-			BF_CORE_LOG_INFO("Created New Shader with filePath: %s", filePath.c_str());
+			BF_CORE_LOG_TRACE("Created New Shader with filePath: %s", filePath.c_str());
 			m_map[hash] = ScopePtr<Shader>(new Shader(filePath, macros));
 			shader = m_map.find(hash);
 		}
 
-		return shader->second.get();
+		return *shader->second;
 	}
 }

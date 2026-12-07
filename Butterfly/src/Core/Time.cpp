@@ -4,10 +4,17 @@ namespace Butterfly
 {
 	Time::Time()
 	{
+		BF_CORE_LOG_INFO("Initializing Time System");
+
 		m_startTime = std::chrono::steady_clock::now();
 		m_lastTime = m_startTime;
 		m_elapsedTime = 0.0f;
 		m_deltaTime = 0.0f;
+	}
+
+	Time::~Time()
+	{
+		BF_CORE_LOG_INFO("Destroying Time System");
 	}
 
 	void Time::Tick()

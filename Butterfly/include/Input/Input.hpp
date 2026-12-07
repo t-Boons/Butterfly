@@ -1,9 +1,7 @@
 #pragma once
-#include "Butterfly.hpp"
-#include <queue>
-#include <thread>
-#include <array>
+#include "Core/Common.hpp"
 #include "WindowsKeyCodes.hpp"
+#include "Core/WindowEvents.hpp"
 
 #define EVENTX_MAX 8
 #define BUTTONS_PRESSED_MAX 64
@@ -11,10 +9,13 @@
 
 namespace Butterfly
 {
+	class Window;
+
 	class Input
 	{
 	public:
-		void Init(Window* window);
+		Input(Window& window);
+		~Input();
 		void Poll();
 		bool IsKeyPressed(int key) const;
 		bool IsKeyDown(int key) const;

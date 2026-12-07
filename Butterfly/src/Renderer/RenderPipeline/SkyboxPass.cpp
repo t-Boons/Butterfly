@@ -156,11 +156,11 @@ namespace Butterfly
 				pso.DepthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 				pso.DepthStencil.WriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 				pso.DepthStencil.EnableDepth = true;
-				pso.PixelShader = ShaderCache::GetOrCreate("Skybox_frag.hlsl");
-				pso.VertexShader = ShaderCache::GetOrCreate("Fullscreen_vert.hlsl");
+				pso.PixelShader = D3D12Device::GetOrCreateShader("Skybox_frag.hlsl");
+				pso.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
 				list.SetGraphicsPSO(pso);
 
-				D3D12Sampler& sampler = SamplerCache::GetOrCreate(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
+				D3D12Sampler& sampler = D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
 
 				ShaderVariableBuilder(list)
 					.Add(viewData.GetCameraDataBuffer().CBV())

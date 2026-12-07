@@ -65,8 +65,8 @@ namespace Butterfly
 					list.SetViewport(RenderViewport::FromTexture(*data.RenderTarget));
 
 					GraphicsPSOInfo psoInfo;
-					psoInfo.VertexShader = ShaderCache::GetOrCreate("ObjectPicker_vert.hlsl");
-					psoInfo.PixelShader = ShaderCache::GetOrCreate("ObjectPicker_frag.hlsl");
+					psoInfo.VertexShader = D3D12Device::GetOrCreateShader("ObjectPicker_vert.hlsl");
+					psoInfo.PixelShader = D3D12Device::GetOrCreateShader("ObjectPicker_frag.hlsl");
 					list.SetGraphicsPSO(psoInfo);
 
 					for (const RenderObject& renderObject : viewData.CulledRenderObjects)

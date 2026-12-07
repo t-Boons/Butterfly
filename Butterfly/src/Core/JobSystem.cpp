@@ -20,8 +20,12 @@ namespace Butterfly
 
 	JobSystem::JobSystem()
 	{
+		BF_CORE_LOG_INFO("Initializing Job System:");
+
 		m_threadCount = std::thread::hardware_concurrency();
 		m_shouldStop = false;
+
+		BF_CORE_LOG_INFO("	Job system running on %u threads", m_threadCount);
 
 		// Leave one thread available for the main thread.
 		m_threadCount--;
@@ -41,6 +45,8 @@ namespace Butterfly
 
 	JobSystem::~JobSystem()
 	{
+		BF_CORE_LOG_INFO("Destroying Job System");
+		
 		m_shouldStop = true;
 
 		m_jobsAvailable.notify_all();

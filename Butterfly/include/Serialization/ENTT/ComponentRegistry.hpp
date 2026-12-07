@@ -9,6 +9,7 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/LightComponent.hpp"
 #include "Level/Registry/CameraComponent.hpp"
+#include "Level/Registry/ReflectionProbeComponent.hpp"
 
 namespace Butterfly
 {
@@ -173,7 +174,8 @@ namespace Butterfly
 			MeshRendererComponent,
 			SkyboxComponent,
 			LightComponent,
-			CameraComponent>;
+			CameraComponent,
+			ReflectionProbeComponent>;
 
 		static void RegisterComponents()
 		{
@@ -227,6 +229,13 @@ namespace Butterfly
 				.data<&CameraComponent::SetZNear, &CameraComponent::GetZNear>("ZNear").custom<ComponentProperties>(Serializable{}, InspectProperty{})
 				.data<&CameraComponent::SetZFar, &CameraComponent::GetZFar>("ZFar").custom<ComponentProperties>(Serializable{}, InspectProperty{})
 				.data<&CameraComponent::SetCameraIndex, &CameraComponent::GetCameraIndex>("CameraIndex").custom<ComponentProperties>(Serializable{}, InspectProperty{});
+
+			entt::meta_factory<ReflectionProbeComponent>{}
+			.type("ReflectionProbe").custom<ComponentProperties>(Serializable{}, InspectComponent{})
+				.data<&ReflectionProbeComponent::SetTypeAsUInt, &ReflectionProbeComponent::GetTypeAsUInt>("Type")
+					.custom<ComponentProperties>(Serializable{}, InspectProperty{}, AsEnumSelector{ {"Baked", "Realtime"} })
+				.data<&ReflectionProbeComponent::SetResolutionAsUInt, &ReflectionProbeComponent::GetResolutionAsUInt>("Resolution")
+					.custom<ComponentProperties>(Serializable{}, InspectProperty{}, AsEnumSelector{ {"16x16", "32x32", "64x64", "128x128", "256x256", "512x512", "1024x1024"} });
 				
 			RunOnAllComponents([&]<typename T>()
 			{

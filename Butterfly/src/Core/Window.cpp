@@ -9,17 +9,18 @@ namespace Butterfly
 	Window::Window(const std::string& name, uint32_t width, uint32_t height)
 		: m_width(width), m_height(height), m_name(name)
 	{
-		BF_PROFILE_EVENT()
+		BF_CORE_LOG_INFO("Initializing Window: %s", m_name.c_str());
+
 		InitGLFW();
 		BindGLFWCallbacks();
 		BindOtherCallbacks();
 
-		m_input = MakeScope<Input>();
-		m_input->Init(this);
+		m_input = MakeScope<Input>(*this);
 	}
 
 	Window::~Window()
 	{
+		BF_CORE_LOG_INFO("Destroying Window: %s", m_name.c_str());
 		m_input.reset();
 	}
 
@@ -38,9 +39,11 @@ namespace Butterfly
 
 	void Window::InitGLFW()
 	{
+		BF_CORE_LOG_INFO("	Initializing GLFW for Window: %s", m_name.c_str());
+
 		if (!glfwInit())
 		{
-			BF_CORE_LOG_CRITICAL("Failed to initialize GLTF.");
+			BF_CORE_LOG_CRITICAL("Failed to initialize GLFW.");
 		}
 
 		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 2);
@@ -51,7 +54,7 @@ namespace Butterfly
 		if (!m_window)
 		{
 			glfwTerminate();
-			BF_CORE_LOG_CRITICAL("Failed to initialize GLTF Window.");
+			BF_CORE_LOG_CRITICAL("Failed to initialize GLFW Window.");
 		}
 
 		glfwShowWindow(m_window);
@@ -61,7 +64,7 @@ namespace Butterfly
 
 	void Window::BindGLFWCallbacks()
 	{
-		BF_PROFILE_EVENT()
+		BF_CORE_LOG_INFO("	Binding GLFW callbacks for Window: %s", m_name.c_str());
 
 		glfwSetWindowUserPointer(m_window, &m_events);
 
@@ -129,6 +132,8 @@ namespace Butterfly
 
 	void Window::BindOtherCallbacks()
 	{
+		BF_CORE_LOG_INFO("	Binding other callbacks for Window: %s", m_name.c_str());
+
 		m_windowResizeDispatcher.Subscribe(m_events.OnWindowResize, [&](const WindowResizeEvent &ev)
 			{
 				m_width = ev.Width;
@@ -138,6 +143,7 @@ namespace Butterfly
 
 	void Window::SetWindowTitle(const std::string& title)
 	{
+		m_name = title;
 		glfwSetWindowTitle(m_window, title.c_str());
 	}
 

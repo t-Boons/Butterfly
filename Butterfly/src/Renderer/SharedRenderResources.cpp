@@ -9,6 +9,8 @@ namespace Butterfly
 {
     SharedRenderResources::SharedRenderResources(D3D12Device& device)
     {
+        BF_CORE_LOG_INFO("Initializing SharedRenderResources");
+
         TextureDesc whiteTextureDesc;
         whiteTextureDesc.Width = 1;
         whiteTextureDesc.Height = 1;
@@ -40,6 +42,7 @@ namespace Butterfly
 
     SharedRenderResources::~SharedRenderResources()
     {
+        BF_CORE_LOG_INFO("Destroying SharedRenderResources");
         m_whiteTexture.reset();
         m_brdfLUT.reset();
     }

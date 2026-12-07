@@ -9,7 +9,7 @@ namespace Butterfly
 	class AssetRegistry : public NonCopyableNonMoveable
 	{
 	public:
-		AssetRegistry(AssetManager* manager);
+		AssetRegistry(AssetManager& manager);
 		bool ImportFromDisk(const std::filesystem::path& file, AssetFileMetadata& meta);
 		bool NewFile(const std::string& name, const std::string& extention, const std::string& contents, AssetFileMetadata& meta);
 		bool DeleteFileAndMeta(const UUID& id);
@@ -30,7 +30,7 @@ namespace Butterfly
 		void Register(const AssetFileMetadata& meta);
 		void UnRegister(const AssetFileMetadata& meta);
 
-		AssetManager* m_manager;
+		AssetManager& m_manager;
 		std::unordered_map<UUID, AssetFileMetadata> m_registeredFiles;
 		std::unordered_map<UUID, AssetMetadata> m_registeredAssets;
 		std::filesystem::path m_assetPath;

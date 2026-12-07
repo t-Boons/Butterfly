@@ -1,9 +1,9 @@
 #pragma once
 #include "Core/Common.hpp"
 #include "Asset.hpp"
-#include "AssetRegistry.hpp"
 #include "Asset/Importer/AssetImporter.hpp"
 #include "Core/EventDispatcher.hpp"
+#include "Asset/AssetRegistry.hpp"
 
 namespace Butterfly
 {
@@ -24,7 +24,7 @@ namespace Butterfly
 
         void Tick();
 
-        AssetRegistry& GetAssetRegistry() { return m_assetRegistry; }
+        AssetRegistry& GetAssetRegistry() { return *m_assetRegistry; }
 
         template<typename T>
         T* Resolve(const AssetHandle<T>& handle) const;
@@ -57,6 +57,8 @@ namespace Butterfly
 		EventDispatcher<AssetEvent>& OnAssetAddedEvent() { return m_onAssetAdded; }
 		EventDispatcher<AssetEvent>& OnAssetRemovedEvent() { return m_onAssetRemoved; }
 
+        void FlushCompletely();
+
     private:
         bool LoadSourceFile(const AssetMetadata& meta);
 
@@ -78,7 +80,7 @@ namespace Butterfly
         void SubtractRef(const UUID& id);
 
         inline static std::vector<ScopePtr<IAssetImporter>> s_importers;
-        AssetRegistry m_assetRegistry;
+        ScopePtr<AssetRegistry> m_assetRegistry;
         std::unordered_map<UUID, AssetEntry> m_entries;
 
         uint32_t m_tickCounter = 0;
@@ -136,7 +138,7 @@ namespace Butterfly
 
         AssetMetadata meta;
 
-        if (!m_assetRegistry.FindAsset(id, meta))
+        if (!m_assetRegistry->FindAsset(id, meta))
         {
             BF_CORE_LOG_ERROR("Meta for ID: %s cannot be found", id.ToString().c_str());
             return false;

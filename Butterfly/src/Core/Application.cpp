@@ -72,6 +72,7 @@ namespace Butterfly
 		m_jobSystem.reset();
 		m_level.reset();
 		m_window.reset();
+		m_assetManager->FlushCompletely();
 		m_graphicsSystem.reset();
 		m_assetManager.reset();
 	}

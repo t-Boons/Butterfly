@@ -29,6 +29,7 @@ namespace Butterfly
 		}
 		else
 		{
+			BF_CORE_LOG_TRACE("Created New Sampler with hash: %llu", hash);
 			auto inserted = s_samplerCache.emplace(hash, MakeScope<D3D12Sampler>(&desc.Desc));
 			return *inserted.first->second;
 		}

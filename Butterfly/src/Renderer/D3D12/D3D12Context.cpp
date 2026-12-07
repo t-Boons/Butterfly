@@ -6,22 +6,29 @@ namespace Butterfly
 {
 	GraphicsContext::~GraphicsContext()
 	{
+		BF_CORE_LOG_INFO("Destroying GraphicsContext for window.");
 		FreeContext();
 	}
 
 	GraphicsContext::GraphicsContext(D3D12Device& device, Window& window)
 		: m_device(device), m_hwnd(window.GetHWND()), m_ctxInitialized(false), VSync(false)
 	{
-		BF_PROFILE_EVENT()
+		BF_CORE_LOG_INFO("Initializing GraphicsContext for window.");
 
 		RECT rect;
 		if (!GetClientRect(m_hwnd, &rect))
 		{
 			BF_CORE_LOG_CRITICAL("Can not get width and height from Hwnd");
 		}
+		else
+		{
+			BF_CORE_LOG_INFO("Got window client rect: %dx%d", rect.right - rect.left, rect.bottom - rect.top);
+		}
 
 		Resize(rect.right - rect.left, rect.bottom - rect.top);
 		m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+
+		BF_CORE_LOG_INFO("GraphicsContext initialized for window.");
 	}
 
 	void GraphicsContext::Resize(uint32_t width, uint32_t height)

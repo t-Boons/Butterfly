@@ -98,7 +98,7 @@ namespace Butterfly
 
     D3D12Device::D3D12Device(bool enableDebug)
     {
-		BF_PROFILE_EVENT();
+		BF_CORE_LOG_INFO("Initializing D3D12 Device");
 
         s_instance = this;
 
@@ -139,7 +139,7 @@ namespace Butterfly
 
 			ThrowIfFailed(D3D12CreateDevice(adapter.Get(), D3D_FEATURE_LEVEL_12_0, IID_PPV_ARGS(&m_device)));
 
-			BF_CORE_LOG_INFO("Initialized D3D12");
+			BF_CORE_LOG_INFO("Initialized D3D12 Device");
 			BF_CORE_LOG_INFO("	GPU:  %ls", desc.Description);
 			BF_CORE_LOG_INFO("	VRAM: %i MB", static_cast<int>(desc.DedicatedVideoMemory / (1024 * 1024)));
 			if (enableDebug) BF_CORE_LOG_WARN("	Debug layer enabled.");
@@ -205,7 +205,12 @@ namespace Butterfly
 		ComPtr<ID3DBlob> errorBlob;
 		ThrowIfFailed(D3D12SerializeVersionedRootSignature(&desc, rootSignatureBlob.GetAddressOf(), errorBlob.GetAddressOf()));
 		ThrowIfFailed(m_device->CreateRootSignature(0, rootSignatureBlob->GetBufferPointer(), rootSignatureBlob->GetBufferSize(), IID_PPV_ARGS(&m_bindlessRootSignature)));
-    }
+    
+		m_samplerCache = MakeScope<SamplerCache>();
+		m_shaderCache = MakeScope<ShaderCache>();
+	
+		BF_CORE_LOG_INFO("D3D12 Device initialized");
+	}
 
     ID3D12Device4& D3D12Device::GetDevice()
     {
@@ -235,6 +240,16 @@ namespace Butterfly
 	D3D12DescriptorAllocatorDsv& D3D12Device::GetDescriptorAllocatorDsv() const
 	{
 		return *m_descriptorAllocatorsDsv;
+	}
+
+	D3D12Sampler& D3D12Device::GetOrCreateSampler(const SamplerDesc& desc)
+	{
+		return Get().m_samplerCache->GetOrCreate(desc);
+	}
+
+	Shader* D3D12Device::GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+	{
+		return &Get().m_shaderCache->GetOrCreate(filePath, macros);
 	}
 
 	void D3D12Device::ProcessDeferredDeletion()

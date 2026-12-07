@@ -23,13 +23,13 @@ namespace Butterfly
 
 		uint32_t Width() const { return m_width; }
 		uint32_t Height() const { return m_height; }
-		std::string Name() const { return m_name; }
+		std::string GetName() const { return m_name; }
 		GLFWwindow* GLFWWindow() const { return m_window; }
 		HWND GetHWND() const { return m_hwnd; }
 		float AspectRatio() const { return static_cast<float>(m_width) / static_cast<float>(m_height); }
 		bool OpenFileDialog(std::string& path) const;
 		void SetWindowTitle(const std::string& title);
-		WindowEvents& Events() { return m_events; }
+		WindowEvents& GetEvents() { return m_events; }
 		Input& GetInput() { return *m_input; }
 
 		void Resize(uint32_t width, uint32_t height);

@@ -13,6 +13,7 @@
 #include "D3D12Sampler.hpp"
 #include "D3D12Shader.hpp"
 #include "D3D12ShaderCompiler.hpp"
+#include "D3D12ShaderMacros.hpp"
 #include "D3D12ShaderVariables.hpp"
 #include "D3D12SubresourceRange.hpp"
 #include "D3D12Texture.hpp"

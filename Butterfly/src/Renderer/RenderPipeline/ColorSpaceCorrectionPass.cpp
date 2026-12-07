@@ -35,8 +35,8 @@ namespace Butterfly
 
 				GraphicsPSOInfo pso;
 				pso.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
-				pso.VertexShader = ShaderCache::GetOrCreate("Fullscreen_vert.hlsl");
-				pso.PixelShader = ShaderCache::GetOrCreate("CopyToSRGB_frag.hlsl");
+				pso.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
+				pso.PixelShader = D3D12Device::GetOrCreateShader("CopyToSRGB_frag.hlsl");
 				pso.DepthStencil.EnableDepth = false;
 
 				list.SetGraphicsPSO(pso);

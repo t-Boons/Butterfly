@@ -169,12 +169,18 @@ namespace Butterfly
 
 	LevelManager::LevelManager()
 	{
-		BF_PROFILE_EVENT()
+		BF_CORE_LOG_INFO("Initializing Level Manager");
 
 		ScopePtr<Level> emptyLevel = MakeScope<Level>();
 		emptyLevel->m_name = "Untitled Level";
 		emptyLevel->m_rootEntity = emptyLevel->CreateEntity("Root");
 		SetActiveLevel(std::move(emptyLevel));
+	}
+
+	LevelManager::~LevelManager()
+	{
+		BF_CORE_LOG_INFO("Shutting down Level Manager");
+		m_activeLevel.reset();
 	}
 
 	void LevelManager::SaveCurrentLevel()

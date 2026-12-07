@@ -32,8 +32,8 @@ namespace Butterfly
 				psoInfo.DepthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 				psoInfo.DepthStencil.BlendStates[0].EnableBlending = true;
 				psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
-				psoInfo.VertexShader = ShaderCache::GetOrCreate("DebugLines_vert.hlsl");
-				psoInfo.PixelShader = ShaderCache::GetOrCreate("DebugLines_frag.hlsl");
+				psoInfo.VertexShader = D3D12Device::GetOrCreateShader("DebugLines_vert.hlsl");
+				psoInfo.PixelShader = D3D12Device::GetOrCreateShader("DebugLines_frag.hlsl");
 				list.SetGraphicsPSO(psoInfo);
 
 				ShaderVariableBuilder(list)

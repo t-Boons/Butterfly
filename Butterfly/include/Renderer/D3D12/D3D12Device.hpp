@@ -1,6 +1,7 @@
 #pragma once
 #include "D3D12Common.hpp"
 #include "D3D12Types.hpp"
+#include "D3D12ShaderMacros.hpp"
 
 namespace Butterfly
 {
@@ -22,6 +23,15 @@ namespace Butterfly
 	class StagingTextureBuffer;
 	struct StagingBufferDesc;
 	struct StagingTextureBufferDesc;
+
+	class D3D12Sampler;
+	class SamplerCache;
+	struct SamplerDesc;
+
+	class Shader;
+	class ShaderCache;
+	struct ShaderMacro;
+
 
     class D3D12Device
     {
@@ -47,6 +57,8 @@ namespace Butterfly
         static ScopePtr<StructuredBuffer> CreateStructuredBuffer(const StructuredBufferDesc& desc);
         static ScopePtr<IndexBuffer> CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
 		static ScopePtr<ConstantBuffer> CreateConstantBuffer(uint32_t size, const std::string& resourceTag);
+		static D3D12Sampler& GetOrCreateSampler(const SamplerDesc& desc);
+		static Shader* GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
 
 		static void UploadStagingData(const StagingBufferDesc& desc);
 		static void UploadTextureStagingData(const StagingTextureBufferDesc& desc);
@@ -103,7 +115,8 @@ namespace Butterfly
 
 		ID3D12RootSignature* m_bindlessRootSignature;
 
-		
+		ScopePtr<SamplerCache> m_samplerCache;
+		ScopePtr<ShaderCache> m_shaderCache;
 
 		std::vector<ScopePtr<StagingBuffer>> m_stagingBuffers;
 		std::vector<ScopePtr<StagingTextureBuffer>> m_stagingTextureBuffers;

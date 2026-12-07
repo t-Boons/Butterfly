@@ -1,28 +1,35 @@
 #include "Input/Input.hpp"
+#include "Core/Window.hpp"
 
 namespace Butterfly
 {
-	void Input::Init(Window* window)
+	Input::Input(Window& window)
 	{
+		BF_CORE_LOG_INFO("Initializing Input for Window: %s", window.GetName().c_str());
 
-		m_keyReceiver.Subscribe(window->Events().OnKeyEvent, [this](KeyEvent event)
+		m_keyReceiver.Subscribe(window.GetEvents().OnKeyEvent, [this](KeyEvent event)
 			{
 				UpdateKey(event.Key, event.Pressed);
 			});
 
-		m_mouseReceiver.Subscribe(window->Events().OnMouseEvent, [this](MouseButtonEvent event)
+		m_mouseReceiver.Subscribe(window.GetEvents().OnMouseEvent, [this](MouseButtonEvent event)
 			{
 				UpdateMouseButton(event.Button, event.Pressed);
 			});
 
-		m_scrollReceiver.Subscribe(window->Events().OnScrollEvent, [this](MouseScrollEvent event)
+		m_scrollReceiver.Subscribe(window.GetEvents().OnScrollEvent, [this](MouseScrollEvent event)
 			{
 				UpdateScrollDelta(event.Delta);
 			});
-		m_pointerReceiver.Subscribe(window->Events().OnPointerEvent, [this](MousePointerEvent event)
+		m_pointerReceiver.Subscribe(window.GetEvents().OnPointerEvent, [this](MousePointerEvent event)
 			{
 				UpdatePointer(event.X, event.Y);
 			});
+	}
+
+	Input::~Input()
+	{
+		BF_CORE_LOG_INFO("Destroying Input");
 	}
 
 	void Input::Poll()

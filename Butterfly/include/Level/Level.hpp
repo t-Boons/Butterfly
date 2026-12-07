@@ -89,6 +89,7 @@ namespace Butterfly
 	{
 	public:
 		LevelManager();
+		~LevelManager();
 
 		void Tick();
 

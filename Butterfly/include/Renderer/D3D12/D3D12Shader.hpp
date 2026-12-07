@@ -1,5 +1,6 @@
 #pragma once
 #include "D3D12Common.hpp"
+#include "D3D12ShaderMacros.hpp"
 
 namespace Butterfly
 {
@@ -8,24 +9,6 @@ namespace Butterfly
 		Vertex,
 		Pixel,
 		Compute,
-	};
-
-	struct ShaderMacro
-	{
-		ShaderMacro(const std::string& name, const std::string& value)
-			: Name(name), Value(value)
-		{}
-
-		ShaderMacro(const std::string& name)
-			: Name(name), Value("1")
-		{}
-
-		ShaderMacro()
-			: Name(""), Value("1")
-		{}
-
-		std::string Name;
-		std::string Value;
 	};
 
 	class Shader : private NonCopyable
@@ -52,9 +35,9 @@ namespace Butterfly
 	class ShaderCache
 	{
 	public:
-		static Shader* GetOrCreate(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
+		Shader& GetOrCreate(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
 
 	private:
-		inline static std::unordered_map<uint64_t, ScopePtr<Shader>> m_map;
+		std::unordered_map<uint64_t, ScopePtr<Shader>> m_map;
 	};
 }

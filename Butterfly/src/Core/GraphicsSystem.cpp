@@ -11,6 +11,8 @@ namespace Butterfly
 {
     GraphicsSystem::GraphicsSystem(Window& window)
     {
+        BF_CORE_LOG_INFO("Initializing Graphics System");
+
         bool useDebug = false;
         #ifdef BUTTERFLY_DEBUG
                 useDebug = true;
@@ -24,6 +26,8 @@ namespace Butterfly
 		m_renderer = MakeScope<Renderer>(*m_device, *this);
 
         m_sharedRenderResources = MakeScope<SharedRenderResources>(*m_device);
+
+        BF_CORE_LOG_INFO("Graphics System initialized");
     }
 
     GraphicsSystem::~GraphicsSystem()

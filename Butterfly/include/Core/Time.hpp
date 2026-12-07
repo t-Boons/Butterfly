@@ -8,6 +8,7 @@ namespace Butterfly
 	{
 	public:
 		Time();
+		~Time();
 
 		void Tick();
 		double Elapsed() const { return m_elapsedTime; }

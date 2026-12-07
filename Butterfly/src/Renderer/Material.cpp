@@ -23,7 +23,7 @@ namespace Butterfly
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->ColorTexture);
 				data.ColorTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
-				data.ColorTextureSampler = SamplerCache::GetOrCreate(tex->Sampler).GetViewIndex();
+				data.ColorTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
 			{
@@ -34,7 +34,7 @@ namespace Butterfly
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->NormalTexture);
 				data.NormalTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
-				data.NormalTextureSampler = SamplerCache::GetOrCreate(tex->Sampler).GetViewIndex();
+				data.NormalTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
 			{
@@ -45,7 +45,7 @@ namespace Butterfly
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->MetallicRoughnessTexture);
 				data.MetallicRoughnessTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
-				data.MetallicRoughnessTextureSampler = SamplerCache::GetOrCreate(tex->Sampler).GetViewIndex();
+				data.MetallicRoughnessTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
 			{
@@ -56,7 +56,7 @@ namespace Butterfly
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->EmissionTexture);
 				data.EmissionTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
-				data.EmissionTextureSampler = SamplerCache::GetOrCreate(tex->Sampler).GetViewIndex();
+				data.EmissionTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
 			{
@@ -67,7 +67,7 @@ namespace Butterfly
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->AmbientOcclusionTexture);
 				data.AmbientOcclusionTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
-				data.AmbientOcclusionTextureSampler = SamplerCache::GetOrCreate(tex->Sampler).GetViewIndex();
+				data.AmbientOcclusionTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
 			{
