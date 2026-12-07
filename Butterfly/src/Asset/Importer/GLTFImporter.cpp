@@ -5,7 +5,6 @@
 #include "tinygltf/tiny_gltf.h"
 #include "Core/Application.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
@@ -209,7 +208,7 @@ namespace Butterfly
 		stagingDesc.Data = img.image;
 		stagingDesc.GenerateMips = true;
 		stagingDesc.Destination = outAsset->Texture;
-		StagingTextureBuffer::Upload(D3D12Device::Get(), stagingDesc);
+		D3D12Device::UploadTextureStagingData(stagingDesc);
 
 		outAsset->Sampler = SamplerDesc::LinearWrap();
 

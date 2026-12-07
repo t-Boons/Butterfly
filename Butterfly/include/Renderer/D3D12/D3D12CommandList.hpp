@@ -86,7 +86,7 @@ namespace Butterfly
 		bool IsRootSignatureBound() const { return m_bindlessBound; }
 		
 		ID3D12GraphicsCommandList* List() const { return m_cmdList; }
-		D3D12_COMMAND_LIST_TYPE Type() const { return m_dxType; }
+		D3D12_COMMAND_LIST_TYPE GetType() const { return m_dxType; }
 		
 	private:
 		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);

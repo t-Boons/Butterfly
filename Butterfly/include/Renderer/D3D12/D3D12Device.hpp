@@ -18,6 +18,11 @@ namespace Butterfly
 	class IndexBuffer;
 	class ConstantBuffer;
 
+	class StagingBuffer;
+	class StagingTextureBuffer;
+	struct StagingBufferDesc;
+	struct StagingTextureBufferDesc;
+
     class D3D12Device
     {
     public:
@@ -32,9 +37,9 @@ namespace Butterfly
 		D3D12DescriptorAllocatorSampler& GetDescriptorAllocatorSampler() const;
 		D3D12DescriptorAllocatorRtv& GetDescriptorAllocatorRtv() const;
 		D3D12DescriptorAllocatorDsv& GetDescriptorAllocatorDsv() const;
-
+		
 		ID3D12RootSignature* GetBindlessRootSignature() const { return m_bindlessRootSignature; }
-
+		
         static D3D12Device& Get();
 
         static ScopePtr<Texture> CreateTexture(const TextureDesc& desc);
@@ -42,6 +47,11 @@ namespace Butterfly
         static ScopePtr<StructuredBuffer> CreateStructuredBuffer(const StructuredBufferDesc& desc);
         static ScopePtr<IndexBuffer> CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
 		static ScopePtr<ConstantBuffer> CreateConstantBuffer(uint32_t size, const std::string& resourceTag);
+
+		static void UploadStagingData(const StagingBufferDesc& desc);
+		static void UploadTextureStagingData(const StagingTextureBufferDesc& desc);
+
+		static void UploadStagingBuffers(D3D12CommandList& commandList);
 
 		template <typename T>
 		void DeferRelease(T &&object)
@@ -92,5 +102,10 @@ namespace Butterfly
 		D3D12DescriptorAllocatorSampler*	m_descriptorAllocatorsSampler;
 
 		ID3D12RootSignature* m_bindlessRootSignature;
+
+		
+
+		std::vector<ScopePtr<StagingBuffer>> m_stagingBuffers;
+		std::vector<ScopePtr<StagingTextureBuffer>> m_stagingTextureBuffers;
     };
 }

@@ -1,4 +1,4 @@
-#include "Renderer/StagingBuffer.hpp"
+#include "Renderer/D3D12/D3D12StagingBuffer.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
 
 namespace Butterfly
@@ -34,12 +34,6 @@ namespace Butterfly
         m_resource->Unmap();
     }
 
-    void StagingTextureBuffer::Upload(D3D12Device& device, const StagingTextureBufferDesc& desc)
-    {
-        ScopePtr<StagingTextureBuffer> stagingBuffer = ScopePtr<StagingTextureBuffer>(new StagingTextureBuffer(device, desc));
-        m_stagingTextureBuffers.push({std::move(stagingBuffer)});
-    }
-
     D3D12Resource& StagingTextureBuffer::Resource()
     {
         return *m_resource;
@@ -65,11 +59,5 @@ namespace Butterfly
                 .SetName("Staging Buffer"));
 
         m_buffer->Write(desc.Data.data(), desc.Destination->NumBytes(), 0);
-    }
-
-    void StagingBuffer::Upload(D3D12Device& device, const StagingBufferDesc& desc)
-    {
-        ScopePtr<StagingBuffer> stagingBuffer = ScopePtr<StagingBuffer>(new StagingBuffer(device, desc));
-        m_stagingBuffers.push({std::move(stagingBuffer)});
     }
 }

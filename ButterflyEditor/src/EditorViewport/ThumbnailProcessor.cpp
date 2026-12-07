@@ -1,7 +1,6 @@
 #include "EditorViewport/ThumbnailProcessor.hpp"
 #include "Renderer/Renderer.hpp"
 #include "Core/Application.hpp"
-#include "Renderer/StagingBuffer.hpp"
 
 namespace Butterfly
 {
@@ -26,7 +25,7 @@ namespace Butterfly
 		stagingDesc.Destination = m_gpuTexture;
 		stagingDesc.GenerateMips = false;
 
-		StagingTextureBuffer::Upload(D3D12Device::Get(), stagingDesc);
+		D3D12Device::UploadTextureStagingData(stagingDesc);
 	}
 
 	ImTextureID Thumbnail::GetImGUITextureID()

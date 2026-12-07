@@ -18,3 +18,4 @@
 #include "D3D12Texture.hpp"
 #include "D3D12Types.hpp"
 #include "D3D12View.hpp"
+#include "D3D12StagingBuffer.hpp"

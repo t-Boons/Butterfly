@@ -1,6 +1,5 @@
 #include "Renderer/SharedRenderResources.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
-#include "Renderer/StagingBuffer.hpp"
 #include "Renderer/Renderer.hpp"
 #include "Core/GraphicsSystem.hpp"
 #include "Core/FileSystem.hpp"
@@ -36,7 +35,7 @@ namespace Butterfly
 		stagingDesc.Data = pixels;
 		stagingDesc.GenerateMips = false;
 		stagingDesc.Destination = m_brdfLUT;
-		StagingTextureBuffer::Upload(device, stagingDesc);
+		D3D12Device::UploadTextureStagingData(stagingDesc);
     }
 
     SharedRenderResources::~SharedRenderResources()

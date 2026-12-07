@@ -69,6 +69,33 @@ namespace Butterfly
 		return ScopePtr<ConstantBuffer>(new ConstantBuffer(Get(), size, resourceTag));
 	}
 
+	void D3D12Device::UploadStagingData(const StagingBufferDesc& desc)
+	{
+		ScopePtr<StagingBuffer> stagingBuffer = ScopePtr<StagingBuffer>(new StagingBuffer(Get(), desc));
+		Get().m_stagingBuffers.push_back(std::move(stagingBuffer));
+	}
+
+	void D3D12Device::UploadTextureStagingData(const StagingTextureBufferDesc& desc)
+	{
+		ScopePtr<StagingTextureBuffer> stagingBuffer = ScopePtr<StagingTextureBuffer>(new StagingTextureBuffer(Get(), desc));
+		Get().m_stagingTextureBuffers.push_back(std::move(stagingBuffer));
+	}
+
+	void D3D12Device::UploadStagingBuffers(D3D12CommandList& commandList)
+	{
+		for(auto& stagingBuffer : Get().m_stagingBuffers)
+		{
+			GraphicsCommands::CopyStagingBuffer(commandList, *stagingBuffer);
+		}
+		Get().m_stagingBuffers.clear();
+
+		for(auto& stagingBuffer : Get().m_stagingTextureBuffers)
+		{
+			GraphicsCommands::CopyStagingTexture(commandList, *stagingBuffer);
+		}
+		Get().m_stagingTextureBuffers.clear();
+	}
+
     D3D12Device::D3D12Device(bool enableDebug)
     {
 		BF_PROFILE_EVENT();

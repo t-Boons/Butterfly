@@ -13,8 +13,6 @@
 #include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/DebugRenderer.hpp"
 
-#include "Renderer/StagingBuffer.hpp"
-
 #include "Core/GraphicsSystem.hpp"
 
 #include "Renderer/RenderPipeline/SkyboxPass.hpp"
@@ -335,19 +333,7 @@ namespace Butterfly
 		cmdList.Reset();
 		m_isRecording = true;
 
-		while(!StagingBuffer::m_stagingBuffers.empty())
-		{
-			const auto& staging = StagingBuffer::m_stagingBuffers.front();
-			GraphicsCommands::CopyStagingBuffer(cmdList, *staging);
-			StagingBuffer::m_stagingBuffers.pop();
-		}
-
-		while(!StagingTextureBuffer::m_stagingTextureBuffers.empty())
-		{
-			const auto& stagingTexture= StagingTextureBuffer::m_stagingTextureBuffers.front();
-			GraphicsCommands::CopyStagingTexture(cmdList, *stagingTexture);
-			StagingTextureBuffer::m_stagingTextureBuffers.pop();
-		}
+		m_device.UploadStagingBuffers(cmdList);
 
 		// Update all scenes and viewports for the current frame.
 		for (auto &[scene, data] : m_sceneData)

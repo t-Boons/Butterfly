@@ -1,4 +1,5 @@
 add_subdirectory(lib/d3dx12)
+add_subdirectory(lib/DirectXTex)
 add_subdirectory(lib/dxc)
 add_subdirectory(lib/entt)
 add_subdirectory(lib/GLFW)
@@ -57,6 +58,8 @@ add_library(Butterfly STATIC
     src/Renderer/D3D12/D3D12Shader.cpp
     src/Renderer/D3D12/D3D12ShaderVariables.cpp
     src/Renderer/D3D12/D3D12View.cpp
+    src/Renderer/D3D12/D3D12Device.cpp
+    src/Renderer/D3D12/D3D12StagingBuffer.cpp
     src/Renderer/SharedRenderResources.cpp
     src/Renderer/Camera.cpp
     src/Renderer/Material.cpp
@@ -64,8 +67,6 @@ add_library(Butterfly STATIC
     src/Renderer/View.cpp
     src/Renderer/Scene.cpp
     src/Renderer/DebugRenderer.cpp
-    src/Renderer/StagingBuffer.cpp
-    src/Renderer/D3D12/D3D12Device.cpp
 
     src/Renderer/RenderPipeline/ForwardRenderPass.cpp
     src/Renderer/RenderPipeline/SkyboxPass.cpp
@@ -98,6 +99,6 @@ target_link_libraries(Butterfly
         tinyobj
         yaml-cpp
         imguizmo
-    PRIVATE
+        DirectXTex
         d3d12
         dxgi)
