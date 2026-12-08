@@ -162,10 +162,9 @@ namespace Butterfly
 			TextureDesc desc;
 			desc.Width = viewportSize.x;
 			desc.Height = viewportSize.y;
-			desc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+			desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 			data.ColorTarget = D3D12Device::CreateTexture(desc);
-
 
 			desc.Format = DXGI_FORMAT_D32_FLOAT;
 			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;

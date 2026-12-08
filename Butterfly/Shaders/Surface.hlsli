@@ -10,7 +10,8 @@ struct Surface
     float  Roughness;  
     float3 Normal;          
     float3 ViewDir;       
-    float3 WorldPos;       
+    float3 WorldPos;
+    float WorldDepth;    
     float3 F0;         
     float3 Emissive;
     float NoV;
@@ -23,7 +24,7 @@ struct Surface
     float3 Reflection()                 { return reflect(-ViewDir, Normal); }
 };
 
-inline Surface GetSurface(MaterialData material, float3 worldPos, float3 normal, float4 tangent, float2 uv, float3 cameraPosition)
+inline Surface GetSurface(MaterialData material, float3 worldPos, float worldDepth,float3 normal, float4 tangent, float2 uv, float3 cameraPosition)
 {
     Surface surface;
     surface.Albedo = EvaluateAlbedo(material, uv);
@@ -35,6 +36,7 @@ inline Surface GetSurface(MaterialData material, float3 worldPos, float3 normal,
     surface.Emissive = EvaluateEmissive(material, uv);
     surface.NoV = max(dot(surface.Normal, surface.ViewDir), 1e-4);
     surface.AlphaRoughness = surface.Roughness * surface.Roughness;
+    surface.WorldDepth = worldDepth;
     return surface;
 }
 

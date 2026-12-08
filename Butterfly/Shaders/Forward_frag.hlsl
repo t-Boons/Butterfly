@@ -7,6 +7,8 @@
 #include "Camera.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
+#include "Ibl.hlsli"
+#include "PunctualLight.hlsli"
 
 struct BufferIndices
 {
@@ -34,18 +36,9 @@ struct BufferIndices
         return SamplerDescriptorHeap[blockerSamplerIndex];
     }
 
-    float4 SampleIrradianceTexture(float3 dir)
+    SamplerState GetLinearClampSmp()
     {
-        TextureCube<float4> irradianceTexture = ResourceDescriptorHeap[irradianceTextureIndex];
-        SamplerState linearClamp = SamplerDescriptorHeap[sdfSamplerIndex];
-        return irradianceTexture.Sample(linearClamp, dir);
-    }
-
-    float4 SampleSkyboxTexture(float3 dir)
-    {
-        TextureCube<float4> skyboxTexture = ResourceDescriptorHeap[skyboxTextureIndex];
-        SamplerState linearClamp = SamplerDescriptorHeap[sdfSamplerIndex];
-        return skyboxTexture.Sample(linearClamp, dir);
+        return SamplerDescriptorHeap[sdfSamplerIndex];
     }
 
     TextureCube<float4> GetPrefilterTexture()
@@ -53,18 +46,19 @@ struct BufferIndices
         return ResourceDescriptorHeap[prefilterTextureIndex];
     }
 
-    float4 SamplePrefilterTexture(float3 dir, float mipLevel)
+    TextureCube<float4> GetIrradianceTexture()
     {
-        TextureCube<float4> prefilterTexture = ResourceDescriptorHeap[prefilterTextureIndex];
-        SamplerState linearClamp = SamplerDescriptorHeap[sdfSamplerIndex];
-        return prefilterTexture.SampleLevel(linearClamp, dir, mipLevel);
+        return ResourceDescriptorHeap[irradianceTextureIndex];
     }
 
-    float2 SampleBrdfLUTTexture(float2 uv)
+    TextureCube<float4> GetSkyboxTexture()
     {
-        Texture2D<float2> brdfLUTTexture = ResourceDescriptorHeap[brdfLUTTextureIndex];
-        SamplerState linearClamp = SamplerDescriptorHeap[sdfSamplerIndex];
-        return brdfLUTTexture.Sample(linearClamp, uv);
+        return ResourceDescriptorHeap[skyboxTextureIndex];
+    }
+
+    Texture2D<float2> GetBrdfLUTTexture()
+    {
+        return ResourceDescriptorHeap[brdfLUTTextureIndex];
     }
 };
 
@@ -79,170 +73,6 @@ struct V2P
     float2 texCoord : TEXCOORD0;
 };
 
-float3 EvaluteLight(Surface surface, Light light, float worldDepth, FrameData frameData, int i)
-{
-    if (light.Type == 0) // Directional Light
-    {
-        LightSample ls = MakeLightSample(surface, normalize(-light.Direction));
-
-        float3 brdf = EvaluateBRDF(surface, ls);
-        if (ls.NoL <= 0.0)
-        {
-            return float3(0.0, 0.0, 0.0);
-        }
-
-
-        float shadow = 1.0;
-
-#ifdef USE_PCSS_SHADOWS
-        ShadowMap shadowMap = frameData.GetShadowMap(i);
-        if (shadowMap.HasShadowMap())
-        {
-            Texture2DArray<float> shadowMapTexture = shadowMap.ShadowMapTextureArray();
-
-            uint cascadeIndex = 0;
-            for (uint i = 0; i < MAX_CASCADES; ++i)
-            {
-                if (worldDepth <= shadowMap.CascadeSplits[i])
-                {
-                    cascadeIndex = i;
-                    break;
-                }
-                cascadeIndex = i;
-            }
-
-            float4x4 lightVP = shadowMap.LightViewProjections[cascadeIndex];
-            float4 lightClip = mul(lightVP, float4(surface.WorldPos, 1.0));
-            float3 lightNDC = lightClip.xyz / lightClip.w;
-            float2 uv = float2(lightNDC.x * 0.5 + 0.5, -lightNDC.y * 0.5 + 0.5);
-
-            if (!(any(uv < 0.0) || any(uv > 1.0) || lightNDC.z < 0.0 || lightNDC.z > 1.0))
-            {
-                float bias = 0.0005f + 0.01f * (1.0f - ls.NoL);
-                float3 projectedPos = float3(uv, lightNDC.z - bias);
-
-                shadow = PCSS_Shadow(shadowMapTexture, cascadeIndex, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp(), projectedPos, PCSS_LIGHT_SIZE, surface.WorldPos.xy);
-            }
-        }
-#endif
-
-        return brdf * light.Color * shadow;
-    }
-
-    float distance = length(light.Position - surface.WorldPos);
-    if (distance >= light.Range)
-    {
-        return float3(0.0, 0.0, 0.0);
-    }
-
-    float3 lightDir = normalize(light.Position - surface.WorldPos);
-    float inverseSquare = 1.0 / max(distance * distance, EPSILON);
-    float rangeFade = 1.0 - saturate(distance / light.Range);
-    rangeFade *= rangeFade;
-    float distanceAttenuation = inverseSquare * rangeFade;
-
-    if (light.Type == 1) // Point Light
-    {
-        if (distanceAttenuation <= 0.0)
-        {
-            return float3(0.0, 0.0, 0.0);
-        }
-
-        LightSample ls = MakeLightSample(surface, lightDir);
-
-        float3 brdf = EvaluateBRDF(surface, ls);
-        if (ls.NoL <= 0.0)
-        {
-            return float3(0.0, 0.0, 0.0);
-        }
-
-
-        float shadow = 1.0f;
-#ifdef USE_PCSS_SHADOWS
-        ShadowMap shadowMap = frameData.GetShadowMap(i);
-        if (shadowMap.HasShadowMap())
-        {
-            TextureCube<float> shadowMapTexture = shadowMap.ShadowMapTextureCube();
-
-            float3 direction = surface.WorldPos - light.Position;
-            float3 absDirection = abs(direction);
-            uint faceIndex;
-            if (absDirection.x >= absDirection.y && absDirection.x >= absDirection.z)
-                faceIndex = direction.x >= 0.0f ? 0 : 1;
-            else if (absDirection.y >= absDirection.x && absDirection.y >= absDirection.z)
-                faceIndex = direction.y >= 0.0f ? 2 : 3;
-            else
-                faceIndex = direction.z >= 0.0f ? 4 : 5;
-
-            float bias = 0.0008f + 0.01f * (1.0f - ls.NoL);
-            float4 lightClip = mul(shadowMap.LightViewProjections[faceIndex], float4(surface.WorldPos, 1.0));
-            float receiverDepth = lightClip.z / lightClip.w - bias;
-
-            shadow = PCSS_Shadow(shadowMapTexture, direction, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp(), receiverDepth, PCSS_LIGHT_SIZE, surface.WorldPos.xy);
-
-            if (shadow <= 0.0)
-            {
-                return float3(0.0, 0.0, 0.0);
-            }
-        }
-#endif
-
-        return brdf * distanceAttenuation * light.Color * shadow;
-    }
-
-    if (light.Type == 2) // Spot light
-    {
-        float cone = smoothstep(light.OuterConeAngleCos, light.InnerConeAngleCos, dot(-lightDir, normalize(light.Direction)));
-        float attenuation = distanceAttenuation * cone;
-
-        if (attenuation <= 0.0)
-        {
-            return float3(0.0, 0.0, 0.0);
-        }
-
-        LightSample ls = MakeLightSample(surface, lightDir);
-
-        float3 brdf = EvaluateBRDF(surface, ls);
-        if (ls.NoL <= 0.0)
-        {
-            return float3(0.0, 0.0, 0.0);
-        }
-
-
-        float shadow = 1.0f;
-
-#ifdef USE_PCSS_SHADOWS
-        ShadowMap shadowMap = frameData.GetShadowMap(i);
-        if (shadowMap.HasShadowMap())
-        {
-            Texture2D<float> shadowMapTexture = shadowMap.ShadowMapTexture2D();
-            float bias = 0.0008f + 0.01f * (1.0f - ls.NoL);
-
-            float4x4 lightVP = shadowMap.LightViewProjections[0];
-            float4 lightClip = mul(lightVP, float4(surface.WorldPos, 1.0));
-            float3 lightNDC = lightClip.xyz / lightClip.w;
-            float2 uv = float2(lightNDC.x * 0.5 + 0.5, -lightNDC.y * 0.5 + 0.5);
-
-            if (!(any(uv < 0.0) || any(uv > 1.0) || lightNDC.z < 0.0 || lightNDC.z > 1.0))
-            {
-                float3 projectedPos = float3(uv, lightNDC.z - bias);
-
-                shadow = PCSS_Shadow(shadowMapTexture, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp(), projectedPos, PCSS_LIGHT_SIZE, surface.WorldPos.xy);
-
-                if (shadow <= 0.0)
-                {
-                    return float3(0.0, 0.0, 0.0);
-                }
-            }
-        }
-#endif
-
-        return brdf * attenuation * light.Color * shadow;
-    }
-
-    return float3(0.0, 0.0, 0.0);
-}
-
 float4 main(V2P pixelInput) : SV_TARGET0
 {
     ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[resources.frameDataIndex];
@@ -250,43 +80,59 @@ float4 main(V2P pixelInput) : SV_TARGET0
     MaterialData material = frameData.GetMaterial(resources.materialIndex);
     CameraData uniforms = frameData.GetCameraData();
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, uniforms.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, uniforms.Position);
 
-    float3 F = F_SchlickRoughness(surface.F0, surface.NoV, surface.Roughness);
-    float3 kD = (1.0 - F) * (1.0 - surface.Metallic);
-
-    float3 lighting = float3(0.05, 0.05, 0.07);
-
+    float3 lighting;
     if(resources.irradianceTextureIndex >= 0)
     {
-        float3 irradiance = resources.SampleIrradianceTexture(surface.Normal).rgb;
-        float3 diffuse = kD * irradiance * surface.Albedo.rgb;
-
-        uint pw, ph, mipCount;
-        resources.GetPrefilterTexture().GetDimensions(0, pw, ph, mipCount);
-
-        float3 viewDIr = normalize(uniforms.Position - pixelInput.fragPos);
-        float3 reflected = reflect(-viewDIr, surface.Normal);
-
-        float3 prefiltered = resources.SamplePrefilterTexture(reflected, surface.Roughness * (mipCount - 1)).rgb;
-        float2 brdf = resources.SampleBrdfLUTTexture(float2(surface.NoV, surface.Roughness)).rg;
-        float3 specular = prefiltered * (F * brdf.x + brdf.y);
-
-        lighting = diffuse + specular;
+        lighting = EvaluateIBL(surface,
+                    resources.GetIrradianceTexture(),
+                    resources.GetPrefilterTexture(),
+                    resources.GetBrdfLUTTexture(),
+                    resources.GetLinearClampSmp());
     }
     else
     {
-        lighting *= (surface.Albedo.rgb * kD);
+        lighting = EvaluateAmbientLight(surface, float3(0.05, 0.05, 0.07));
     }
 
-    SamplerComparisonState pcssShadowSmp = SamplerDescriptorHeap[resources.pcssShadowSamplerIndex];
-    SamplerState blockerSmp = SamplerDescriptorHeap[resources.blockerSamplerIndex];
-    float worldDepth = pixelInput.position.w;
+#ifdef USE_PCSS_SHADOWS
+    SamplerComparisonState pcssShadowSmp = resources.GetPCSSShadowSmp();
+    SamplerState blockerSmp = resources.GetBlockerSmp();
+#endif
 
     for (int i = 0; i < frameData.GetNumLights(); i++)
     {
         Light light = frameData.GetLight(i);
-        lighting += EvaluteLight(surface, light, worldDepth, frameData, i);
+        if (light.Type == 0) // Directional light
+        {
+            ShadowMap shadowMap = frameData.GetShadowMap(i);
+            if (shadowMap.HasShadowMap())
+                lighting += EvaluateDirectionalLight_PCSS(surface, shadowMap, light.Color, light.Direction, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp());
+            else
+                lighting += EvaluateDirectionalLight(surface, light.Color, light.Direction);
+            continue;
+        }
+
+        if (light.Type != 1 && light.Type != 2)
+            continue;
+
+#ifdef USE_PCSS_SHADOWS
+        ShadowMap shadowMap = frameData.GetShadowMap(i);
+        if (shadowMap.HasShadowMap())
+        {
+            if (light.Type == 1)
+                lighting += EvaluatePointLight_PCSS(surface, light, shadowMap, blockerSmp, pcssShadowSmp);
+            else
+                lighting += EvaluateSpotLight_PCSS(surface, light, shadowMap, blockerSmp, pcssShadowSmp);
+            continue;
+        }
+#endif
+
+        if (light.Type == 1)
+            lighting += EvaluatePointLight(surface, light);
+        else
+            lighting += EvaluateSpotLight(surface, light);
     }
 
     float3 fragColor = lighting.xyz + surface.Emissive * material.EmissiveColor.rgb;
@@ -348,5 +194,33 @@ float4 main(V2P pixelInput) : SV_TARGET0
     }
 #endif
 
+#ifdef OUTPUT_ALBEDO
+    return float4(surface.Albedo.rgb, surface.Albedo.w);
+#endif
+#ifdef OUTPUT_NORMAL
+    return float4(surface.Normal * 0.5 + 0.5, 1.0);
+#endif
+#ifdef OUTPUT_DEPTH
+    return float4(pixelInput.fragPos.z, pixelInput.fragPos.z, pixelInput.fragPos.z, 1.0);
+#endif
+#ifdef OUTPUT_TANGENT
+    return float4(normalize(pixelInput.tangent) * 0.5 + 0.5, 1.0);
+#endif
+#ifdef OUTPUT_EMISSION
+    return float4(surface.Emission.rgb, surface.Emission.w);
+#endif
+#ifdef OUTPUT_ROUGHNESS
+    return float4(surface.Roughness, surface.Roughness, surface.Roughness, 1.0);
+#endif
+#ifdef OUTPUT_METALLIC
+    return float4(surface.Metallic, surface.Metallic, surface.Metallic, 1.0);
+#endif
+#ifdef OUTPUT_UV
+    return float4(surface.UV, 0.0, 1.0);
+#endif
+#ifdef OUTPUT_LIT
     return float4(fragColor, surface.Albedo.w);
+#endif
+
+    return float4(0.0, 0.0, 0.0, 1.0);
 }

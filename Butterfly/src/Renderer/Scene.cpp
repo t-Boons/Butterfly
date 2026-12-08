@@ -83,6 +83,7 @@ namespace Butterfly
             builder.AddLight(light);
         }
 
+        bool hasSkybox = false;
         for (const auto &[entity, skybox, transform] : Application::Get().GetLevel().GetEntityRegistry().view<SkyboxComponent, TransformComponent>().each())
         {
             EnviromentObject env{};
@@ -101,7 +102,15 @@ namespace Butterfly
             env.Faces = skybox.GetTextureHandlesCubemap();
 
             builder.SetEnviroment(env);
+            hasSkybox = true;
             break;
+        }
+
+        if (!hasSkybox)
+        {
+            EnviromentObject env{};
+            env.Type = EnviromentObject::Source::None;
+            builder.SetEnviroment(env);
         }
 
         for (const auto &[entity, reflectionProbe, transform] : Application::Get().GetLevel().GetEntityRegistry().view<ReflectionProbeComponent, TransformComponent>().each())

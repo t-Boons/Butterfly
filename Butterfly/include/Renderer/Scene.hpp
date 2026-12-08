@@ -55,7 +55,7 @@ namespace Butterfly
 		std::vector<LightObject> Lights;
         std::vector<ReflectionProbeObject> ReflectionProbes;
 		std::vector<DebugRenderer::DebugLine> DebugLines;
-        EnviromentObject EnviromentSource;
+        EnviromentObject EnviromentSource{};
         bool IsEnviromentDirty = false;
         
         struct EnviromentMap

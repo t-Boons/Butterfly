@@ -11,17 +11,24 @@ namespace Butterfly
 {
 	void SkyboxCreationPass::AddPass(SceneData& sceneData, D3D12CommandList &list)
 	{
-		bool shouldLoadSkybox = false;
-		if (sceneData.IsEnviromentDirty && sceneData.EnviromentSource.Type != EnviromentObject::Source::None)
+		if(!sceneData.IsEnviromentDirty)
 		{
-			uint32_t width = 0, height = 0;
+			return;
+		}
 
+		if(sceneData.EnviromentSource.Type == EnviromentObject::Source::None)
+		{
+			sceneData.Enviroment = {};
+		}
+		else
+		{
 			if (sceneData.EnviromentSource.Type == EnviromentObject::Source::Cubemap)
 			{
 				std::array<Texture*, 6> textures{};
+				uint32_t width = 0, height = 0;
 				for (uint32_t i = 0; i < 6; ++i)
 				{
-					TextureAsset* asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.Faces[i]);
+					TextureAsset *asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.Faces[i]);
 					if (asset)
 					{
 						if (asset->Texture)
@@ -41,8 +48,6 @@ namespace Butterfly
 					return;
 				};
 
-				shouldLoadSkybox = true;
-
 				TextureDesc desc;
 				desc.Width = width;
 				desc.Height = height;
@@ -57,7 +62,7 @@ namespace Butterfly
 
 				for (uint32_t i = 0; i < 6; ++i)
 				{
-					if(!textures[i])
+					if (!textures[i])
 					{
 						continue;
 					}
@@ -65,15 +70,13 @@ namespace Butterfly
 				}
 			}
 
-			if(sceneData.EnviromentSource.Type == EnviromentObject::Source::HDRI)
+			if (sceneData.EnviromentSource.Type == EnviromentObject::Source::HDRI)
 			{
 				TextureAsset *asset = Application::Get().GetAssetManager().Resolve<TextureAsset>(sceneData.EnviromentSource.HDRI);
 				if (!asset || !asset->Texture)
 				{
 					return;
 				}
-
-				shouldLoadSkybox = true;
 
 				const uint32_t cubemapSize = asset->Texture->Height();
 				TextureDesc desc;
@@ -89,43 +92,40 @@ namespace Butterfly
 				GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
 			}
 
-			if (shouldLoadSkybox)
+			for (uint32_t i = 0; i < 6; ++i)
 			{
-				for (uint32_t i = 0; i < 6; ++i)
-				{
-					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
-				}
-
-				TextureDesc irradianceDesc;
-				irradianceDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
-				irradianceDesc.Dimension = TextureDimension::Texture2D;
-				irradianceDesc.Width = 32;
-				irradianceDesc.Height = 32;
-				irradianceDesc.ArraySize = 6;
-				irradianceDesc.NumMips = 1;
-				irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-				irradianceDesc.DebugName = "SkyboxIrradiance";
-				sceneData.Enviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
-
-				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
-
-				TextureDesc prefilterDesc;
-				prefilterDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
-				prefilterDesc.Dimension = TextureDimension::Texture2D;
-				prefilterDesc.Width = 256;
-				prefilterDesc.Height = 256;
-				prefilterDesc.ArraySize = 6;
-				prefilterDesc.NumMips = 6;
-				prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
-				prefilterDesc.DebugName = "SkyboxPrefilter";
-				sceneData.Enviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
-
-				GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
+				GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
 			}
+
+			TextureDesc irradianceDesc;
+			irradianceDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+			irradianceDesc.Dimension = TextureDimension::Texture2D;
+			irradianceDesc.Width = 32;
+			irradianceDesc.Height = 32;
+			irradianceDesc.ArraySize = 6;
+			irradianceDesc.NumMips = 1;
+			irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+			irradianceDesc.DebugName = "SkyboxIrradiance";
+			sceneData.Enviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
+
+			GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
+
+			TextureDesc prefilterDesc;
+			prefilterDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+			prefilterDesc.Dimension = TextureDimension::Texture2D;
+			prefilterDesc.Width = 256;
+			prefilterDesc.Height = 256;
+			prefilterDesc.ArraySize = 6;
+			prefilterDesc.NumMips = 6;
+			prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+			prefilterDesc.DebugName = "SkyboxPrefilter";
+			sceneData.Enviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
+
+			GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
 		}
 	}
 
-	void SkyboxPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
+	void SkyboxPass::AddPass(GraphBuilder &builder, const SceneData &sceneData, const ViewData &viewData)
 	{
 		if (!sceneData.Enviroment.Sky.get())
 		{

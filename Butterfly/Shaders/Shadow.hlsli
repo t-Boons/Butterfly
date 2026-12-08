@@ -3,8 +3,8 @@
 
 #define POISSON_SAMPLE_COUNT 16 
 #define PCSS_BLOCKER_SEARCH 0.075
-#define PCSS_LIGHT_SIZE 0.06
-#define PCSS_MIN_PENUMBRA_SIZE 0.00075
+#define PCSS_LIGHT_SIZE 0.05
+#define PCSS_MIN_PENUMBRA_SIZE 0.00055
 
 struct ShadowMap
 {
@@ -145,21 +145,20 @@ inline float PCSS_Shadow(Texture2DArray<float> map, int slice, SamplerState bloc
     }
 }
 
-inline float PCSS_CSM_Shadow(float3 worldPosition, float3 worldNormal, float3 lightDirection, float cameraDepth, float cascadeSplits[MAX_CASCADES], float cascadeTexelSizes[MAX_CASCADES], float4x4 LightViewProjections[CUBEMAP_SLICES], Texture2DArray<float> shadowMaps, SamplerState blockerSampler, SamplerComparisonState pcssSmp, float resolution, float2 rotationSeed)
+inline float PCSS_CSM_Shadow(ShadowMap shadowMap, float3 worldPosition, float cameraDepth, float depthBias,
+                             SamplerState blockerSampler, SamplerComparisonState pcssSmp)
 {
     uint cascadeIndex = 0;
     for (uint i = 0; i < MAX_CASCADES; ++i)
     {
-        if (cameraDepth <= cascadeSplits[i])
+        if (cameraDepth <= shadowMap.CascadeSplits[i])
         {
             cascadeIndex = i;
             break;
         }
         cascadeIndex = i;
     }
-    float NoL = saturate(dot(normalize(worldNormal), normalize(lightDirection)));
-
-    float4x4 lightVP = LightViewProjections[cascadeIndex];
+    float4x4 lightVP = shadowMap.LightViewProjections[cascadeIndex];
     float4 lightClip = mul(lightVP, float4(worldPosition, 1.0));
     float3 lightNDC = lightClip.xyz / lightClip.w;
     float2 uv = float2(lightNDC.x * 0.5 + 0.5, -lightNDC.y * 0.5 + 0.5);
@@ -170,9 +169,10 @@ inline float PCSS_CSM_Shadow(float3 worldPosition, float3 worldNormal, float3 li
         return 1.0;
     }
     
-    float3 projectedPos = float3(uv, lightNDC.z - 0.008);
+    float3 projectedPos = float3(uv, lightNDC.z - depthBias);
 
-    return PCSS_Shadow(shadowMaps, cascadeIndex, blockerSampler, pcssSmp, projectedPos, PCSS_LIGHT_SIZE, rotationSeed);
+    return PCSS_Shadow(shadowMap.ShadowMapTextureArray(), cascadeIndex, blockerSampler, pcssSmp,
+                       projectedPos, PCSS_LIGHT_SIZE, worldPosition.xy);
 }
 
 

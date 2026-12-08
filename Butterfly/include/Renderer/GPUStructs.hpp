@@ -74,6 +74,13 @@ namespace Butterfly
 			glm::vec3 Position;
 			glm::vec4 Color;
 		};
+
+		struct ReflectionProbe
+		{
+			std::array<int, 6> ProbeProjections;
+			glm::vec3 Min;
+			glm::vec3 Max;
+		};
 	}
 
     struct MeshObject

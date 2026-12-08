@@ -2,7 +2,6 @@
 #include "Renderer/Renderer.hpp"
 
 #include "Renderer/SharedRenderResources.hpp"
-#include "Renderer/RenderPipeline/SkyboxPass.hpp"
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
 
@@ -16,21 +15,8 @@ namespace Butterfly
 		struct ForwardRenderer {};
 		ForwardRenderer* params = builder.AllocParameters<ForwardRenderer>();
 
-		int skyboxTextureViewIndex = -1;
-		int irradianceTextureViewIndex = -1;
-		int prefilterTextureViewIndex = -1;
-		if (SkyboxPassParams* skyboxParams = builder.GetPassData<ForwardRenderer, SkyboxPassParams>())
-		{
-			if (skyboxParams->SkyboxTexture)
-			{
-				skyboxTextureViewIndex = skyboxParams->SkyboxTexture->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
-				irradianceTextureViewIndex = skyboxParams->IrradianceTexture->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
-				prefilterTextureViewIndex = skyboxParams->PrefilterTexture->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
-			}
-		}
-
 		builder.AddPass<ForwardRenderer>("Forward Model",
-			[&viewData, &sceneData, skyboxTextureViewIndex, irradianceTextureViewIndex, prefilterTextureViewIndex](const ForwardRenderer& params, D3D12CommandList& list)
+			[&viewData, &sceneData](const ForwardRenderer& params, D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 
@@ -48,7 +34,7 @@ namespace Butterfly
 				psoInfo.DepthStencil.EnableDepth = true;
 				psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
 				psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Forward_vert.hlsl");
-				psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Forward_frag.hlsl", {{"USE_PCSS_SHADOWS"}});
+				psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Forward_frag.hlsl", {{"USE_PCSS_SHADOWS"}, {"OUTPUT_LIT"}});
 
 				list.SetGraphicsPSO(psoInfo);
 
@@ -82,9 +68,9 @@ namespace Butterfly
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
 
-					.Add(skyboxTextureViewIndex)
-					.Add(irradianceTextureViewIndex)
-					.Add(prefilterTextureViewIndex)
+					.Add(sceneData.Enviroment.Sky ? sceneData.Enviroment.Sky->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.Enviroment.Irradiance ? sceneData.Enviroment.Irradiance->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.Enviroment.Prefilter ? sceneData.Enviroment.Prefilter->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
 					.Add(SharedRenderResources::Get().GetBRDFLUT().SRV(SRVTextureViewInfo::Texture2D()))
 
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
