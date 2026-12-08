@@ -22,6 +22,7 @@ namespace Butterfly
         void AddObject(const MeshObject& object);
 		void AddLight(const LightObject& light);
         void SetEnviroment(const EnviromentObject& component);
+        void AddReflectionProbe(const ReflectionProbeObject& probe);
 
     private:
         SceneData& m_sceneData;
@@ -52,6 +53,7 @@ namespace Butterfly
 
 		std::vector<MeshObject> Objects;
 		std::vector<LightObject> Lights;
+        std::vector<ReflectionProbeObject> ReflectionProbes;
 		std::vector<DebugRenderer::DebugLine> DebugLines;
         EnviromentObject EnviromentSource;
         bool IsEnviromentDirty = false;

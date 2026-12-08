@@ -12,7 +12,6 @@
 #include "Core/FileSystem.hpp"
 #include "Core/JobSystem.hpp"
 #include "Input/Input.hpp"
-#include "Core/GraphicsSystem.hpp"
 
 // Asset types
 #include "Asset/AssetManager.hpp"

@@ -5,7 +5,6 @@
 #include "EditorViewport/EditorViewport.hpp"
 #include "ImGUI/FontAwesomeIcons.hpp"
 #include "ImGUI/ImGUIHelpers.hpp"
-#include "Core/GraphicsSystem.hpp"
 
 namespace Butterfly
 {
@@ -99,16 +98,16 @@ namespace Butterfly
 
 	LevelViewport::LevelViewport()
 	{
-		Application::Get().GetGraphicsSystem().GetRenderer().RegisterViewport(this);
-		Application::Get().GetGraphicsSystem().GetRenderer().RegisterRendererExtention(this);
+		Application::Get().GetRenderer().RegisterViewport(this);
+		Application::Get().GetRenderer().RegisterRendererExtention(this);
 
 		m_objectPickerReadback = MakeScope<TextureReadback>(D3D12Device::Get());
 	}
 
 	LevelViewport::~LevelViewport()
 	{
-		Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterViewport(this);
-		Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterRendererExtention(this);
+		Application::Get().GetRenderer().UnRegisterViewport(this);
+		Application::Get().GetRenderer().UnRegisterRendererExtention(this);
 	}
 
 	void LevelViewport::OnTick()
@@ -138,13 +137,28 @@ namespace Butterfly
 
 			for (int i = position.x - gridLineCount; i <= position.x + gridLineCount; ++i)
 			{
-				Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(i, 0, position.z - gridLineCount), glm::vec3(i, 0, position.z + gridLineCount), color);
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(i, 0, position.z - gridLineCount), glm::vec3(i, 0, position.z + gridLineCount), color);
 			}
 
 			for (int i = position.z - gridLineCount; i <= position.z + gridLineCount; ++i)
 			{
-				Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(position.x - gridLineCount, 0, i), glm::vec3(position.x + gridLineCount, 0, i), color);
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(glm::vec3(position.x - gridLineCount, 0, i), glm::vec3(position.x + gridLineCount, 0, i), color);
 			}
+		}
+	}
+	
+	void LevelViewport::RenderReflectionProbeBoxes()
+	{
+		auto view = Application::Get().GetLevel().GetEntityRegistry().view<ReflectionProbeComponent, TransformComponent>();
+		for (auto [entity, reflectionProbe, transform] : view.each())
+		{
+			const glm::vec3 probeCenter = transform.GetPosition();
+			const glm::vec3 extent = glm::max(glm::abs(transform.GetScale()), glm::vec3(0.0001f));
+
+			const AABB worldBounds{ probeCenter - extent * 0.5f, probeCenter + extent * 0.5f };
+			const glm::vec4 color(0.0f, 0.5f, 1.0f, 1.0f);
+
+			Application::Get().GetRenderer().GetDebugRenderer().DrawBox(worldBounds.Min, worldBounds.Max, color);
 		}
 	}
 
@@ -152,8 +166,6 @@ namespace Butterfly
 	{
 		if (m_boundingBoxesVisible)
 		{
-			auto v = Application::Get().GetLevel().GetEntityRegistry().view<TransformComponent, CameraComponent>();
-
 			if (Application::Get().GetLevel().GetEntityRegistry().view<CameraComponent>().size() == 0)
 			{
 				return;
@@ -201,7 +213,7 @@ namespace Butterfly
 							? glm::vec4(1.0f, 1.0f, 0.0f, 1.0f)
 							: glm::vec4(0.0f, 1.0f, 0.0f, 1.0f);
 
-						Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().DrawBox(worldAABB.Min, worldAABB.Max, color);
+						Application::Get().GetRenderer().GetDebugRenderer().DrawBox(worldAABB.Min, worldAABB.Max, color);
 					}
 				}
 			}
@@ -241,7 +253,7 @@ namespace Butterfly
 			EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 		}
 		
-		const auto& viewInfo = Application::Get().GetGraphicsSystem().GetRenderer().GetViewportDateTemporary(this);
+		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
 		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
 		ImGui::Image(output, ImGui::GetContentRegionAvail());
@@ -347,7 +359,7 @@ namespace Butterfly
 		}
 		ImGui::SameLine(0.0f, 10);
 		{
-			const auto& viewInfo = Application::Get().GetGraphicsSystem().GetRenderer().GetViewportDateTemporary(this);
+			const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
 			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", viewInfo->CulledRenderObjects.size(), viewInfo->MeshesInLevel);
 		}
 		ImGui::PopFont();
@@ -388,7 +400,7 @@ namespace Butterfly
 
 				ImGui::GetWindowDrawList()->AddText(iconPos, IM_COL32(255, 255, 255, 180), icon);
 
-				Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().DrawLine(transform.GetPosition(), transform.GetPosition() + transform.GetForward() * 2.0f, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(transform.GetPosition(), transform.GetPosition() + transform.GetForward() * 2.0f, glm::vec4(1.0f, 1.0f, 0.0f, 1.0f));
 			}
 
 			ImGui::PopFont();
@@ -399,7 +411,7 @@ namespace Butterfly
 				if (CameraComponent* camera = EditorApplication::Get().GetEditorViewport().m_selectedEntity.TryGetComponent<CameraComponent>())
 				{
 					TransformComponent& transform = EditorApplication::Get().GetEditorViewport().m_selectedEntity.GetComponent<TransformComponent>();
-					Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().DrawFrustum(camera->GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation()), glm::vec4(1.0f, 1.0f, 0.0f, 0.5f));
+					Application::Get().GetRenderer().GetDebugRenderer().DrawFrustum(camera->GetViewprojectionMatrrix(transform.GetPosition(), transform.GetRotation()), glm::vec4(1.0f, 1.0f, 0.0f, 0.5f));
 				}
 			}
 		}

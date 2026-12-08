@@ -33,6 +33,21 @@ namespace Butterfly
 		ReflectionProbeResolution GetResolution() const { return static_cast<ReflectionProbeResolution>(m_resolution); }
 		void SetResolution(ReflectionProbeResolution resolution) { SetResolutionAsUInt(static_cast<uint32_t>(resolution)); }
 
+		uint32_t GetResolutionInPixels() const
+		{
+			switch (m_resolution)
+			{
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution16): return 16;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution32): return 32;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution64): return 64;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution128): return 128;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution256): return 256;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution512): return 512;
+				case static_cast<uint32_t>(ReflectionProbeResolution::Resolution1024): return 1024;
+				default: return 512;
+			}
+		}
+
 	private:
 		friend class ComponentRegistry;
 

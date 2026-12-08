@@ -14,11 +14,11 @@ namespace Butterfly
 	class D3D12Device;
 	class RenderTargetView;
 
-	class GraphicsContext : private NonCopyable
+	class D3D12GraphicsContext : private NonCopyable
 	{
 	public:
-		GraphicsContext(D3D12Device& device, Window& window);
-		~GraphicsContext();
+		D3D12GraphicsContext(D3D12Device& device, Window& window);
+		~D3D12GraphicsContext();
 
 		RenderTargetView& GetBackBufferRTV();
 

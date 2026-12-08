@@ -5,8 +5,6 @@
 
 namespace Butterfly
 {
-	BF_REGISTER_ASSET_IMPORTER(OBJImporter);
-
 	bool OBJImporter::CanImport(const std::string& fileExtention) const
 	{
 		std::string extension = fileExtention;

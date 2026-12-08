@@ -342,7 +342,7 @@ namespace Butterfly
 
 		pss.BlendDesc = blendDesc;
 
-		const D3D12Pipeline& pipeline = PipelineCache::GetOrCreatePipeline(psoHash, &pss);
+		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(psoHash, &pss);
 		m_cmdList->SetPipelineState(pipeline.GetHW());
 
 	}
@@ -363,7 +363,7 @@ namespace Butterfly
 		pss.CS = { pso.ComputeShader->Blob()->GetBufferPointer(), pso.ComputeShader->Blob()->GetBufferSize() };
 		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.ComputeShader->NumBytes()));
 
-		const D3D12Pipeline& pipeline = PipelineCache::GetOrCreatePipeline(psoHash, &pss);
+		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(psoHash, &pss);
 		m_cmdList->SetPipelineState(pipeline.GetHW());
 	}
 

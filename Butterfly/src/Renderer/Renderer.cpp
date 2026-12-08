@@ -13,7 +13,7 @@
 #include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/DebugRenderer.hpp"
 
-#include "Core/GraphicsSystem.hpp"
+#include "Core/Application.hpp"
 
 #include "Renderer/RenderPipeline/SkyboxPass.hpp"
 #include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
@@ -131,14 +131,15 @@ namespace Butterfly
 		data.FrameIndex = frameIndex;
 		data.Objects.clear();
 		data.Lights.clear();
+		data.ReflectionProbes.clear();
 		data.DebugLines.clear();
 		SceneBuilder builder(data);
 		scene->Gather(builder);
 
-		data.DebugLines = Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().GetDebugDrawVertices();
+		data.DebugLines = Application::Get().GetRenderer().GetDebugRenderer().GetDebugDrawVertices();
 
 		// TODO Temporary for now, should be its own thing.
-		Application::Get().GetGraphicsSystem().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
+		Application::Get().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
 
 		WriteSceneDataToGPU(data, frameIndex);
 		data.Frames.Get(frameIndex).Materials->Validate();
@@ -260,8 +261,8 @@ namespace Butterfly
 		FrameDataBuffer->Write();
 	};
 
-	Renderer::Renderer(D3D12Device& device, GraphicsSystem& graphicsSystem)
-		: m_device(device), m_graphicsSystem(graphicsSystem)
+	Renderer::Renderer(D3D12Device& device)
+		: m_device(device)
 	{
 		BF_CORE_LOG_INFO("Initializing Renderer");
 
@@ -400,7 +401,7 @@ namespace Butterfly
 
 		m_imGUIRenderer->Render(cmdList, *m_outputTexture);
 
-		m_graphicsSystem.GetGraphicsContext().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
+		Application::Get().GetGraphicsContext().RecordCopyToBackBuffer(*m_outputTexture, cmdList);
 		cmdList.Close();
 
 		m_device.GetQueue(QueueType::Direct).Execute(cmdList);
@@ -409,7 +410,7 @@ namespace Butterfly
 
 		// Present the final image to the screen.
 		m_imGUIRenderer->Present();
-		m_graphicsSystem.GetGraphicsContext().Present();
+		Application::Get().GetGraphicsContext().Present();
 
 		// Update the frame index for the next frame.
 		m_frameIndex++;
@@ -418,5 +419,12 @@ namespace Butterfly
 
 	Renderer::~Renderer()
 	{
+		BF_CORE_LOG_INFO("Shutting down Renderer");
+		m_imGUIRenderer.reset();
+		m_outputTexture.reset();
+		m_rendererExtentions.clear();
+		m_viewData.clear();
+		m_sceneData.clear();
+		m_debugRenderer.reset();
 	}
 }

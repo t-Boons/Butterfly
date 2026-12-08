@@ -7,6 +7,7 @@
 #include "Level/Registry/MeshRendererComponent.hpp"
 #include "Level/Registry/LightComponent.hpp"
 #include "Level/Registry/SkyboxComponent.hpp"
+#include "Level/Registry/ReflectionProbeComponent.hpp"
 
 namespace Butterfly
 {
@@ -29,6 +30,11 @@ namespace Butterfly
     {
         m_sceneData.IsEnviromentDirty = m_sceneData.EnviromentSource != object;
         m_sceneData.EnviromentSource = object;
+    }
+
+    void SceneBuilder::AddReflectionProbe(const ReflectionProbeObject& probe)
+    {
+        m_sceneData.ReflectionProbes.push_back(probe);
     }
 
     LevelScene::LevelScene(Level &level)
@@ -96,6 +102,20 @@ namespace Butterfly
 
             builder.SetEnviroment(env);
             break;
+        }
+
+        for (const auto &[entity, reflectionProbe, transform] : Application::Get().GetLevel().GetEntityRegistry().view<ReflectionProbeComponent, TransformComponent>().each())
+        {
+            ReflectionProbeObject probe;
+
+            const glm::vec3 probeCenter = transform.GetPosition();
+            const glm::vec3 extent = glm::max(glm::abs(transform.GetScale()), glm::vec3(0.0001f));
+
+            probe.WorldBounds = AABB{ probeCenter - extent * 0.5f, probeCenter + extent * 0.5f };
+            probe.Resolution = reflectionProbe.GetResolutionInPixels();
+            probe.IsRealtime = reflectionProbe.GetType() == ReflectionProbeType::Realtime;
+
+            builder.AddReflectionProbe(probe);
         }
     }
 

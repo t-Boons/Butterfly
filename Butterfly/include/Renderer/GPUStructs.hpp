@@ -115,4 +115,11 @@ namespace Butterfly
 		entt::entity Entity;
 		int ModelDataArrayIndex;
 	};
+
+	struct ReflectionProbeObject
+	{
+		AABB WorldBounds;
+		uint32_t Resolution;
+		bool IsRealtime;
+	};
 }

@@ -6,6 +6,7 @@
 #include "d3dx12/d3dx12.h"
 #include "d3d12.h"
 #include "dxc/include/dxcapi.h"
+#include <dxgidebug.h>
 
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")

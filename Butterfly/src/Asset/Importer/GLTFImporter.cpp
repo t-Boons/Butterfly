@@ -8,9 +8,6 @@
 
 namespace Butterfly
 {
-	BF_REGISTER_ASSET_IMPORTER(GLTFImporter);
-
-	
 	struct LoadedIndices
 	{
 		std::vector<uint32_t> Indices;

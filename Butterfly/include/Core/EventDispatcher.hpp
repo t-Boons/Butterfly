@@ -128,10 +128,6 @@ namespace Butterfly
 			m_subscribed = false;
 			m_dispatcher = nullptr;
 		}
-		else
-		{
-			BF_CORE_LOG_WARN("Not subscribed to any event dispatcher.");
-		}
 	}
 
 	template<typename T>
@@ -165,10 +161,6 @@ namespace Butterfly
 			m_dispatcher->Unsubscribe(*this);
 			m_subscribed = false;
 			m_dispatcher = nullptr;
-		}
-		else
-		{
-			BF_CORE_LOG_WARN("Not subscribed to any event dispatcher.");
 		}
 	}
 

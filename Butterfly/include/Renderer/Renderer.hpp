@@ -13,7 +13,6 @@ namespace Butterfly
 	class GraphBuilder;
 	class ImGUIRenderer;
 	class DebugRenderer;
-	class GraphicsSystem;
 	class Texture;
 	class D3D12CommandList;
 	class D3D12Device;
@@ -35,7 +34,7 @@ namespace Butterfly
 	class Renderer : public NonCopyable
 	{
 	public:
-		Renderer(D3D12Device& device, GraphicsSystem& graphicsSystem);
+		explicit Renderer(D3D12Device& device);
 		~Renderer();
 
 		void Render();
@@ -56,7 +55,6 @@ namespace Butterfly
 	private:
 		uint32_t m_frameIndex = 0;
 
-		GraphicsSystem& m_graphicsSystem;
 		D3D12Device& m_device;
 
 		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;

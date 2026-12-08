@@ -32,6 +32,10 @@ namespace Butterfly
 	class ShaderCache;
 	struct ShaderMacro;
 
+	class D3D12Pipeline;
+	class PipelineCache;
+	struct ComputePipelineStateStream;
+	struct PipelineStateStream;
 
     class D3D12Device
     {
@@ -59,6 +63,9 @@ namespace Butterfly
 		static ScopePtr<ConstantBuffer> CreateConstantBuffer(uint32_t size, const std::string& resourceTag);
 		static D3D12Sampler& GetOrCreateSampler(const SamplerDesc& desc);
 		static Shader* GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
+
+		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, PipelineStateStream* pss);
+		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, ComputePipelineStateStream* pss);
 
 		static void UploadStagingData(const StagingBufferDesc& desc);
 		static void UploadTextureStagingData(const StagingTextureBufferDesc& desc);
@@ -106,17 +113,18 @@ namespace Butterfly
 
 		ID3D12Device4* m_device;
 		IDXGIFactory7* m_factory;
-
-		D3D12CommandQueue* m_queues[static_cast<uint32_t>(QueueType::Num)];
-		D3D12DescriptorAllocatorCbvSrvUav*	m_descriptorAllocatorSrvCbvUav;
-		D3D12DescriptorAllocatorRtv*		m_descriptorAllocatorsRtv;
-		D3D12DescriptorAllocatorDsv*		m_descriptorAllocatorsDsv;
-		D3D12DescriptorAllocatorSampler*	m_descriptorAllocatorsSampler;
-
 		ID3D12RootSignature* m_bindlessRootSignature;
+
+		ScopePtr<D3D12CommandQueue> m_queues[static_cast<uint32_t>(QueueType::Num)];
+		ScopePtr<D3D12DescriptorAllocatorCbvSrvUav>	m_descriptorAllocatorSrvCbvUav;
+		ScopePtr<D3D12DescriptorAllocatorRtv>		m_descriptorAllocatorsRtv;
+		ScopePtr<D3D12DescriptorAllocatorDsv>		m_descriptorAllocatorsDsv;
+		ScopePtr<D3D12DescriptorAllocatorSampler>	m_descriptorAllocatorsSampler;
+
 
 		ScopePtr<SamplerCache> m_samplerCache;
 		ScopePtr<ShaderCache> m_shaderCache;
+		ScopePtr<PipelineCache> m_pipelineCache;
 
 		std::vector<ScopePtr<StagingBuffer>> m_stagingBuffers;
 		std::vector<ScopePtr<StagingTextureBuffer>> m_stagingTextureBuffers;

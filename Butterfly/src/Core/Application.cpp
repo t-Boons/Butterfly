@@ -3,8 +3,12 @@
 #include "Core/Time.hpp"
 #include "Level/Level.hpp"
 #include "Asset/AssetManager.hpp"
-#include "Core/GraphicsSystem.hpp"
 #include "Core/Window.hpp"
+#include "Renderer/D3D12/D3D12Context.hpp"
+#include "Renderer/D3D12/D3D12Device.hpp"
+#include "Renderer/D3D12/D3D12ShaderCompiler.hpp"
+#include "Renderer/Renderer.hpp"
+#include "Renderer/SharedRenderResources.hpp"
 
 namespace Butterfly
 {
@@ -23,7 +27,19 @@ namespace Butterfly
 
 		m_assetManager = MakeScope<AssetManager>();
 		m_window = MakeScope<Window>("Butterfly Renderer", 1280, 720);
-		m_graphicsSystem = MakeScope<GraphicsSystem>(*m_window);
+
+		BF_CORE_LOG_INFO("Initializing Graphics");
+#ifdef BUTTERFLY_DEBUG
+		constexpr bool useGraphicsDebugLayer = true;
+#else
+		constexpr bool useGraphicsDebugLayer = false;
+#endif
+		m_shaderCompiler = MakeScope<D3D12ShaderCompiler>();
+		m_device = MakeScope<D3D12Device>(useGraphicsDebugLayer);
+		m_graphicsContext = MakeScope<D3D12GraphicsContext>(*m_device, *m_window);
+		m_renderer = MakeScope<Renderer>(*m_device);
+		m_sharedRenderResources = MakeScope<SharedRenderResources>(*m_device);
+		BF_CORE_LOG_INFO("Graphics initialized");
 
 		m_level = MakeScope<LevelManager>();
 
@@ -45,7 +61,7 @@ namespace Butterfly
 		m_assetManager->Tick();
 		
 		m_window->Tick();
-		m_graphicsSystem->Render();
+		m_renderer->Render();
 
 		if (m_applicationExtention)
 		{
@@ -67,13 +83,16 @@ namespace Butterfly
 			m_applicationExtention.reset();
 		}
 
-		m_applicationExtention.reset();
 		m_time.reset();
 		m_jobSystem.reset();
 		m_level.reset();
-		m_window.reset();
 		m_assetManager->FlushCompletely();
-		m_graphicsSystem.reset();
 		m_assetManager.reset();
+		m_sharedRenderResources.reset();
+		m_renderer.reset();
+		m_graphicsContext.reset();
+		m_window.reset();
+		m_shaderCompiler.reset();
+		m_device.reset();
 	}
 }

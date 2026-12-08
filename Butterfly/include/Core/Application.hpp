@@ -10,8 +10,10 @@ namespace Butterfly
 	class JobSystem;
 	class AssetManager;
 	class Input;
-	class GraphicsSystem;
-
+	class D3D12GraphicsContext;
+	class D3D12Device;
+	class D3D12ShaderCompiler;
+	class SharedRenderResources;
 	class D3D12CommandList;
 	class IApplicationExtention : public NonCopyableNonMoveable
 	{
@@ -36,8 +38,12 @@ namespace Butterfly
 		LevelManager& GetLevel() { return *m_level; }
 		JobSystem& GetJobSystem() { return *m_jobSystem; }
 		AssetManager& GetAssetManager() { return *m_assetManager; }
-		GraphicsSystem& GetGraphicsSystem() { return *m_graphicsSystem; }
 		Window& GetWindow() { return *m_window; }
+		D3D12GraphicsContext& GetGraphicsContext() const { return *m_graphicsContext; }
+		Renderer& GetRenderer() const { return *m_renderer; }
+		D3D12Device& GetDevice() const { return *m_device; }
+		SharedRenderResources& GetSharedRenderResources() const { return *m_sharedRenderResources; }
+		D3D12ShaderCompiler& GetShaderCompiler() const { return *m_shaderCompiler; }
 
 		void SetApplicationExtention(IApplicationExtention* extention) { m_applicationExtention.reset(extention); }
 
@@ -45,13 +51,16 @@ namespace Butterfly
 		inline static Application* s_instance;
 		bool m_running = true;
 		
-		ScopePtr<IApplicationExtention> m_applicationExtention;
-
-		ScopePtr<GraphicsSystem> m_graphicsSystem;
 		ScopePtr<Window> m_window;
-		ScopePtr<Time> m_time;
+		ScopePtr<D3D12ShaderCompiler> m_shaderCompiler;
+		ScopePtr<D3D12Device> m_device;
+		ScopePtr<D3D12GraphicsContext> m_graphicsContext;
+		ScopePtr<Renderer> m_renderer;
+		ScopePtr<SharedRenderResources> m_sharedRenderResources;
+		ScopePtr<AssetManager> m_assetManager;
 		ScopePtr<LevelManager> m_level;
 		ScopePtr<JobSystem> m_jobSystem;
-		ScopePtr<AssetManager> m_assetManager;
+		ScopePtr<Time> m_time;
+		ScopePtr<IApplicationExtention> m_applicationExtention;
 	};
 }

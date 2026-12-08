@@ -1,19 +1,18 @@
 #include "EditorViewport/GameViewport.hpp"
 
 #include "Core/EditorApplication.hpp"
-#include "Core/GraphicsSystem.hpp"
 #include "EditorViewport/EditorViewport.hpp"
 
 namespace Butterfly
 {
 	GameViewport::GameViewport()
 	{
-		Application::Get().GetGraphicsSystem().GetRenderer().RegisterViewport(this);
+		Application::Get().GetRenderer().RegisterViewport(this);
 	}
 
 	GameViewport::~GameViewport()
 	{
-		Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterViewport(this);
+		Application::Get().GetRenderer().UnRegisterViewport(this);
 	}
 
 	void GameViewport::OnRenderImGUI()
@@ -25,7 +24,7 @@ namespace Butterfly
 		ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
 		ImGui::Begin(windowName.c_str(), nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoBackground);
 
-		const auto& viewInfo = Application::Get().GetGraphicsSystem().GetRenderer().GetViewportDateTemporary(this);
+		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
 		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
 		ImGui::Image(output, ImGui::GetContentRegionAvail());

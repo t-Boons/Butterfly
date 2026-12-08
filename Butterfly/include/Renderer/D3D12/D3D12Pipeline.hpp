@@ -25,10 +25,12 @@ namespace Butterfly
 	class PipelineCache
 	{
 	public:
-		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, PipelineStateStream* pss);
-		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, ComputePipelineStateStream* pss);
+		const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, PipelineStateStream* pss);
+		const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, ComputePipelineStateStream* pss);
+
+		~PipelineCache();
 	private:
-		inline static std::unordered_map<size_t, const D3D12Pipeline*> s_pipelines;
+		std::unordered_map<size_t, ScopePtr<D3D12Pipeline>> s_pipelines;
 	};
 
 

@@ -4,18 +4,6 @@
 
 namespace Butterfly
 {
-#define BF_REGISTER_ASSET_IMPORTER(type)				\
-	template<typename T>								\
-	struct ImporterRegistrar							\
-	{													\
-		ImporterRegistrar()								\
-		{												\
-			AssetManager::RegisterImporter<T>();		\
-		}												\
-	};													\
-														\
-	static ImporterRegistrar<type> s_##type##Importer;
-
 	class AssetManager;
 	class IAssetImporter
 	{

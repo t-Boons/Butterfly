@@ -10,12 +10,13 @@ namespace Butterfly
 		D3D12ShaderCompiler();
 		~D3D12ShaderCompiler();
 
-		IDxcCompiler3& GetShaderCompiler() const { return *m_shaderCompiler; }
-		IDxcUtils& GetUtils() const { return *m_utils; }
+		static IDxcCompiler3& GetShaderCompiler() { return *Get().m_shaderCompiler; }
+		static IDxcUtils& GetUtils() { return *Get().m_utils; }
 
+		
+	private:
 		static D3D12ShaderCompiler& Get();
 
-	private:
 		IDxcCompiler3* m_shaderCompiler;
 		IDxcUtils* m_utils;
 	};

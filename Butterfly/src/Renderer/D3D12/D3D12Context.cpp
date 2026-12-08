@@ -4,16 +4,16 @@
 
 namespace Butterfly
 {
-	GraphicsContext::~GraphicsContext()
+	D3D12GraphicsContext::~D3D12GraphicsContext()
 	{
-		BF_CORE_LOG_INFO("Destroying GraphicsContext for window.");
+		BF_CORE_LOG_INFO("Destroying D3D12GraphicsContext for window.");
 		FreeContext();
 	}
 
-	GraphicsContext::GraphicsContext(D3D12Device& device, Window& window)
+	D3D12GraphicsContext::D3D12GraphicsContext(D3D12Device& device, Window& window)
 		: m_device(device), m_hwnd(window.GetHWND()), m_ctxInitialized(false), VSync(false)
 	{
-		BF_CORE_LOG_INFO("Initializing GraphicsContext for window.");
+		BF_CORE_LOG_INFO("Initializing D3D12GraphicsContext for window.");
 
 		RECT rect;
 		if (!GetClientRect(m_hwnd, &rect))
@@ -27,11 +27,9 @@ namespace Butterfly
 
 		Resize(rect.right - rect.left, rect.bottom - rect.top);
 		m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
-
-		BF_CORE_LOG_INFO("GraphicsContext initialized for window.");
 	}
 
-	void GraphicsContext::Resize(uint32_t width, uint32_t height)
+	void D3D12GraphicsContext::Resize(uint32_t width, uint32_t height)
 	{
 		BF_PROFILE_EVENT()
 
@@ -89,19 +87,19 @@ namespace Butterfly
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 
-		BF_CORE_LOG_INFO("Resized GraphicsContext window to: %u x %u", width, height);
+		BF_CORE_LOG_INFO("Resized D3D12GraphicsContext window to: %u x %u", width, height);
 	}
 
-	RenderTargetView& GraphicsContext::GetBackBufferRTV()
+	RenderTargetView& D3D12GraphicsContext::GetBackBufferRTV()
 	{
 		return *m_backBufferRTV[m_backBufferIndex];
 	}
 
-	void GraphicsContext::CreateContext()
+	void D3D12GraphicsContext::CreateContext()
 	{
 		if (m_ctxInitialized)
 		{
-			BF_CORE_LOG_CRITICAL("GraphicsContext is already initialized");
+			BF_CORE_LOG_CRITICAL("D3D12GraphicsContext is already initialized");
 			return;
 		}
 
@@ -143,7 +141,7 @@ namespace Butterfly
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	}
 
-	void GraphicsContext::FreeContext()
+	void D3D12GraphicsContext::FreeContext()
 	{
 		if (m_ctxInitialized)
 		{
@@ -160,7 +158,7 @@ namespace Butterfly
 		}
 	}
 
-	void GraphicsContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
+	void D3D12GraphicsContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
 	{
 		BF_PROFILE_EVENT()
 
@@ -213,7 +211,7 @@ namespace Butterfly
 		}
 	}
 
-	void GraphicsContext::Present()
+	void D3D12GraphicsContext::Present()
 	{
 		BF_PROFILE_EVENT();
 

@@ -27,11 +27,3 @@ target_compile_definitions(ButterflyEditor PRIVATE
 target_compile_definitions(ButterflyGame PRIVATE
     $<$<CONFIG:RelWithProfiling>:REL_WITH_PROFILING>
 )
-
-target_link_options(ButterflyEditor PRIVATE
-    "/WHOLEARCHIVE:Butterfly"
-)
-
-target_link_options(ButterflyGame PRIVATE
-    "/WHOLEARCHIVE:Butterfly"
-)

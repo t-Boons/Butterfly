@@ -1,7 +1,6 @@
 #include "Renderer/SharedRenderResources.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/Renderer.hpp"
-#include "Core/GraphicsSystem.hpp"
 #include "Core/FileSystem.hpp"
 #include "Core/Application.hpp"
 
@@ -49,6 +48,6 @@ namespace Butterfly
 
     SharedRenderResources& SharedRenderResources::Get()
     {
-        return Application::Get().GetGraphicsSystem().GetSharedRenderResources();
+        return Application::Get().GetSharedRenderResources();
     }
 }

@@ -7,8 +7,6 @@
 
 namespace Butterfly
 {
-	BF_REGISTER_ASSET_IMPORTER(ImageImporter);
-
 	bool ImageImporter::CanImport(const std::string& fileExtention) const
 	{
 		std::string extension = fileExtention;

@@ -20,7 +20,6 @@ add_library(Butterfly STATIC
     src/Core/UUID.cpp
     src/Core/FileSystem.cpp
     src/Core/JobSystem.cpp
-    src/Core/GraphicsSystem.cpp
 
     src/Input/Input.cpp
 

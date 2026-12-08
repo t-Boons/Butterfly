@@ -9,13 +9,12 @@
 #include "EditorViewport/AssetLibrary.hpp"
 #include "EditorViewport/MenuBar.hpp"
 #include "EditorViewport/GameViewport.hpp"
-#include "Core/GraphicsSystem.hpp"
 
 namespace Butterfly
 {
 	EditorViewport::EditorViewport()
 	{
-		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetGraphicsSystem().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
+		m_ImGUIRenderReceiver.Subscribe(Application::Get().GetRenderer().GetImGUIRenderer().ImGUIBuildUI, BF_BIND_FUNC(&EditorViewport::OnRenderImGUI));
 
 		m_viewportExtentions.push_back(MakeScope<LevelViewport>());
 		m_viewportExtentions.push_back(MakeScope<LevelHierarchy>());

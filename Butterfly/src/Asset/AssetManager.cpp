@@ -1,6 +1,11 @@
 #include "Asset/AssetManager.hpp"
 #include "Asset/AssetRegistry.hpp"
 
+#include "Asset/Importer/AssetImporter.hpp"
+#include "Asset/Importer/GLTFImporter.hpp"
+#include "Asset/Importer/OBJImporter.hpp"
+#include "Asset/Importer/ImageImporter.hpp"
+
 namespace Butterfly
 {
 	AssetManager::AssetManager()
@@ -8,6 +13,11 @@ namespace Butterfly
 		BF_CORE_LOG_INFO("Initializing Asset Manager");
 
 		m_assetRegistry = MakeScope<AssetRegistry>(*this);
+
+		// Register importers
+		s_importers.push_back(MakeScope<GLTFImporter>());
+		s_importers.push_back(MakeScope<OBJImporter>());
+		s_importers.push_back(MakeScope<ImageImporter>());
     }
 
 	AssetManager::~AssetManager()

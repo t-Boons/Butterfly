@@ -60,7 +60,7 @@ namespace Butterfly
 
 			uint32_t codePage = CP_UTF8;
 			ComPtr<IDxcBlobEncoding> sourceBlob;
-			ThrowIfFailed(D3D12ShaderCompiler::Get().GetUtils().LoadFile(shaderFilePath.wstring().c_str(), &codePage, &sourceBlob));
+			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().LoadFile(shaderFilePath.wstring().c_str(), &codePage, &sourceBlob));
 			const std::filesystem::path shaderPath(filePath);
 
 			ComPtr<IDxcCompilerArgs> args;
@@ -100,7 +100,7 @@ namespace Butterfly
 				defines[i] = define;
 			}
 				
-			ThrowIfFailed(D3D12ShaderCompiler::Get().GetUtils().BuildArguments(
+			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().BuildArguments(
 				shaderFilePath.wstring().c_str(),
 				L"main",
 				Utils::ShaderTypeToTargetProfile(m_type),
@@ -113,9 +113,9 @@ namespace Butterfly
 			const DxcBuffer shaderBuffer = DxcBuffer{ sourceBlob->GetBufferPointer(), sourceBlob->GetBufferSize(), DXC_CP_ACP };
 
 			IDxcIncludeHandler* includeHandler;
-			ThrowIfFailed(D3D12ShaderCompiler::Get().GetUtils().CreateDefaultIncludeHandler(&includeHandler));
+			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().CreateDefaultIncludeHandler(&includeHandler));
 
-			ThrowIfFailed(D3D12ShaderCompiler::Get().GetShaderCompiler().Compile(&shaderBuffer, args->GetArguments(), args->GetCount(), includeHandler, IID_PPV_ARGS(&result)));
+			ThrowIfFailed(D3D12ShaderCompiler::GetShaderCompiler().Compile(&shaderBuffer, args->GetArguments(), args->GetCount(), includeHandler, IID_PPV_ARGS(&result)));
 
 			ComPtr<IDxcBlobUtf8> errors;
 			ThrowIfFailed(result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr));

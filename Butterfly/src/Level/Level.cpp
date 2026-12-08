@@ -18,16 +18,22 @@
 
 #include "Renderer/Scene.hpp"
 
-#include "Core/GraphicsSystem.hpp"
 
 namespace Butterfly
 {
 	Level::Level()
 	{
+		BF_CORE_LOG_INFO("Creating Level");
 		m_scene = MakeScope<LevelScene>(*this);
 	}
 
-	Level::~Level() = default;
+	Level::~Level()
+	{
+		BF_CORE_LOG_WARN("Destroying Level: %s", m_name.c_str());
+
+		m_registry.clear();
+		m_scene.reset();
+	}
 
 	entt::entity Level::CreateEntity(const std::string &name)
 	{
@@ -78,6 +84,8 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
+		BF_CORE_LOG_INFO("Serializing Level: %s", level.m_name.c_str());
+
 		YAML::Node root;
 		YAML::Node entitiesNode;
 
@@ -116,7 +124,8 @@ namespace Butterfly
 		YAML::Node level = node["Level"];
 		out->m_name = node["LevelName"].as<std::string>();
 		out->m_registry.clear();
-
+		
+		BF_CORE_LOG_INFO("Deserializing Level: %s", out->m_name.c_str());
 
 		for (const auto& entityNode : level)
 		{
@@ -144,6 +153,8 @@ namespace Butterfly
 
 	void Level::CloneTo(Level& destination) const
 	{
+		BF_CORE_LOG_INFO("Cloning Level: %s", m_name.c_str());
+
 		const entt::registry& source = m_registry;
 		entt::registry& target = destination.m_registry;
 
@@ -172,7 +183,6 @@ namespace Butterfly
 		BF_CORE_LOG_INFO("Initializing Level Manager");
 
 		ScopePtr<Level> emptyLevel = MakeScope<Level>();
-		emptyLevel->m_name = "Untitled Level";
 		emptyLevel->m_rootEntity = emptyLevel->CreateEntity("Root");
 		SetActiveLevel(std::move(emptyLevel));
 	}
@@ -197,12 +207,12 @@ namespace Butterfly
 
 		if(m_activeLevel)
 		{
-			Application::Get().GetGraphicsSystem().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
+			Application::Get().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
 		}
 
 		m_activeLevel = std::move(level);
 
-		Application::Get().GetGraphicsSystem().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
+		Application::Get().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
 
 		Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
 	}

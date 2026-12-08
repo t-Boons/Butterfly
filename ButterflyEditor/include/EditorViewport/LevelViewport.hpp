@@ -48,6 +48,7 @@ namespace Butterfly
 		void RenderGrid();
 		void RenderObjectHelpersImGui();
 		void RenderObjectBoundingBoxes();
+		void RenderReflectionProbeBoxes();
 
 		glm::ivec2 m_viewportSize = {0, 0};
 

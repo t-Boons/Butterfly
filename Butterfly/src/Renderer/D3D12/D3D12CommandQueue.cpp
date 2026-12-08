@@ -14,7 +14,7 @@ namespace Butterfly
 		ThrowIfFailed(device.GetDevice().CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)));
 		m_queue->SetName(Utils::StringToWString(resourceTag).c_str());
 
-		BF_CORE_LOG_INFO("D3D12 command queue created: %s", resourceTag.c_str());
+		BF_CORE_LOG_INFO("	D3D12 command queue created: %s", resourceTag.c_str());
 
 		m_fence = MakeScope<D3D12Fence>(device);
 		m_immediateFence = MakeScope<D3D12Fence>(device);
