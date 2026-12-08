@@ -178,8 +178,6 @@ namespace Butterfly
 	{
 		m_funcs.push_back(func);
 		m_receivers.push_back(&receiver);
-
-		BF_CORE_LOG_TRACE("EventDispatcher::Subscribe: %s", typeid(receiver).name());
 	}
 
 	template<typename T>
@@ -193,8 +191,6 @@ namespace Butterfly
 
 				m_funcs.erase(m_funcs.begin() + i);
 				m_receivers.erase(m_receivers.begin() + i);
-
-				BF_CORE_LOG_TRACE("EventDispatcher::Unsubscribe: %s", typeid(receiver).name());
 				break;
 			}
 		}
@@ -227,8 +223,6 @@ namespace Butterfly
 	{
 		m_funcs.push_back(func);
 		m_receivers.push_back(&receiver);
-
-		BF_CORE_LOG_TRACE("EventDispatcher::Subscribe: %s", typeid(receiver).name());
 	}
 
 	inline void EventDispatcher<void>::Unsubscribe(const EventReceiver<void>& receiver)
@@ -241,8 +235,6 @@ namespace Butterfly
 
 				m_funcs.erase(m_funcs.begin() + i);
 				m_receivers.erase(m_receivers.begin() + i);
-
-				BF_CORE_LOG_TRACE("EventDispatcher::Unsubscribe: %s", typeid(receiver).name());
 				break;
 			}
 		}

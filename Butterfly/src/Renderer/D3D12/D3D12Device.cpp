@@ -299,7 +299,7 @@ namespace Butterfly
 
 	D3D12Device::~D3D12Device()
 	{
-		BF_CORE_LOG_WARN("Shutting down D3D12 Device.");
+		BF_CORE_LOG_INFO("Shutting down D3D12 Device.");
 
         while(!m_deferredReleaseQueue.empty())
         {
@@ -330,7 +330,7 @@ namespace Butterfly
 		COM_FREE(m_bindlessRootSignature);
 		COM_FREE(m_factory);
 		COM_FREE(m_device);
-		
+
 		ComPtr<IDXGIDebug1> dxgiDebug;
 		if (SUCCEEDED(DXGIGetDebugInterface1(0, IID_PPV_ARGS(&dxgiDebug))))
 		{

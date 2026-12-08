@@ -29,7 +29,7 @@ namespace Butterfly
 
 	Level::~Level()
 	{
-		BF_CORE_LOG_WARN("Destroying Level: %s", m_name.c_str());
+		BF_CORE_LOG_INFO("Destructing Level: %s", m_name.c_str());
 
 		m_registry.clear();
 		m_scene.reset();

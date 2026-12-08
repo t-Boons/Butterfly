@@ -57,7 +57,7 @@ namespace Butterfly
 		EventDispatcher<AssetEvent>& OnAssetAddedEvent() { return m_onAssetAdded; }
 		EventDispatcher<AssetEvent>& OnAssetRemovedEvent() { return m_onAssetRemoved; }
 
-        void FlushCompletely();
+        void ShutDown();
 
     private:
         bool LoadSourceFile(const AssetMetadata& meta);
@@ -65,19 +65,9 @@ namespace Butterfly
         template<typename T>
         friend class AssetHandle;
 
-
-        template<typename T>
-        friend class ImporterRegistrar;
-
-        template<typename T>
-        static void RegisterImporter()
-        {
-            BF_CORE_LOG_INFO("Registering Asset Importer: %s", typeid(T).name());
-            s_importers.push_back(MakeScope<T>());
-        }
-
         void AddRef(const UUID& id);
         void SubtractRef(const UUID& id);
+
 
         inline static std::vector<ScopePtr<IAssetImporter>> s_importers;
         ScopePtr<AssetRegistry> m_assetRegistry;

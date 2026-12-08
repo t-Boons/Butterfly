@@ -420,6 +420,10 @@ namespace Butterfly
 	Renderer::~Renderer()
 	{
 		BF_CORE_LOG_INFO("Shutting down Renderer");
+
+		m_sceneData.clear();
+		m_viewData.clear();
+		
 		m_imGUIRenderer.reset();
 		m_outputTexture.reset();
 		m_rendererExtentions.clear();

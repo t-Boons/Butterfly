@@ -22,20 +22,32 @@ namespace Butterfly
 
 	AssetManager::~AssetManager()
 	{
+		BF_CORE_LOG_INFO("Destructing Asset Manager");
+		m_entries.clear();
+	}
 
+	void AssetManager::ShutDown()
+	{
+		BF_CORE_LOG_INFO("Shutting down Asset Manager");
+
+		// Removes persistant assets manually.
+		std::vector<UUID> toRemove;
 		for (auto& [id, entry] : m_entries)
 		{
-			if(entry.RefCount > 0 && !entry.Persistant)
+			if(entry.Persistant)
 			{
-				BF_CORE_LOG_WARN("Asset still holds references:");
-				AssetMetadata meta;
-				m_assetRegistry->FindAsset(entry.ID, meta);
-				BF_CORE_LOG_WARN("	Asset name: %s", meta.Name.c_str());
-				BF_CORE_LOG_WARN("	Asset ID: %s", entry.ID.ToString().c_str());
+				toRemove.push_back(entry.ID);
 			}
 		}
+		
+		for (auto& id : toRemove)
+		{
+			RemoveAssetEntry(id);
+		}
 
-		m_entries.clear();
+
+		// Garbage collect non-persistant assets with 0 references
+		GarbageCollect();
 	}
 
 	void AssetManager::Tick()
@@ -54,7 +66,9 @@ namespace Butterfly
 		{
 			if (it->second.RefCount == 0 && !it->second.Persistant)
 			{
-				BF_CORE_LOG_TRACE("Garbage collecting asset: %s", it->first.ToString().c_str());
+				AssetMetadata meta;
+				m_assetRegistry->FindAsset(it->second.ID, meta);
+				BF_CORE_LOG_TRACE("Garbage collecting asset: %s (%s)", meta.Name.c_str(), it->first.ToString().c_str());
 				RemoveAssetEntry(it->first);
 				it = m_entries.begin(); // Reset iterator after removal
 			}
@@ -75,14 +89,20 @@ namespace Butterfly
 	void AssetManager::SubtractRef(const UUID& id)
 	{
 		auto it = m_entries.find(id);
-		BF_CORE_ASSERT(it != m_entries.end(), "Trying to subtract ref from non-existing asset");
-		BF_CORE_ASSERT(it->second.RefCount > 0, "Trying to subtract ref from asset with 0 refs");
+
+		if(!it->second.Persistant)
+		{
+			BF_CORE_ASSERT(it != m_entries.end(), "Trying to subtract ref from non-existing asset");
+			BF_CORE_ASSERT(it->second.RefCount > 0, "Trying to subtract ref from asset with 0 refs");
+		}
 
 		it->second.RefCount--;
 
 		if (it->second.RefCount == 0 && !it->second.Persistant)
 		{
-			BF_CORE_LOG_TRACE("Asset: %s has 0 refs and is not persistant, will be garbage collected", id.ToString().c_str());
+			AssetMetadata meta;
+			m_assetRegistry->FindAsset(id, meta);
+			BF_CORE_LOG_TRACE("Asset: %s (%s) will be garbage collected", meta.Name.c_str(), id.ToString().c_str());
 		}
 	}
 
@@ -147,22 +167,6 @@ namespace Butterfly
 			{
 				out.push_back(id);
 			}
-		}
-	}
-
-	void AssetManager::FlushCompletely()
-	{
-		for (auto it = m_entries.begin(); it != m_entries.end();)
-		{
-			BF_CORE_LOG_TRACE("Flushing asset: %s", it->first.ToString().c_str());
-			if(it->second.RefCount > 0)
-			{
-				BF_CORE_LOG_WARN("Asset: %s has non-zero refs, skipping flush", it->first.ToString().c_str());
-				it++;
-				continue;
-			}
-			RemoveAssetEntry(it->first);
-			it = m_entries.begin(); // Reset iterator after removal
 		}
 	}
 }

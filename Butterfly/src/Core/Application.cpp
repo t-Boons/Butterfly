@@ -86,10 +86,10 @@ namespace Butterfly
 		m_time.reset();
 		m_jobSystem.reset();
 		m_level.reset();
-		m_assetManager->FlushCompletely();
+		m_renderer.reset();
+		m_assetManager->ShutDown();
 		m_assetManager.reset();
 		m_sharedRenderResources.reset();
-		m_renderer.reset();
 		m_graphicsContext.reset();
 		m_window.reset();
 		m_shaderCompiler.reset();
