@@ -6,7 +6,7 @@ namespace Butterfly
 {
 	class Texture;
 	struct GraphicsPSOInfo;
-	class ComputePSOInfo;
+	struct ComputePSOInfo;
 	class D3D12View;
 	class IndexBuffer;
 	class D3D12Device;

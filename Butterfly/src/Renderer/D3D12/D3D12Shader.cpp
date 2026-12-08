@@ -40,8 +40,20 @@ namespace Butterfly
 		}
 	}
 
-	Shader::Shader(const std::filesystem::path& filePath, const std::vector<ShaderMacro>& macros)
-		: m_type(Utils::ShaderTypeFromFilePath(filePath.string()))
+	uint64_t Shader::CalculateHash(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+	{
+		const std::hash<std::string> hashString;
+		uint64_t hash = hashString(filePath);
+		for (const auto& macro : macros)
+		{
+			Utils::SumHash(hash, hashString(macro.Name));
+			Utils::SumHash(hash, hashString(macro.Value));
+		}
+		return hash;
+	}
+
+	Shader::Shader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+		: m_hash(CalculateHash(filePath, macros)), m_type(Utils::ShaderTypeFromFilePath(filePath))
 	{
 		BF_PROFILE_EVENT();
 
@@ -56,12 +68,11 @@ namespace Butterfly
 				const std::wstring prefix = L"-I";
 				s_includeDirectories.push_back(prefix + s_shaderDirectory.wstring());
 			}
-			const std::filesystem::path shaderFilePath = s_shaderDirectory / filePath.filename();
+			const std::filesystem::path shaderFilePath = s_shaderDirectory / std::filesystem::path(filePath).filename();
 
 			uint32_t codePage = CP_UTF8;
 			ComPtr<IDxcBlobEncoding> sourceBlob;
 			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().LoadFile(shaderFilePath.wstring().c_str(), &codePage, &sourceBlob));
-			const std::filesystem::path shaderPath(filePath);
 
 			ComPtr<IDxcCompilerArgs> args;
 
@@ -141,19 +152,12 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		uint64_t hash = std::hash<std::string>()(filePath);
-		for (auto& c : macros)
-		{
-			Utils::SumHash(hash, std::hash<std::string>()(c.Name));
-			Utils::SumHash(hash, std::hash<std::string>()(c.Value));
-		}
-
-		auto shader = m_map.find(hash);
+		auto shader = m_map.find(Shader::CalculateHash(filePath, macros));
 		if (shader == m_map.end())
 		{
 			BF_CORE_LOG_TRACE("Created New Shader with filePath: %s", filePath.c_str());
-			m_map[hash] = ScopePtr<Shader>(new Shader(filePath, macros));
-			shader = m_map.find(hash);
+			ScopePtr<Shader> compiledShader(new Shader(filePath, macros));
+			shader = m_map.emplace(compiledShader->GetHash(), std::move(compiledShader)).first;
 		}
 
 		return *shader->second;

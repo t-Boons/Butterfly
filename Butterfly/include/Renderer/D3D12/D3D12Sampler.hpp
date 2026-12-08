@@ -10,8 +10,13 @@ namespace Butterfly
 		~D3D12Sampler();
 
 		uint32_t GetViewIndex() const {return m_viewIndex; }
+		uint64_t GetHash() const { return m_hash; }
 
 	private:
+		friend class SamplerCache;
+		static uint64_t CalculateHash(const D3D12_SAMPLER_DESC& desc);
+
+		const uint64_t m_hash;
 		uint32_t m_viewIndex;
 	};
 

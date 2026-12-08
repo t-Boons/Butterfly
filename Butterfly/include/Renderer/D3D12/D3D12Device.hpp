@@ -34,8 +34,8 @@ namespace Butterfly
 
 	class D3D12Pipeline;
 	class PipelineCache;
-	struct ComputePipelineStateStream;
-	struct PipelineStateStream;
+	struct GraphicsPipelineDesc;
+	struct ComputePSOInfo;
 
     class D3D12Device
     {
@@ -64,8 +64,8 @@ namespace Butterfly
 		static D3D12Sampler& GetOrCreateSampler(const SamplerDesc& desc);
 		static Shader* GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
 
-		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, PipelineStateStream* pss);
-		static const D3D12Pipeline& GetOrCreatePipeline(uint64_t hash, ComputePipelineStateStream* pss);
+		static const D3D12Pipeline& GetOrCreatePipeline(const GraphicsPipelineDesc& desc);
+		static const D3D12Pipeline& GetOrCreatePipeline(const ComputePSOInfo& info);
 
 		static void UploadStagingData(const StagingBufferDesc& desc);
 		static void UploadTextureStagingData(const StagingTextureBufferDesc& desc);

@@ -250,101 +250,27 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(m_colorTexture.empty() && !pso.PixelShader || !m_colorTexture.empty() && pso.PixelShader, "D3D12CommandList::SetGraphicsPSO needs to have a PixelShader.");
 		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::SetGraphicsPSO needs to be a raster pass.");
+		BF_CORE_ASSERT(!pso.PixelShader || pso.PixelShader->Type() == ShaderType::Pixel, "D3D12CommandList::SetGraphicsPSO Shader is not a Pixel shader.");
+		BF_CORE_ASSERT(!pso.VertexShader || pso.VertexShader->Type() == ShaderType::Vertex, "D3D12CommandList::SetGraphicsPSO Shader is not a Vertex shader.");
 
-		PipelineStateStream pss;
-
-		pss.RootSignature = D3D12Device::Get().GetBindlessRootSignature();
-
-		uint64_t psoHash = 0;
-
-		// Set rendertarget formats.
-		D3D12_RT_FORMAT_ARRAY rtvFormats = {};
-		rtvFormats.NumRenderTargets = static_cast<uint32_t>(m_colorTexture.size());
-		rtvFormats.RTFormats[0] = DXGI_FORMAT_UNKNOWN;
-		for (size_t i = 0; i < m_colorTexture.size(); i++)
+		GraphicsPipelineDesc desc{pso};
+		desc.RenderTargets.NumRenderTargets = static_cast<uint32_t>(m_colorTexture.size());
+		for (size_t i = 0; i < m_colorTexture.size(); ++i)
 		{
-			rtvFormats.RTFormats[i] = m_colorTexture[i]->Format();
-			Utils::SumHash(psoHash, static_cast<uint64_t>(m_colorTexture[i]->Format()));
+			desc.RenderTargets.RTFormats[i] = m_colorTexture[i]->Format();
 		}
-		pss.RTVFormats = rtvFormats;
-
-		// Set depth stencil format.
 		if (m_depthStencilTexture)
 		{
-			pss.DSVFormat = m_depthStencilTexture->Format();
-			Utils::SumHash(psoHash, static_cast<uint64_t>(m_depthStencilTexture->Format()));
+			desc.DepthStencilFormat = m_depthStencilTexture->Format();
 		}
-
-		// Set pixel shader.
-		if (pso.PixelShader)
-		{
-			BF_CORE_ASSERT(pso.PixelShader->Type() == ShaderType::Pixel, "D3D12CommandList::SetGraphicsPSO Shader is not a Pixel shader.");
-			pss.PS = { pso.PixelShader->Blob()->GetBufferPointer(), pso.PixelShader->Blob()->GetBufferSize() };
-			Utils::SumHash(psoHash, static_cast<uint64_t>(pso.PixelShader->NumBytes()));
-		}
-
-		// Set vertex shader.
-		if (pso.VertexShader)
-		{
-			BF_CORE_ASSERT(pso.VertexShader->Type() == ShaderType::Vertex, "D3D12CommandList::SetGraphicsPSO Shader is not a Vertex shader.");
-			pss.VS = { pso.VertexShader->Blob()->GetBufferPointer(), pso.VertexShader->Blob()->GetBufferSize() };
-			Utils::SumHash(psoHash, static_cast<uint64_t>(pso.VertexShader->NumBytes()));
-		}
-
-		// Set rasterizer.
-		CD3DX12_RASTERIZER_DESC rasterizerDesc(pss.RasterizerState);
-		rasterizerDesc.CullMode = pso.Rasterizer.CullMode;
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.Rasterizer.CullMode));
-		pss.RasterizerState = rasterizerDesc;
-
-		// Set DepthStencil state.
-		CD3DX12_DEPTH_STENCIL_DESC depthStencilDesc(pss.DepthStencilState);
-		depthStencilDesc.DepthWriteMask = pso.DepthStencil.WriteMask;
-		depthStencilDesc.DepthFunc = pso.DepthStencil.DepthFunc;
-		depthStencilDesc.DepthEnable = pso.DepthStencil.EnableDepth && m_depthStencilTexture;
-		if(pso.DepthStencil.EnableDepth && !m_depthStencilTexture)
+		else if (pso.DepthStencil.EnableDepth)
 		{
 			BF_CORE_LOG_WARN("D3D12CommandList::SetGraphicsPSO DepthStencil.EnableDepth is true but no DSV is bound.");
 		}
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.DepthStencil.WriteMask));
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.DepthStencil.DepthFunc));
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.DepthStencil.EnableDepth));
-		pss.DepthStencilState = depthStencilDesc;
 
-		// Topology Type.
-		pss.PrimitiveTopologyType = pso.PrimitiveTopologyType;
 		m_cmdList->IASetPrimitiveTopology(Utils::GetPrimitiveTopologyFromType(pso.PrimitiveTopologyType));
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.PrimitiveTopologyType));
-
-		// Set blend state.
-		CD3DX12_BLEND_DESC blendDesc(pss.BlendDesc);
-
-		for (uint32_t i = 0; i < 8; i++)
-		{
-			D3D12_RENDER_TARGET_BLEND_DESC rtBlendDesc;
-			rtBlendDesc.BlendEnable = pso.DepthStencil.BlendStates[i].EnableBlending;
-			rtBlendDesc.LogicOpEnable = FALSE;
-
-			rtBlendDesc.SrcBlend = pso.DepthStencil.BlendStates[i].SrcBlend;
-			rtBlendDesc.DestBlend = pso.DepthStencil.BlendStates[i].DestBlend;
-			rtBlendDesc.BlendOp = pso.DepthStencil.BlendStates[i].BlendOp;
-
-			rtBlendDesc.SrcBlendAlpha = pso.DepthStencil.BlendStates[i].SrcBlendAlpha;
-			rtBlendDesc.DestBlendAlpha = pso.DepthStencil.BlendStates[i].DestBlendAlpha;
-			rtBlendDesc.BlendOpAlpha = pso.DepthStencil.BlendStates[i].BlendOpAlpha;
-
-			rtBlendDesc.RenderTargetWriteMask = pso.DepthStencil.BlendStates[i].RenderTargetWriteMask;
-
-			blendDesc.RenderTarget[i] = rtBlendDesc;
-			Utils::SumHash(psoHash, static_cast<uint64_t>(rtBlendDesc.BlendEnable));
-			Utils::SumHash(psoHash, static_cast<uint64_t>(rtBlendDesc.SrcBlend));
-		}
-
-		pss.BlendDesc = blendDesc;
-
-		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(psoHash, &pss);
+		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(desc);
 		m_cmdList->SetPipelineState(pipeline.GetHW());
-
 	}
 
 	void D3D12CommandList::SetComputePSO(const ComputePSOInfo& pso)
@@ -353,17 +279,9 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(m_currentPassType == PassType::Compute, "D3D12CommandList::SetComputePSO can only be called during a compute pass.");
 		BF_CORE_ASSERT(pso.ComputeShader, "D3D12CommandList::SetComputePSO needs to have a ComputeShader.");
-
-		ComputePipelineStateStream pss;
-		pss.RootSignature = D3D12Device::Get().GetBindlessRootSignature();
-		uint64_t psoHash = 0;
-
-		// Set compute shader.
 		BF_CORE_ASSERT(pso.ComputeShader->Type() == ShaderType::Compute, "D3D12CommandList::SetComputePSO Shader is not a Compute shader.");
-		pss.CS = { pso.ComputeShader->Blob()->GetBufferPointer(), pso.ComputeShader->Blob()->GetBufferSize() };
-		Utils::SumHash(psoHash, static_cast<uint64_t>(pso.ComputeShader->NumBytes()));
 
-		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(psoHash, &pss);
+		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(pso);
 		m_cmdList->SetPipelineState(pipeline.GetHW());
 	}
 

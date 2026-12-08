@@ -250,14 +250,14 @@ namespace Butterfly
 		return &Get().m_shaderCache->GetOrCreate(filePath, macros);
 	}
 
-	const D3D12Pipeline& D3D12Device::GetOrCreatePipeline(uint64_t hash, PipelineStateStream* pss)
+	const D3D12Pipeline& D3D12Device::GetOrCreatePipeline(const GraphicsPipelineDesc& desc)
 	{
-		return Get().m_pipelineCache->GetOrCreatePipeline(hash, pss);
+		return Get().m_pipelineCache->GetOrCreatePipeline(desc);
 	}
 
-	const D3D12Pipeline& D3D12Device::GetOrCreatePipeline(uint64_t hash, ComputePipelineStateStream* pss)
+	const D3D12Pipeline& D3D12Device::GetOrCreatePipeline(const ComputePSOInfo& info)
 	{
-		return Get().m_pipelineCache->GetOrCreatePipeline(hash, pss);
+		return Get().m_pipelineCache->GetOrCreatePipeline(info);
 	}
 
 	void D3D12Device::ProcessDeferredDeletion()

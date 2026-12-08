@@ -18,12 +18,15 @@ namespace Butterfly
 
 		ShaderType Type() const { return m_type; }
 		uint32_t NumBytes() const { return m_numBytes; }
+		uint64_t GetHash() const { return m_hash; }
 
 	private:
-		Shader(const std::filesystem::path& filePath, const std::vector<ShaderMacro>& macros = {});
+		Shader(const std::string& filePath, const std::vector<ShaderMacro>& macros);
+		static uint64_t CalculateHash(const std::string& filePath, const std::vector<ShaderMacro>& macros);
 
 		friend class ShaderCache;
 		friend class PipelineCache;
+		const uint64_t m_hash;
 		ShaderType m_type;
 		ComPtr<IDxcBlob> m_shaderBlob;
 		uint32_t m_numBytes;
