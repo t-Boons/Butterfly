@@ -30,10 +30,19 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-			for (auto& ext : m_viewportExtentions)
-			{
-				ext->OnTick();
-			}
+		// Application ticks the editor after the renderer has finished the frame.
+		if (m_pendingLevelPath)
+		{
+			auto path = std::move(*m_pendingLevelPath);
+			m_pendingLevelPath.reset();
+			Application::Get().GetLevel().SetActiveLevel(Level::DeserializeFromFilePath(path));
+			m_selectedEntity = Entity();
+		}
+
+		for (auto& ext : m_viewportExtentions)
+		{
+			ext->OnTick();
+		}
 
 		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_F11))
 		{
@@ -49,6 +58,11 @@ namespace Butterfly
 	void EditorViewport::RunBeforeImGuiRender(const std::function<void()>& func)
 	{
 		m_runBeforeImGuiRender.push(func);
+	}
+
+	void EditorViewport::QueueLevelLoad(const std::filesystem::path& path)
+	{
+		m_pendingLevelPath = path;
 	}
 
 	void EditorViewport::OnRenderImGUI()

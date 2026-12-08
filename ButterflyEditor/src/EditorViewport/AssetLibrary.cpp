@@ -153,10 +153,7 @@ void AssetLibrary::DrawFileCell(const LibraryIcon& icon, const std::string& name
 
 		if (ext == ".bflevel")
 		{
-			EditorApplication::Get().GetEditorViewport().RunBeforeImGuiRender([meta]()
-																			  {
-					Application::Get().GetLevel().SetActiveLevel(Level::DeserializeFromFilePath(meta.Path));
-					EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity(); });
+			EditorApplication::Get().GetEditorViewport().QueueLevelLoad(meta.Path);
 		}
 		else if (ext == ".gltf" || ext == ".glb")
 		{

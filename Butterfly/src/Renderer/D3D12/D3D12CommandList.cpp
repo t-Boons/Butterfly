@@ -84,11 +84,6 @@ namespace Butterfly
 		}
 	}
 
-	void D3D12CommandList::Marker(const std::string& str)
-	{
-		m_cmdList->SetMarker(1u, str.c_str(), static_cast<uint32_t>(str.size() + 1));
-	}
-
 	void D3D12CommandList::BeginGPUMarker(const std::string& str)
 	{
 		m_cmdList->BeginEvent(1u, str.c_str(), static_cast<uint32_t>(str.size() + 1));

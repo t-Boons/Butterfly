@@ -28,8 +28,8 @@ namespace Butterfly
 		float Resolution = 0.0f;
 	};
 
-	class SceneData;
-	class CameraData;
+	struct SceneData;
+	struct CameraData;
 	class StructuredBuffer;
 	class ShaderResourceView;
 	class ShadowMapBuffer

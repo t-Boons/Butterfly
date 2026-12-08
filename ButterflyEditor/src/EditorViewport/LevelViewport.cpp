@@ -5,6 +5,7 @@
 #include "EditorViewport/EditorViewport.hpp"
 #include "ImGUI/FontAwesomeIcons.hpp"
 #include "ImGUI/ImGUIHelpers.hpp"
+#include "Renderer/DebugRenderer.hpp"
 
 namespace Butterfly
 {
@@ -31,26 +32,25 @@ namespace Butterfly
 				Texture* RenderTarget;
 			};
 
-			ObjectPickerPassData* params = builder.AllocParameters<ObjectPickerPassData>();
+			auto params = builder.CreatePassParams<ObjectPickerPassData>();
 
 			TextureDesc desc;
 			desc.Format = DXGI_FORMAT_R32_UINT;
 			desc.Width = viewData.Size.x;
 			desc.Height = viewData.Size.y;
 			desc.ViewTypes = TextureDesc::ViewType::RenderTargetable;
-			desc.DebugName = "R32 Viewport objectpicker";
-			params->RenderTarget = builder.CreateTransientTexture(HASH("R32 Viewport objectpicker"), desc);
+			params->RenderTarget = builder.CreateTransientTexture(desc, "R32 Viewport objectpicker");
 
 			TextureDesc desc2;
 			desc2.Format = DXGI_FORMAT_D24_UNORM_S8_UINT;
 			desc2.Width = viewData.Size.x;
 			desc2.Height = viewData.Size.y;
 			desc2.ViewTypes = TextureDesc::ViewType::DepthStencilable;
-			desc2.DebugName = "DepthStencil Viewport objectpicker";
-			params->DepthStencil = builder.CreateTransientTexture(HASH("DepthStencil Viewport objectpicker"), desc2);
+			params->DepthStencil = builder.CreateTransientTexture(desc2, "DepthStencil Viewport objectpicker");
 
 
-			builder.AddPass<ObjectPickerPassData>("RenderObjectPickerPass", [&](const ObjectPickerPassData& data, D3D12CommandList& list)
+			builder.AddPass<ObjectPickerPassData>("RenderObjectPickerPass", params,
+				[&sceneData, &viewData, &objectPickerReadback](const ObjectPickerPassData& data, D3D12CommandList& list)
 				{
 					RasterPassStartInfo info;
 					info.RenderTarget = data.RenderTarget;
@@ -98,16 +98,16 @@ namespace Butterfly
 
 	LevelViewport::LevelViewport()
 	{
-		Application::Get().GetRenderer().RegisterViewport(this);
-		Application::Get().GetRenderer().RegisterRendererExtention(this);
+		Application::Get().GetRenderer().GetForwardRenderer().RegisterViewport(this);
+		Application::Get().GetRenderer().GetForwardRenderer().RegisterRendererExtention(this);
 
 		m_objectPickerReadback = MakeScope<TextureReadback>(D3D12Device::Get());
 	}
 
 	LevelViewport::~LevelViewport()
 	{
-		Application::Get().GetRenderer().UnRegisterViewport(this);
-		Application::Get().GetRenderer().UnRegisterRendererExtention(this);
+		Application::Get().GetRenderer().GetForwardRenderer().UnRegisterViewport(this);
+		Application::Get().GetRenderer().GetForwardRenderer().UnRegisterRendererExtention(this);
 	}
 
 	void LevelViewport::OnTick()
@@ -253,7 +253,7 @@ namespace Butterfly
 			EditorApplication::Get().GetEditorViewport().m_selectedEntity = Entity();
 		}
 		
-		const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+		const auto& viewInfo = Application::Get().GetRenderer().GetForwardRenderer().GetViewportDateTemporary(this);
 		ImTextureID output =  (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(viewInfo->ColorTarget->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 		m_viewportSize = {ImGui::GetContentRegionAvail().x, ImGui::GetContentRegionAvail().y};
 		ImGui::Image(output, ImGui::GetContentRegionAvail());
@@ -359,7 +359,7 @@ namespace Butterfly
 		}
 		ImGui::SameLine(0.0f, 10);
 		{
-			const auto& viewInfo = Application::Get().GetRenderer().GetViewportDateTemporary(this);
+			const auto& viewInfo = Application::Get().GetRenderer().GetForwardRenderer().GetViewportDateTemporary(this);
 			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", viewInfo->CulledRenderObjects.size(), viewInfo->MeshesInLevel);
 		}
 		ImGui::PopFont();

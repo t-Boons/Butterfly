@@ -6,10 +6,6 @@ namespace Butterfly
 	struct SceneData;
 	struct ViewData;
 	
-	struct ShadowMapPass
-	{
-	};
-
 	class ShadowRenderPipelineStage
 	{
 	public:

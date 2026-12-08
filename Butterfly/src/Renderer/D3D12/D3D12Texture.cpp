@@ -238,6 +238,11 @@ namespace Butterfly
 		m_resource = MakeScope<D3D12Resource>(m_device, resourceDesc);
 	}
 
+	const std::string& Texture::DebugName() const
+	{
+		return Resource().GetDebugName();
+	}
+
 	Texture::~Texture()
 	{
 		BF_PROFILE_EVENT();

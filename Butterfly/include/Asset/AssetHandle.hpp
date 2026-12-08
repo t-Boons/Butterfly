@@ -20,6 +20,11 @@ namespace Butterfly
 
 		operator bool() const { return Valid(); }
 
+		bool operator ==(const AssetHandle<T>& other) const
+		{
+			return m_ID == other.m_ID;
+		}
+
 		~AssetHandle();
 
 	private:

@@ -78,8 +78,7 @@ namespace Butterfly
 		}
 	}
 
-	MaterialLibrary::MaterialLibrary(D3D12Device& device)
-		: m_device(device)
+	MaterialLibrary::MaterialLibrary()
 	{
 		// Add Fallback material.
 		UUID id; // Invalid UUID.

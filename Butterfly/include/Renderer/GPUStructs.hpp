@@ -23,6 +23,9 @@ namespace Butterfly
 
 			int MaterialBuffer;
 			int NumMaterials;
+
+			int ReflectionProbeBuffer;
+			int NumReflectionProbes;
 			
 			int CameraConstantData;
 		};
@@ -77,7 +80,7 @@ namespace Butterfly
 
 		struct ReflectionProbe
 		{
-			std::array<int, 6> ProbeProjections;
+			std::array<glm::mat4, 6> ProbeProjections;
 			glm::vec3 Min;
 			glm::vec3 Max;
 		};
@@ -96,7 +99,7 @@ namespace Butterfly
         AssetHandle<TextureAsset> HDRI;
         std::array<AssetHandle<TextureAsset>, 6> Faces;
 
-        bool operator ==(const EnviromentObject& other) const = default;
+		bool operator ==(const EnviromentObject& other) const = default;
     };
 
 	struct LightObject
@@ -125,6 +128,7 @@ namespace Butterfly
 
 	struct ReflectionProbeObject
 	{
+		glm::vec3 Center;
 		AABB WorldBounds;
 		uint32_t Resolution;
 		bool IsRealtime;

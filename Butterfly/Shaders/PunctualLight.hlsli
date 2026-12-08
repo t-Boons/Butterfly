@@ -137,7 +137,7 @@ float3 EvaluateDirectionalLight_PCSS(Surface surface, ShadowMap shadowMap, float
         return float3(0.0, 0.0, 0.0);
     }
 
-    float bias = 0.0005f + 0.01f * (1.0f - ls.NoL);
+    float bias = 0.0009f + 0.015f * (1.0f - ls.NoL);
     float shadow = PCSS_CSM_Shadow(shadowMap, surface.WorldPos, surface.WorldDepth, bias,
                                    blockerSmp, pcssSmp);
     return brdf * lightColor * shadow;

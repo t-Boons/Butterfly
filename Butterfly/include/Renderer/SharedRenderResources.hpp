@@ -9,7 +9,7 @@ namespace Butterfly
     class SharedRenderResources
     {
     public:
-        SharedRenderResources(D3D12Device& device);
+        SharedRenderResources();
         ~SharedRenderResources();
 
         Texture& GetWhiteTexture() const {return *m_whiteTexture;};

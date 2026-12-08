@@ -263,6 +263,12 @@ namespace Butterfly
 			return this;
 		}
 
+		void D3D12Resource::SetName(const std::string& name)
+		{
+			m_debugName = name;
+			m_hwResource->SetName(Utils::StringToWString(name).c_str());
+		}
+
 		D3D12Resource::~D3D12Resource()
 		{
 			BF_PROFILE_EVENT();

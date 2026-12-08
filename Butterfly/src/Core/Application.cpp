@@ -37,8 +37,8 @@ namespace Butterfly
 		m_shaderCompiler = MakeScope<D3D12ShaderCompiler>();
 		m_device = MakeScope<D3D12Device>(useGraphicsDebugLayer);
 		m_graphicsContext = MakeScope<D3D12GraphicsContext>(*m_device, *m_window);
-		m_renderer = MakeScope<Renderer>(*m_device);
-		m_sharedRenderResources = MakeScope<SharedRenderResources>(*m_device);
+		m_renderer = MakeScope<Renderer>();
+		m_sharedRenderResources = MakeScope<SharedRenderResources>();
 		BF_CORE_LOG_INFO("Graphics initialized");
 
 		m_level = MakeScope<LevelManager>();

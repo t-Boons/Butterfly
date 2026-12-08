@@ -1,75 +1,41 @@
 #pragma once
 #include "Core/Common.hpp"
-#include "Core/EventDispatcher.hpp"
-#include "Core/WindowEvents.hpp"
-
 
 namespace Butterfly
 {
-	class SceneData;
-	class ViewData;
-	class IScene;
-	class IViewportClient;
-	class GraphBuilder;
-	class ImGUIRenderer;
-	class DebugRenderer;
-	class Texture;
 	class D3D12CommandList;
 	class D3D12Device;
-	
-	struct ViewRenderContext
-	{
-		IViewportClient& client;
-		const SceneData& SceneData;
-		const ViewData& ViewData;
-	};
+	class DebugRenderer;
+	class ForwardRenderer;
+	class GraphTransientResourceCache;
+	class ImGUIRenderer;
+	class Texture;
+	class GraphBuilder;
 
-	class IRendererExtention
+	class Renderer : private NonCopyable
 	{
 	public:
-		virtual void OnPreRender(ViewRenderContext& context) {}
-		virtual void OnRender(GraphBuilder& builder, ViewRenderContext& context) {}
-	};
-
-	class Renderer : public NonCopyable
-	{
-	public:
-		explicit Renderer(D3D12Device& device);
+		Renderer();
 		~Renderer();
 
 		void Render();
 
-		void RegisterRendererExtention(IRendererExtention* extention);
-		void UnRegisterRendererExtention(IRendererExtention* extention);
-		void RegisterScene(const IScene* scene);
-		void UnRegisterScene(const IScene* scene);
-		void RegisterViewport(IViewportClient* client);
-		void UnRegisterViewport(IViewportClient* client);
-		ViewData* GetViewportDateTemporary(IViewportClient* client);
-
+		ForwardRenderer& GetForwardRenderer() const { return *m_forwardRenderer; }
 		ImGUIRenderer& GetImGUIRenderer() const { return *m_imGUIRenderer; }
 		DebugRenderer& GetDebugRenderer() const { return *m_debugRenderer; }
 
-		bool IsRecordingCommandList() const { return m_isRecording; }
-
 	private:
+		void ValidateOutputTexture();
+		void UploadStagingBuffers(GraphBuilder& builder);
+		void CopyToBackBuffer(GraphBuilder& builder);
+
 		uint32_t m_frameIndex = 0;
-
-		D3D12Device& m_device;
-
-		EventReceiver<WindowResizeEvent> m_windowResizeReceiver;
-		EventReceiver<> m_windowRefreshReceiver;
-
+		PerFrame<uint64_t> m_fenceValues{};
+		PerFrame<ScopePtr<D3D12CommandList>> m_commandLists;
+		PerFrame<ScopePtr<GraphTransientResourceCache>> m_graphResources;
 		ScopePtr<Texture> m_outputTexture;
-
-		std::unordered_map<const IScene*, ScopePtr<SceneData>> m_sceneData;
-		std::unordered_map<IViewportClient*, ScopePtr<ViewData>> m_viewData;
-		std::vector<IRendererExtention*> m_rendererExtentions;
-
-		PerFrame<uint32_t> m_fenceValues;
-		PerFrame<ScopePtr<D3D12CommandList>> m_cmdList;
 		ScopePtr<ImGUIRenderer> m_imGUIRenderer;
 		ScopePtr<DebugRenderer> m_debugRenderer;
-		bool m_isRecording = false;
+		ScopePtr<ForwardRenderer> m_forwardRenderer;
 	};
 }

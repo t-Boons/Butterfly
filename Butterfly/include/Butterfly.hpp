@@ -26,7 +26,8 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/CameraComponent.hpp"
 
-#include "Renderer/Renderer.hpp" 
+#include "Renderer/Renderer.hpp"
+#include "Renderer/ForwardRenderer.hpp"
 #include "Renderer/ImGUIRenderer.hpp"
 #include "Renderer/Camera.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"

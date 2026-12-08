@@ -1,60 +1,34 @@
 #pragma once
-#include "Core/Common.hpp"
-
-#define GRAPHRESOURCE_LIFETIME 3
+#include "Renderer/D3D12/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 
 namespace Butterfly
 {
-    class D3D12Device;
-    class Texture;
-    class StructuredBuffer;
-
-    struct TextureDesc;
-    struct StructuredBufferDesc;
-
     class GraphTransientResourceCache : private NonCopyable
     {
     public:
-        GraphTransientResourceCache();
-        ~GraphTransientResourceCache();
-
-        void UpdateLifetimes();
+        void ResetUsage();
         void Flush();
 
-        Texture& GetTexture(const TextureDesc& desc, uint64_t hashName);
-        StructuredBuffer& GetBuffer(const StructuredBufferDesc& desc, uint64_t hashName);
+        Texture& GetTexture(const TextureDesc& desc, const std::string& debugName);
+        StructuredBuffer& GetBuffer(const StructuredBufferDesc& desc, const std::string& debugName);
 
     private:
         struct TextureEntry
         {
-            uint32_t Lifetime = 0;
+            TextureDesc Desc;
             ScopePtr<Texture> Resource;
-            ScopePtr<TextureDesc> Desc;
+            bool IsInUse = false;
         };
 
         struct BufferEntry
         {
-            uint32_t Lifetime = 0;
+            StructuredBufferDesc Desc;
             ScopePtr<StructuredBuffer> Resource;
-            ScopePtr<StructuredBufferDesc> Desc;
+            bool IsInUse = false;
         };
 
-        struct RetiredTexture
-        {
-            uint32_t Lifetime = 0;
-            ScopePtr<Texture> Resource;
-        };
-
-        struct RetiredBuffer
-        {
-            uint32_t Lifetime = 0;
-            ScopePtr<StructuredBuffer> Resource;
-        };
-
-        std::unordered_map<uint64_t, TextureEntry> m_textureResources;
-        std::unordered_map<uint64_t, BufferEntry> m_bufferResources;
-
-        std::vector<RetiredTexture> m_retiredTextures;
-        std::vector<RetiredBuffer> m_retiredBuffers;
+        std::vector<TextureEntry> m_textureResources;
+        std::vector<BufferEntry> m_bufferResources;
     };
 }

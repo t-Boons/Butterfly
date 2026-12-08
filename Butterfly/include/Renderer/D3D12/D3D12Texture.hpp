@@ -126,12 +126,12 @@ namespace Butterfly
 		uint32_t ArraySize() const { return m_desc.ArraySize; }
 		uint32_t NumMips() const { return m_desc.NumMips; }
 		uint32_t ViewTypes() const { return m_desc.ViewTypes; }
-		std::string GetDebugName() const { return m_desc.DebugName; }
+		std::string GetDebugName() const { return DebugName(); }
 		D3D12Resource& Resource() { return *m_resource; }
 		const D3D12Resource& Resource() const { return *m_resource; }
 
 		bool IsSRGB() const { return m_desc.IsSRGB; }
-		const std::string& DebugName() const { return m_desc.DebugName; }
+		const std::string& DebugName() const;
 
 	private:
 		Texture(D3D12Device& device, const TextureDesc& desc);

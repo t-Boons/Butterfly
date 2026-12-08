@@ -5,6 +5,7 @@
 #include "Level/Registry/TransformComponent.hpp"
 #include "Serialization/ENTT/ComponentRegistry.hpp"
 #include "Core/Window.hpp"
+#include "Renderer/ForwardRenderer.hpp"
 #include "Renderer/Renderer.hpp"
 
 #include "Core/Application.hpp"
@@ -13,8 +14,6 @@
 #include "Level/Entity.hpp"
 
 #include "Core/FileSystem.hpp"
-
-#include "Renderer/Renderer.hpp"
 
 #include "Renderer/Scene.hpp"
 
@@ -205,21 +204,25 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		if(m_activeLevel)
-		{
-			Application::Get().GetRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
-		}
-
-		m_activeLevel = std::move(level);
-
-		Application::Get().GetRenderer().RegisterScene(m_activeLevel->m_scene.get());
-
-		Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
+		m_queuedLevel = std::move(level);
 	}
 
 	void LevelManager::Tick()
 	{
 		BF_PROFILE_EVENT()
+
+		if(m_queuedLevel)
+		{
+			if(m_activeLevel)
+			{
+				Application::Get().GetRenderer().GetForwardRenderer().UnRegisterScene(m_activeLevel->m_scene.get());
+			}
+
+			m_activeLevel = std::move(m_queuedLevel);
+
+			Application::Get().GetRenderer().GetForwardRenderer().RegisterScene(m_activeLevel->m_scene.get());
+			Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());
+		}
 
 		DestroyPendingEntities();
 	}

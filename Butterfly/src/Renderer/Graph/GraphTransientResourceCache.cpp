@@ -1,88 +1,71 @@
 #include "Renderer/Graph/GraphTransientResourceCache.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
-#include "Renderer/D3D12/D3D12Texture.hpp"
-#include "Renderer/D3D12/D3D12Buffer.hpp"
 
 namespace Butterfly
 {
-    GraphTransientResourceCache::GraphTransientResourceCache()
+    void GraphTransientResourceCache::ResetUsage()
     {
-    }
+        for (auto& entry : m_textureResources)
+            entry.IsInUse = false;
 
-    GraphTransientResourceCache::~GraphTransientResourceCache()
-    {
-        Flush();
-    }
-
-    void GraphTransientResourceCache::UpdateLifetimes()
-    {
-        for (auto it = m_textureResources.begin(); it != m_textureResources.end();)
-        {
-            if (--it->second.Lifetime == 0)
-                it = m_textureResources.erase(it);
-            else
-                ++it;
-        }
-
-        for (auto it = m_bufferResources.begin(); it != m_bufferResources.end();)
-        {
-            if (--it->second.Lifetime == 0)
-                it = m_bufferResources.erase(it);
-            else
-                ++it;
-        }
-
-        std::erase_if(m_retiredTextures, [](RetiredTexture& r) { return --r.Lifetime == 0; });
-        std::erase_if(m_retiredBuffers,  [](RetiredBuffer& r)  { return --r.Lifetime == 0; });
+        for (auto& entry : m_bufferResources)
+            entry.IsInUse = false;
     }
 
     void GraphTransientResourceCache::Flush()
     {
         m_textureResources.clear();
         m_bufferResources.clear();
-        m_retiredTextures.clear();
-        m_retiredBuffers.clear();
     }
 
-    Texture& GraphTransientResourceCache::GetTexture(const TextureDesc& desc, uint64_t hashName)
+    Texture& GraphTransientResourceCache::GetTexture(const TextureDesc& desc, const std::string& debugName)
     {
-        auto it = m_textureResources.find(hashName);
-        if (it != m_textureResources.end())
+        TextureDesc poolDesc = desc;
+        poolDesc.DebugName.clear();
+        auto entry = std::find_if(m_textureResources.begin(), m_textureResources.end(), [&](const TextureEntry& candidate)
         {
-            if (*it->second.Desc == desc)
-            {
-                it->second.Lifetime = GRAPHRESOURCE_LIFETIME;
-                return *it->second.Resource;
-            }
+            return !candidate.IsInUse && candidate.Desc == poolDesc;
+        });
 
-            m_retiredTextures.push_back({ GRAPHRESOURCE_LIFETIME, std::move(it->second.Resource) });
+        if (entry == m_textureResources.end())
+        {
+            TextureDesc allocationDesc = desc;
+            allocationDesc.DebugName = debugName;
+            m_textureResources.push_back({ std::move(poolDesc), D3D12Device::CreateTexture(allocationDesc) });
+            entry = std::prev(m_textureResources.end());
         }
 
-        TextureEntry& entry = m_textureResources[hashName];
-        entry.Lifetime = GRAPHRESOURCE_LIFETIME;
-        entry.Resource = D3D12Device::CreateTexture(desc);
-        entry.Desc = MakeScope<TextureDesc>(desc);
-        return *entry.Resource;
+        entry->Resource->Resource().SetName(debugName);
+        entry->IsInUse = true;
+        return *entry->Resource;
     }
 
-    StructuredBuffer& GraphTransientResourceCache::GetBuffer(const StructuredBufferDesc& desc, uint64_t hashName)
+    StructuredBuffer& GraphTransientResourceCache::GetBuffer(const StructuredBufferDesc& desc, const std::string& debugName)
     {
-        auto it = m_bufferResources.find(hashName);
-        if (it != m_bufferResources.end())
+        StructuredBufferDesc poolDesc = desc;
+        poolDesc.DebugName.clear();
+        poolDesc.Data = nullptr;
+        auto entry = std::find_if(m_bufferResources.begin(), m_bufferResources.end(), [&](const BufferEntry& candidate)
         {
-            if (*it->second.Desc == desc)
-            {
-                it->second.Lifetime = GRAPHRESOURCE_LIFETIME;
-                return *it->second.Resource;
-            }
+            return !candidate.IsInUse && candidate.Desc == poolDesc;
+        });
 
-            m_retiredBuffers.push_back({ GRAPHRESOURCE_LIFETIME, std::move(it->second.Resource) });
+        const bool reused = entry != m_bufferResources.end();
+        if (!reused)
+        {
+            StructuredBufferDesc allocationDesc = desc;
+            allocationDesc.DebugName = debugName;
+            m_bufferResources.push_back({ std::move(poolDesc), D3D12Device::CreateStructuredBuffer(allocationDesc) });
+            entry = std::prev(m_bufferResources.end());
         }
 
-        BufferEntry& entry = m_bufferResources[hashName];
-        entry.Lifetime = GRAPHRESOURCE_LIFETIME;
-        entry.Resource = D3D12Device::CreateStructuredBuffer(desc);
-        entry.Desc = MakeScope<StructuredBufferDesc>(desc);
-        return *entry.Resource;
+        entry->Resource->Resource().SetName(debugName);
+        if (reused && desc.Data)
+        {
+            entry->Resource->UploadData(desc.Data);
+        }
+
+        entry->IsInUse = true;
+        return *entry->Resource;
     }
 }

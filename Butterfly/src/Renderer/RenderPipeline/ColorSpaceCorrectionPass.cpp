@@ -8,10 +8,6 @@ namespace Butterfly
 {
 	void ColorSpaceCorrectionPass::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData, ColorSpace colorSpace)
 	{
-		struct CCPassData
-		{
-		};
-
 		BF_PROFILE_EVENT()
 
 		TextureDesc desc;
@@ -19,12 +15,9 @@ namespace Butterfly
 		desc.Width = viewData.Size.x;
 		desc.Height = viewData.Size.y;
 		desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::RenderTargetable;
-		desc.DebugName = "ColorCorrected_CompositeRenderTarget";
+		Texture* compCopy = builder.CreateTransientTexture(desc, "ColorCorrected_CompositeRenderTarget");
 
-		Texture* compCopy = builder.CreateTransientTexture(HASH("CompositeRenderTarget"), desc);
-
-		CCPassData* data = builder.AllocParameters<CCPassData>();
-		builder.AddPass<CCPassData>("ColorspaceCorrectionPass", [colorSpace, &viewData, compCopy](const CCPassData& data, D3D12CommandList& list)
+		builder.AddPass("ColorspaceCorrectionPass", [colorSpace, &viewData, compCopy](D3D12CommandList& list)
 			{
 				RasterPassStartInfo info;
 				info.RenderTargetLoadOp = LoadOP::Load;

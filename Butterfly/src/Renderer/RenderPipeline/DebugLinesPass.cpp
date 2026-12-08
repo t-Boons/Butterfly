@@ -6,17 +6,11 @@
 
 namespace Butterfly
 {
-    void DebugLinesPass::AddPass(GraphBuilder &builder, const SceneData &sceneData, const ViewData &viewData)
+    void DebugLinesPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
     {
-        struct DebugLinesPassData
-        {
-        };
-
-        DebugLinesPassData *data = builder.AllocParameters<DebugLinesPassData>();
-
-        builder.AddPass<DebugLinesPassData>("DebugRenderer", [&sceneData, &viewData](const DebugLinesPassData &data, D3D12CommandList &list)
-                                               {
-				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
+        builder.AddPass("DebugRenderer", [&viewData, &sceneData](D3D12CommandList &list)
+            {
+				BF_PROFILE_EVENT_DYNAMIC("Debug lines pass");
 
 				RasterPassStartInfo info;
 				info.RenderTarget = viewData.ColorTarget.get();
@@ -38,10 +32,10 @@ namespace Butterfly
 
 				ShaderVariableBuilder(list)
 					.Add(viewData.GetCameraDataBuffer().CBV())
-					.Add(sceneData.Frames.Get(sceneData.FrameIndex).DebugLineBuffer->SRV())
+					.Add(sceneData.GetDebugLineBuffer().SRV())
 					.Submit();
 
-				list.DrawInstanced(sceneData.Frames.Get(sceneData.FrameIndex).DebugLineBuffer->NumWritten(), 1, 0, 0);
+				list.DrawInstanced(sceneData.GetDebugLineBuffer().NumWritten(), 1, 0, 0);
 
 				list.EndRenderPass();
             });

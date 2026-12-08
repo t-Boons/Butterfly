@@ -14,16 +14,12 @@ namespace Butterfly
 
 		void Execute(D3D12CommandList& cmdList) const;
 
-		std::vector<const PassBase*> PassDependencies(const PassBase* pass) const;
-
-		std::vector<PassBase*> Passes;
-		std::unordered_map<std::type_index, int> PassTypes;
-
-		GraphTransientResourceCache& ResourceInitializer;
-
 	private:
-		Graph(GraphTransientResourceCache& initializer);
-
 		friend class GraphBuilder;
+
+		explicit Graph(GraphTransientResourceCache& initializer);
+
+		GraphTransientResourceCache& m_resourceInitializer;
+		std::vector<PassBase*> m_passes;
 	};
 }

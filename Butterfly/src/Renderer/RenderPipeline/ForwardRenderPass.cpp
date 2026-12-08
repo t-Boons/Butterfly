@@ -1,5 +1,4 @@
 #include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
-#include "Renderer/Renderer.hpp"
 
 #include "Renderer/SharedRenderResources.hpp"
 #include "Renderer/Scene.hpp"
@@ -12,11 +11,8 @@ namespace Butterfly
 {
 	void ForwardRenderPass::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
-		struct ForwardRenderer {};
-		ForwardRenderer* params = builder.AllocParameters<ForwardRenderer>();
-
-		builder.AddPass<ForwardRenderer>("Forward Model",
-			[&viewData, &sceneData](const ForwardRenderer& params, D3D12CommandList& list)
+		builder.AddPass("Forward Model",
+			[&viewData, &sceneData](D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
 

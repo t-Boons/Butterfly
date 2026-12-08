@@ -7,6 +7,7 @@
 #include "Shadow.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
+#include "ReflectionProbe.hlsli"
 
 struct FrameData
 {
@@ -25,13 +26,18 @@ struct FrameData
     int MaterialBuffer;
     int NumMaterials;
 
+    int ReflectionProbeBuffer;
+    int NumReflectionProbes;
+    
     int CameraConstantData;
+
 
     int GetNumMeshes() { return NumMeshes; }
     int GetNumModels() { return NumModels; }
     int GetNumLights() { return NumLights; }
     int GetNumShadowMaps() { return NumShadowMaps; }
     int GetNumMaterials() { return NumMaterials; }
+    int GetNumReflectionProbes() { return ReflectionProbeBuffer; }
 
     Mesh GetMesh(int index)
     {
@@ -61,6 +67,12 @@ struct FrameData
     {
         StructuredBuffer<MaterialData> materialBuffer = ResourceDescriptorHeap[MaterialBuffer];
         return materialBuffer[index];
+    }
+
+    ReflectionProbe GetReflectionProbe(int index)
+    {
+        StructuredBuffer<ReflectionProbe> reflectionProbeBuffer = ResourceDescriptorHeap[ReflectionProbeBuffer];
+        return reflectionProbeBuffer[index];
     }
 
     CameraData GetCameraData()

@@ -10,10 +10,8 @@ namespace Butterfly
 {
 	void ShadowRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
-		ShadowMapPass* params = builder.AllocParameters<ShadowMapPass>();
-
-		builder.AddPass<ShadowMapPass>("ShadowMap",
-			[&viewData, &sceneData](const ShadowMapPass& params, D3D12CommandList& list)
+		builder.AddPass("ShadowMap",
+			[&viewData, &sceneData](D3D12CommandList& list)
 			{
 				const std::array<ShadowMap, MAX_SHADOW_MAPS>& shadowMaps = viewData.ShadowMaps.GetShadowMaps();
 				const auto& firstValidShadow = std::find_if(shadowMaps.begin(), shadowMaps.end(), [](const ShadowMap& l) { return l.ShadowMapTexture != nullptr; });

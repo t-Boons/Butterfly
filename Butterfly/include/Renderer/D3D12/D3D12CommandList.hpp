@@ -10,6 +10,7 @@ namespace Butterfly
 	class D3D12View;
 	class IndexBuffer;
 	class D3D12Device;
+	class D3D12CommandList;
 
 	enum class LoadOP
 	{
@@ -49,7 +50,6 @@ namespace Butterfly
 		
 		virtual void Reset() override;
 		virtual void Close() override;
-		virtual void Marker(const std::string& str) override;
 		virtual void BeginGPUMarker(const std::string& str) override;
 		virtual void EndGPUMarker() override;
 		

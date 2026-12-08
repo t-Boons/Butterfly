@@ -42,6 +42,11 @@ namespace Butterfly
     {
     }
 
+    const std::string& LevelScene::GetName() const
+    {
+        return m_level.GetName();
+    }
+
     void LevelScene::Gather(SceneBuilder& builder) const
     {
         BF_PROFILE_EVENT()
@@ -121,6 +126,7 @@ namespace Butterfly
             const glm::vec3 extent = glm::max(glm::abs(transform.GetScale()), glm::vec3(0.0001f));
 
             probe.WorldBounds = AABB{ probeCenter - extent * 0.5f, probeCenter + extent * 0.5f };
+            probe.Center = probeCenter;
             probe.Resolution = reflectionProbe.GetResolutionInPixels();
             probe.IsRealtime = reflectionProbe.GetType() == ReflectionProbeType::Realtime;
 
@@ -128,7 +134,7 @@ namespace Butterfly
         }
     }
 
-    SceneData::SceneData(D3D12Device& device)
+    SceneData::SceneData()
     {
         TypedStructuredBufferDesc desc;
         desc.HeapType = HeapType::Upload;
@@ -137,6 +143,7 @@ namespace Butterfly
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
             Frames.Get(i).LightDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Light>>(desc);
+            Frames.Get(i).ReflectionProbeBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::ReflectionProbe>>(desc);
         }
 
         desc.NumElements = 512;
@@ -149,11 +156,7 @@ namespace Butterfly
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
             Frames.Get(i).DebugLineBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::DebugLine>>(desc);
-        }
-
-        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
-        {
-            Frames.Get(i).Materials = MakeScope<MaterialLibrary>(device);
+            Frames.Get(i).Materials = MakeScope<MaterialLibrary>();
         }
     }
 }

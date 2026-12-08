@@ -31,7 +31,7 @@ namespace Butterfly
 	class MaterialLibrary
 	{
 	public:
-		MaterialLibrary(D3D12Device& device);
+		MaterialLibrary();
 
 		void RegisterMaterial(const AssetEvent& ev);
 		void UnRegisterMaterial(const AssetEvent& ev);
@@ -48,8 +48,6 @@ namespace Butterfly
 		std::vector<MaterialData> m_materialData;
 		std::vector<UUID> m_materialUUIDs;
 		std::unordered_map<UUID, uint32_t> m_materialIndexMap;
-
-		D3D12Device& m_device;
 
 		ScopePtr<StructuredBuffer> m_materialBuffer;
 		EventReceiver<AssetEvent> m_assetAddedReceiver;

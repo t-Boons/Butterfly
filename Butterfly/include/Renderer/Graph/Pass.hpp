@@ -1,65 +1,62 @@
 #pragma once
 #include "Core/Common.hpp"
-#include "Renderer/D3D12/D3D12CommandList.hpp"
 
 namespace Butterfly
 {
 	class D3D12CommandList;
 
-	class PassBase
+	class PassBase : private NonCopyable
 	{
 	public:
-		friend class GraphBuilder;
-		friend class Graph;
-
-		PassBase() = default;
-		PassBase(const PassBase&) = delete;
-
 		virtual ~PassBase() = default;
-
 		const std::string& Name() const { return m_name; }
 
 	protected:
-		virtual void Execute(D3D12CommandList& ctx) = 0;
-
-		const std::vector<std::type_index>& Dependencies() const { return m_dependencies; }
-
-		std::vector<std::type_index> m_dependencies;
-		std::string m_name;
-	};
-
-	template<typename Params>
-	class Pass : public PassBase
-	{
-	public:
-		friend class GraphBuilder;
-		friend class Graph;
-
-	protected:
-		Pass();
-		virtual void Execute(D3D12CommandList& cmdList) override;
+		PassBase() = default;
+		PassBase(const std::string& name, bool useMarker) : m_name(name), m_useMarker(useMarker) {}
+		virtual void Execute(D3D12CommandList& cmdList) = 0;
 
 	private:
-		std::function<void(const Params&, D3D12CommandList&)> m_executeLambda;
-		Params m_parameters;
+		friend class Graph;
+		friend class GraphBuilder;
+		std::string m_name;
+		bool m_useMarker = true;
 	};
 
-	////////////////////
-	// Implementation //
-	////////////////////
+	class EmptyPass : public PassBase
+	{
+	public:
+		EmptyPass(const std::string& name, std::function<void(D3D12CommandList&)> execute, bool useMarker)
+			: PassBase(name, useMarker), m_execute(std::move(execute))
+		{
+		}
+
+	private:
+		void Execute(D3D12CommandList& cmdList) override
+		{
+			BF_PROFILE_EVENT();
+			if (m_execute)
+			{
+				m_execute(cmdList);
+			}
+		}
+
+		std::function<void(D3D12CommandList&)> m_execute;
+	};
 
 	template<typename Params>
-	inline Pass<Params>::Pass()
-		: m_parameters(Params())
+	class Pass final : public PassBase
 	{
-	}
+	private:
+		friend class GraphBuilder;
 
-	template<typename Params>
-	inline void Pass<Params>::Execute(D3D12CommandList& cmdList)
-	{
-		BF_PROFILE_EVENT();
+		void Execute(D3D12CommandList& cmdList) override
+		{
+			BF_PROFILE_EVENT();
+			m_execute(m_parameters, cmdList);
+		}
 
-		m_executeLambda(m_parameters, cmdList);
-	}
-
+		Params m_parameters{};
+		std::function<void(const Params&, D3D12CommandList&)> m_execute;
+	};
 }

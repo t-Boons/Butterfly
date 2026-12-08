@@ -9,7 +9,7 @@
 
 namespace Butterfly
 {
-	void SkyboxCreationPass::AddPass(SceneData& sceneData, D3D12CommandList &list)
+	void SkyboxPreperationPass::AddPass(SceneData& sceneData, GraphBuilder &builder)
 	{
 		if(!sceneData.IsEnviromentDirty)
 		{
@@ -66,7 +66,8 @@ namespace Butterfly
 					{
 						continue;
 					}
-					GraphicsCommands::Blit(list, *textures[i], *sceneData.Enviroment.Sky, 0, i);
+
+					builder.AddBlitPass("BlitSkyboxFace", *textures[i], *sceneData.Enviroment.Sky, 0, i);
 				}
 			}
 
@@ -89,12 +90,10 @@ namespace Butterfly
 				desc.DebugName = "SkyboxCubemap";
 				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
 
-				GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
-			}
-
-			for (uint32_t i = 0; i < 6; ++i)
-			{
-				GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+				builder.AddPass("EquirectangularToCubemap", [asset, &sceneData](D3D12CommandList& list)
+				{
+					GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
+				});
 			}
 
 			TextureDesc irradianceDesc;
@@ -108,8 +107,6 @@ namespace Butterfly
 			irradianceDesc.DebugName = "SkyboxIrradiance";
 			sceneData.Enviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
 
-			GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
-
 			TextureDesc prefilterDesc;
 			prefilterDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 			prefilterDesc.Dimension = TextureDimension::Texture2D;
@@ -121,7 +118,16 @@ namespace Butterfly
 			prefilterDesc.DebugName = "SkyboxPrefilter";
 			sceneData.Enviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
 
-			GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
+			builder.AddPass("GenerateEnvMaps", [&sceneData](D3D12CommandList& list)
+			{
+				for (uint32_t i = 0; i < 6; ++i)
+				{
+					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+				}
+
+				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
+				GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
+			});
 		}
 	}
 
@@ -132,13 +138,8 @@ namespace Butterfly
 			return;
 		}
 
-		SkyboxPassParams* params = builder.AllocParameters<SkyboxPassParams>();
-		params->SkyboxTexture = sceneData.Enviroment.Sky.get();
-		params->IrradianceTexture = sceneData.Enviroment.Irradiance.get();
-		params->PrefilterTexture = sceneData.Enviroment.Prefilter.get();
-
-		builder.AddPass<SkyboxPassParams>("Skybox",
-			[&viewData, &sceneData](const SkyboxPassParams& params, D3D12CommandList& list)
+		builder.AddPass("Skybox",
+			[&viewData, &sceneData](D3D12CommandList& list)
 			{
 				BF_PROFILE_EVENT_DYNAMIC("Skybox pass");
 

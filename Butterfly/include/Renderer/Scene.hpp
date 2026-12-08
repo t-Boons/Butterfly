@@ -1,15 +1,15 @@
 #pragma once
 #include "Core/Common.hpp"
+#include "Renderer/DebugRenderer.hpp"
 #include "Renderer/GPUStructs.hpp"
 #include "Renderer/Material.hpp"
-#include "Renderer/DebugRenderer.hpp"
 
 
 namespace Butterfly
 {
     class MeshObject;
     class LightObject;
-    class SceneData;
+    struct SceneData;
     class EnviromentMap;
     class EnviromentObject;
     class LightComponent;
@@ -32,6 +32,7 @@ namespace Butterfly
     {
     public:
         virtual void Gather(SceneBuilder &builder) const = 0;
+        virtual const std::string& GetName() const = 0;
         virtual ~IScene() = default;
     };
 
@@ -42,6 +43,7 @@ namespace Butterfly
         LevelScene(Level& level);
 
         void Gather(SceneBuilder &builder) const override;
+        const std::string& GetName() const override;
     private:
         Level& m_level;
     };
@@ -49,12 +51,11 @@ namespace Butterfly
 
     struct SceneData
 	{
-		SceneData(D3D12Device& device);
+		SceneData();
 
 		std::vector<MeshObject> Objects;
 		std::vector<LightObject> Lights;
         std::vector<ReflectionProbeObject> ReflectionProbes;
-		std::vector<DebugRenderer::DebugLine> DebugLines;
         EnviromentObject EnviromentSource{};
         bool IsEnviromentDirty = false;
         
@@ -73,16 +74,18 @@ namespace Butterfly
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Light>> LightDataBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Model>> ModelDataBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Mesh>> MeshDataBuffer;
+			ScopePtr<TypedStructuredBuffer<GPUStructs::ReflectionProbe>> ReflectionProbeBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::DebugLine>> DebugLineBuffer;
 		};
 
 		PerFrame<Frame> Frames;
 		uint32_t FrameIndex = 0;
 
-
 		const MaterialLibrary& GetMaterialLibrary() const { return *Frames.Get(FrameIndex).Materials; }
 		const TypedStructuredBuffer<GPUStructs::Light>& GetLightDataBuffer() const { return *Frames.Get(FrameIndex).LightDataBuffer; }
 		const TypedStructuredBuffer<GPUStructs::Model>& GetModelDataBuffer() const { return *Frames.Get(FrameIndex).ModelDataBuffer; }
 		const TypedStructuredBuffer<GPUStructs::Mesh>& GetMeshDataBuffer() const { return *Frames.Get(FrameIndex).MeshDataBuffer; }
+		const TypedStructuredBuffer<GPUStructs::ReflectionProbe>& GetReflectionProbeBuffer() const { return *Frames.Get(FrameIndex).ReflectionProbeBuffer; }
+		const TypedStructuredBuffer<GPUStructs::DebugLine>& GetDebugLineBuffer() const { return *Frames.Get(FrameIndex).DebugLineBuffer; }
 	};
 }

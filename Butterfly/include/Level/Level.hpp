@@ -108,5 +108,6 @@ namespace Butterfly
 		void DestroyChildren(entt::entity entity);
 
 		ScopePtr<Level> m_activeLevel;
+		ScopePtr<Level> m_queuedLevel;
 	};
 }

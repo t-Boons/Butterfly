@@ -40,7 +40,7 @@ namespace Butterfly
 		uint32_t NumBytes() const { return m_desc.NumElements * m_desc.Stride; }
 		void Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
 		uint32_t NumElements() const { return m_desc.NumElements; }
-		std::string GetDebugName() const { return m_desc.DebugName; }
+		std::string GetDebugName() const;
 		
 		D3D12Resource& Resource() const;
 		ID3D12Resource2* HWResource() const;
@@ -48,8 +48,10 @@ namespace Butterfly
 		
 	private:
 		StructuredBuffer(D3D12Device& device, const StructuredBufferDesc& bufferDesc);
+		void UploadData(const void* data);
 		
 		friend class D3D12Device;
+		friend class GraphTransientResourceCache;
 		D3D12Device& m_device;
 		ScopePtr<D3D12Resource> m_resource;
 		ScopePtr<ShaderResourceView> m_srv;
@@ -104,6 +106,7 @@ namespace Butterfly
 		void Clear()
 		{
 			Data.clear();
+			m_numWritten = 0;
 		}
 
 		std::vector<T> Data;

@@ -4,7 +4,6 @@
 #include "Asset/AssetTypes.hpp"
 #include "tinygltf/tiny_gltf.h"
 #include "Core/Application.hpp"
-#include "Renderer/Renderer.hpp"
 
 namespace Butterfly
 {

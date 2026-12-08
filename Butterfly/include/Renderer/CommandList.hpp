@@ -10,7 +10,6 @@ namespace Butterfly
 		virtual ~CommandList() = default;
 		virtual void Reset() = 0;
 		virtual void Close() = 0;
-		virtual void Marker(const std::string& str) = 0;
 		virtual void BeginGPUMarker(const std::string& str) = 0;
 		virtual void EndGPUMarker() = 0;
 

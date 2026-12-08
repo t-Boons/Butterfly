@@ -4,6 +4,7 @@
 #include "imgui/imgui_impl_dx12.h"
 #include "imgui/imgui_impl_glfw.h"
 #include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/Graph/GraphBuilder.hpp"
 #include "Core/Window.hpp"
 #include "Core/Application.hpp"
 
@@ -144,29 +145,30 @@ namespace Butterfly
             ImGui::DestroyContext();
         }
 
-
-        void Render(D3D12CommandList& cmdList, Texture& outputTexture)
+        void Render(GraphBuilder &builder, Texture &outputTexture)
         {
-			ImGui_ImplDX12_NewFrame();
-			ImGui_ImplGlfw_NewFrame();
-			ImGui::NewFrame();
-			ImGuizmo::BeginFrame();
+            ImGui_ImplDX12_NewFrame();
+            ImGui_ImplGlfw_NewFrame();
+            ImGui::NewFrame();
+            ImGuizmo::BeginFrame();
 
             ImGUIBuildUI.Broadcast();
-            
+
             ImGui::Render();
 
-			RasterPassStartInfo passInfo;
-			passInfo.RenderTarget = &outputTexture;
-			passInfo.RenderTargetLoadOp = LoadOP::Load;
-			cmdList.StartRenderPass(passInfo, "ImGUI Render");
-			ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.List());
-			cmdList.EndRenderPass();
+            builder.AddPass("ImGUI Render", [this, &outputTexture](D3D12CommandList &cmdList)
+                {
+                    RasterPassStartInfo passInfo;
+                    passInfo.RenderTarget = &outputTexture;
+                    passInfo.RenderTargetLoadOp = LoadOP::Load;
+                    cmdList.StartRenderPass(passInfo, "ImGUI Render");
+                    ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.List());
+                    cmdList.EndRenderPass();
+                });
         }
 
-        void Present()
+        void UpdatePresentWindow()
         {
-            // Update ImGUI viewports outside of the screen.
             if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable)
             {
                 ImGui::UpdatePlatformWindows();

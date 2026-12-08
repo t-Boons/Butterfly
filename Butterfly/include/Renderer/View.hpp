@@ -25,7 +25,6 @@ namespace Butterfly
     };
 
     class D3D12Device;
-    class GraphTransientResourceCache;
     struct ViewData
     {
         ViewData();
@@ -35,7 +34,6 @@ namespace Butterfly
         {
             ScopePtr<TypedConstantBuffer<GPUStructs::FrameData>> FrameDataBuffer;
             ScopePtr<TypedConstantBuffer<GPUStructs::CameraData>> CameraDataBuffer;
-            ScopePtr<GraphTransientResourceCache> GraphResources;
         };
 
         const TypedConstantBuffer<GPUStructs::FrameData>& GetFrameDataBuffer() const { return *Frames.Get(FrameIndex).FrameDataBuffer; }
@@ -55,7 +53,7 @@ namespace Butterfly
         ScopePtr<Texture> DepthTarget;
 
         uint32_t FrameIndex = 0;
-        uint32_t FenceValue = 0;
+        uint64_t FenceValue = 0;
     };
 
     class IScene;

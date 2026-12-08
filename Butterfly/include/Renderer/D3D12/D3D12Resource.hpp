@@ -30,6 +30,9 @@ namespace Butterfly
 
 		ID3D12Resource2* HWResource() const { return m_hwResource; }
 
+		void SetName(const std::string& name);
+		const std::string& GetDebugName() const { return m_debugName; }
+
 		friend class D3D12ResourceDescription;
 
 	private:

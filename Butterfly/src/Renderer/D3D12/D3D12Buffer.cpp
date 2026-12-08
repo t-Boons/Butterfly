@@ -35,37 +35,11 @@ namespace Butterfly
             m_device,
             D3D12ResourceDescription::Buffer(numBytes)
             .HeapType(heapType)
-            .InitialState(D3D12_RESOURCE_STATE_COMMON)
+            .InitialState(bufferDesc.HeapType == HeapType::Upload ? D3D12_RESOURCE_STATE_GENERIC_READ : D3D12_RESOURCE_STATE_COMMON)
             .SetName(bufferDesc.DebugName));
 
         if (bufferDesc.Data)
-        {
-            ScopePtr<D3D12Resource> uploadResource = MakeScope<D3D12Resource>(
-                m_device,
-                D3D12ResourceDescription::Buffer(numBytes)
-                .HeapType(D3D12_HEAP_TYPE_UPLOAD)
-                .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
-                .SetName(bufferDesc.DebugName + " intermediate upload resource."));
-
-            uploadResource->Write(bufferDesc.Data, numBytes);
-
-            ScopePtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
-
-            m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
-            copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
-            copyList->Close();
-            m_device.GetQueue(QueueType::Copy).Execute(*copyList);
-            m_device.GetQueue(QueueType::Copy).FlushQueue();
-
-            ScopePtr<D3D12CommandList> transitionList = m_device.CreateCommandList();
-            m_resource->TransitionAll(*transitionList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
-
-            transitionList->Close();
-            m_device.GetQueue(QueueType::Direct).Execute(*transitionList);
-            m_device.GetQueue(QueueType::Direct).FlushQueue();
-
-            uploadResource.reset();
-        }
+            UploadData(bufferDesc.Data);
 
         D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = {};
         srvDesc.ViewDimension = D3D12_SRV_DIMENSION_BUFFER;
@@ -77,6 +51,39 @@ namespace Butterfly
         srvDesc.Buffer.NumElements = bufferDesc.NumElements;
 
         m_srv = MakeScope<ShaderResourceView>(m_device, *m_resource, srvDesc);
+    }
+
+    void StructuredBuffer::UploadData(const void* data)
+    {
+        if (m_desc.HeapType == HeapType::Upload)
+        {
+            Write(data, NumBytes());
+            return;
+        }
+
+        D3D12Resource uploadResource(
+            m_device,
+            D3D12ResourceDescription::Buffer(NumBytes())
+            .HeapType(D3D12_HEAP_TYPE_UPLOAD)
+            .InitialState(D3D12_RESOURCE_STATE_GENERIC_READ)
+            .SetName(GetDebugName() + " intermediate upload resource."));
+        uploadResource.Write(data, NumBytes());
+
+        // Reused buffers can still be in a shader resource state from their last use.
+        auto copyList = m_device.CreateCommandList();
+        m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
+        copyList->List()->CopyResource(m_resource->HWResource(), uploadResource.HWResource());
+        m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
+        copyList->Close();
+
+        auto& queue = m_device.GetQueue(QueueType::Direct);
+        queue.Execute(*copyList);
+        queue.FlushQueue();
+    }
+
+    std::string StructuredBuffer::GetDebugName() const
+    {
+        return Resource().GetDebugName();
     }
 
     StructuredBuffer::~StructuredBuffer()

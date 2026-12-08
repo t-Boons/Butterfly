@@ -23,9 +23,7 @@ namespace Butterfly
 
         const std::vector<DebugLine>& GetDebugDrawVertices() { return m_debugVertices; }
         void ClearDebugDrawVertices() { m_debugVertices.clear(); }
-
-
-
+		
 	private:
 		std::vector<DebugLine> m_debugVertices;
 	};

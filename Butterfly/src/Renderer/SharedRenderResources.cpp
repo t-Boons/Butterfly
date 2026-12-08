@@ -1,12 +1,11 @@
 #include "Renderer/SharedRenderResources.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
-#include "Renderer/Renderer.hpp"
 #include "Core/FileSystem.hpp"
 #include "Core/Application.hpp"
 
 namespace Butterfly
 {
-    SharedRenderResources::SharedRenderResources(D3D12Device& device)
+    SharedRenderResources::SharedRenderResources()
     {
         BF_CORE_LOG_INFO("Initializing SharedRenderResources");
 

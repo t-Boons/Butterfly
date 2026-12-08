@@ -3,7 +3,6 @@
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "stbimage/stb_image.h"
 #include "Core/Application.hpp"
-#include "Renderer/Renderer.hpp"
 
 namespace Butterfly
 {

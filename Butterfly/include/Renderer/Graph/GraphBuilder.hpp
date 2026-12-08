@@ -1,114 +1,80 @@
 #pragma once
 #include "Core/Common.hpp"
-#include "Pass.hpp"
 #include "Graph.hpp"
+#include "Pass.hpp"
 
 namespace Butterfly
 {
 	class D3D12CommandList;
-	class Graph;
 	class Texture;
 	class StructuredBuffer;
 	struct TextureDesc;
 	struct StructuredBufferDesc;
 	class GraphTransientResourceCache;
-
+	class GraphBuilder;
+	
+	struct PassMarkerScope
+	{
+		PassMarkerScope(GraphBuilder& builder, const std::string& name);
+		~PassMarkerScope();
+		GraphBuilder& Builder;
+		std::string Name;
+	};
+	
 	class GraphBuilder : private NonCopyable
 	{
 	public:
 		GraphBuilder(GraphTransientResourceCache& initializer);
 		~GraphBuilder();
 
-		template<typename PassType, typename ParamStruct>
-		ParamStruct* GetPassData() const;
+		void BeginGPUMarker(const std::string& name);
+		void EndGPUMarker();
 
-		template<typename ParamStruct>
-		void AddPass(const std::string& name, std::function<void(const ParamStruct&, D3D12CommandList&)>&& exec);
+		template<typename Params>
+		Params* CreatePassParams()
+		{
+			if (!CheckBuilding())
+				return nullptr;
+			auto* pass = new Pass<Params>();
+			auto* params = std::addressof(pass->m_parameters);
+			m_pendingPasses.emplace(params, pass);
+			return params;
+		}
 
-		template<typename ParamStruct>
-		ParamStruct* AllocParameters();
-			
-		Texture* CreateTransientTexture(uint64_t hashName, const TextureDesc& desc);
-		StructuredBuffer* CreateTransientStructuredBuffer(uint64_t hashName, const StructuredBufferDesc& desc);
+		void AddPass(const std::string& name, std::function<void(D3D12CommandList&)> execute = {});
 
-		template<typename ParamStruct>
-		bool HasPassType() const;
+		template<typename Params>
+		void AddPass(const std::string& name, Params* params, std::function<void(const Params&, D3D12CommandList&)> execute)
+		{
+			BF_PROFILE_EVENT();
 
-		const Graph* Create();
+			if (!CheckBuilding())
+				return;
+
+			const auto pending = m_pendingPasses.find(params);
+			auto* pass = pending == m_pendingPasses.end() ? nullptr : dynamic_cast<Pass<Params>*>(pending->second);
+			BF_CORE_ASSERT(pass && execute, "AddPass requires unused parameters from this builder and an execution callback.");
+
+			pass->m_name = name;
+			pass->m_execute = std::move(execute);
+			m_graph->m_passes.push_back(pass);
+			m_pendingPasses.erase(pending);
+		}
+
+		Texture* CreateTransientTexture(const TextureDesc& desc, const std::string& debugName);
+		StructuredBuffer* CreateTransientStructuredBuffer(const StructuredBufferDesc& desc, const std::string& debugName);
+
+		void AddBlitPass(const std::string& name, class Texture& src, class Texture& dst, uint32_t srcSlice, uint32_t dstSlice);
+
+		// The caller owns the returned graph.
+		const Graph* Compile();
 
 	private:
-		void SortPasses();
-		void CalculateFencePoints();
-
-		template<typename ParamStruct>
-		Pass<ParamStruct>* PassFromType() const;
-
+		bool CheckBuilding() const;
+		void AddCommandPass(const std::string& name, std::function<void(D3D12CommandList&)> execute, bool useMarker);
 
 		Graph* m_graph;
-		bool m_hasBeenCreated;
+		std::unordered_map<const void*, PassBase*> m_pendingPasses;
+		size_t m_openGPUMarkers = 0;
 	};
-
-	////////////////////
-	// Implementation //
-	////////////////////
-
-	template<typename PassType, typename ParamStruct>
-	inline ParamStruct* GraphBuilder::GetPassData() const
-	{
-		BF_PROFILE_EVENT();
-
-		static_assert(!std::is_same<PassType, ParamStruct>::value, "PassType and ParamStruct may not be the same type.");
-
-		Pass<ParamStruct>* pass = PassFromType<ParamStruct>();
-		if (!pass)
-		{
-			return nullptr;
-		}
-
-		return &pass->m_parameters;
-	}
-
-
-	template<typename ParamStruct>
-	inline void GraphBuilder::AddPass(const std::string& name, std::function<void(const ParamStruct&, D3D12CommandList&)>&& exec)
-	{
-		BF_PROFILE_EVENT();
-
-		PassFromType<ParamStruct>()->m_executeLambda = exec;
-		PassFromType<ParamStruct>()->m_name = name;
-	}
-
-	template<typename ParamStruct>
-	inline ParamStruct* GraphBuilder::AllocParameters()
-	{
-		BF_PROFILE_EVENT();
-
-		BF_CORE_ASSERT(!HasPassType<ParamStruct>(), "Duplicate pass with ParamStruct: %s", typeid(ParamStruct).name());
-		auto* pass = new Pass<ParamStruct>();
-
-		m_graph->PassTypes[typeid(ParamStruct)] = static_cast<uint32_t>(m_graph->Passes.size());
-		m_graph->Passes.push_back(pass);
-
-		return &pass->m_parameters;
-	}
-
-	template<typename ParamStruct>
-	inline Pass<ParamStruct>* GraphBuilder::PassFromType() const
-	{
-		BF_PROFILE_EVENT();
-
-		if (!HasPassType<ParamStruct>())
-		{
-			return nullptr;
-		}
-		return reinterpret_cast<Pass<ParamStruct>*>(m_graph->Passes[m_graph->PassTypes[typeid(ParamStruct)]]);
-	}
-
-	template<typename ParamStruct>
-	inline bool GraphBuilder::HasPassType() const
-	{
-		BF_PROFILE_EVENT();
-
-		return m_graph->PassTypes.find(typeid(ParamStruct)) != m_graph->PassTypes.end();
-	}
 }

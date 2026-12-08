@@ -1,5 +1,4 @@
 #include "EditorViewport/ThumbnailProcessor.hpp"
-#include "Renderer/Renderer.hpp"
 #include "Core/Application.hpp"
 
 namespace Butterfly

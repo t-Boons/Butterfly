@@ -1,5 +1,6 @@
 #pragma once
 #include "Butterfly.hpp"
+#include <optional>
 
 namespace Butterfly
 {
@@ -14,6 +15,7 @@ namespace Butterfly
 		void OnRenderImGUI();
 
 		void RunBeforeImGuiRender(const std::function<void()>& func);
+		void QueueLevelLoad(const std::filesystem::path& path);
 
 		Entity m_selectedEntity;
 	private:
@@ -21,5 +23,6 @@ namespace Butterfly
 		std::vector<ScopePtr<IEditorViewportExtention>> m_viewportExtentions;
 		EventReceiver<> m_ImGUIRenderReceiver;
 		std::queue<std::function<void()>> m_runBeforeImGuiRender;
+		std::optional<std::filesystem::path> m_pendingLevelPath;
 	};
 }

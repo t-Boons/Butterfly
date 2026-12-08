@@ -42,6 +42,7 @@ add_library(Butterfly STATIC
     src/Serialization/ENTT/ComponentRegistry.cpp
 
     src/Renderer/Renderer.cpp
+    src/Renderer/ForwardRenderer.cpp
     src/Renderer/D3D12/D3D12Buffer.cpp
     src/Renderer/D3D12/D3D12Sampler.cpp
     src/Renderer/D3D12/D3D12Texture.cpp
