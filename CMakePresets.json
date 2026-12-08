@@ -10,7 +10,8 @@
       "installDir": "${sourceDir}/out/install/${presetName}",
       "cacheVariables": {
         "CMAKE_C_COMPILER": "cl.exe",
-        "CMAKE_CXX_COMPILER": "cl.exe"
+        "CMAKE_CXX_COMPILER": "cl.exe",
+        "CMAKE_MSVC_DEBUG_INFORMATION_FORMAT": "$<$<CONFIG:Debug,RelWithDebInfo>:Embedded>"
       },
       "condition": {
         "type": "equals",
@@ -50,5 +51,12 @@
       "inherits": "x64-debug",
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
     }
+  ],
+  "buildPresets": [
+    { "name": "windows-build", "hidden": true, "jobs": 4 },
+    { "name": "x64-debug", "configurePreset": "x64-debug", "inherits": "windows-build" },
+    { "name": "x64-release-profile", "configurePreset": "x64-release-profile", "inherits": "windows-build" },
+    { "name": "x64-release-deb", "configurePreset": "x64-release-deb", "inherits": "windows-build" },
+    { "name": "x64-shipping", "configurePreset": "x64-shipping", "inherits": "windows-build" }
   ]
 }

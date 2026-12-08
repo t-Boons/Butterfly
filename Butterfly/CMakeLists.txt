@@ -78,7 +78,9 @@ add_library(Butterfly STATIC
     src/Renderer/Graph/GraphTransientResourceCache.cpp
 )
 
-target_compile_definitions(Butterfly PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+# Consumers reusing the PCH must use the same Windows header definitions.
+target_compile_definitions(Butterfly PUBLIC NOMINMAX WIN32_LEAN_AND_MEAN)
+target_precompile_headers(Butterfly PRIVATE include/Core/Common.hpp)
 
 target_include_directories(Butterfly
     PUBLIC
