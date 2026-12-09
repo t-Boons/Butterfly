@@ -245,9 +245,19 @@ namespace Butterfly
 		return Get().m_samplerCache->GetOrCreate(desc);
 	}
 
+	D3D12Sampler& D3D12Device::GetOrCreateSampler(const SamplerComparisonDesc& desc)
+	{
+		return Get().m_samplerCache->GetOrCreate(desc);
+	}
+
 	Shader* D3D12Device::GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
 	{
 		return &Get().m_shaderCache->GetOrCreate(filePath, macros);
+	}
+
+	CombinedShader* D3D12Device::GetOrCreateCombinedShader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+	{
+		return &Get().m_shaderCache->GetOrCreateCombinedShader(filePath, macros);
 	}
 
 	const D3D12Pipeline& D3D12Device::GetOrCreatePipeline(const GraphicsPipelineDesc& desc)

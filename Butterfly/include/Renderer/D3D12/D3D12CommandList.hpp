@@ -61,8 +61,8 @@ namespace Butterfly
 		void SetColorTarget(Texture& color, uint32_t slice = 0, uint32_t mip = 0);
 		void SetDepthStencilTarget(Texture& depthStencil, uint32_t slice = 0);
 		
-		void ClearRenderTarget(Texture& color, const glm::vec4& clearColor);
-		void ClearDepthStencilTarget(Texture& depthStencil, float depthValue = 1.0f, uint8_t stencilValue = 0, uint32_t slice = 0);
+		void ClearColorTarget(Texture& color, const glm::vec4& clearColor, uint32_t slice = 0, uint32_t sliceCount = 1);
+		void ClearDepthStencilTarget(Texture& depthStencil, float depthValue = 1.0f, uint8_t stencilValue = 0, uint32_t slice = 0, uint32_t sliceCount = 1);
 		
 		void SetGraphicsPSO(const GraphicsPSOInfo& pso);
 		void SetComputePSO(const ComputePSOInfo& pso);
@@ -107,6 +107,7 @@ namespace Butterfly
 		D3D12_CPU_DESCRIPTOR_HANDLE m_depthStencilView = {};
 
 		bool m_bindlessBound = false;
+		bool m_psoBound = false;
 		PassType m_currentPassType = PassType::None;
 		bool m_passRecording = false;
 		std::string m_passName;

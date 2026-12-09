@@ -9,7 +9,7 @@ struct ButterIndices
 ConstantBuffer<ButterIndices> resources : register(b0);
 
 [numthreads(8, 8, 1)]
-void main(uint3 id : SV_DispatchThreadID)
+void CSMain(uint3 id : SV_DispatchThreadID)
 {
     if (id.x >= resources.resX || id.y >= resources.resY)
     {

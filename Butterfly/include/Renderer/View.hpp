@@ -7,7 +7,6 @@ namespace Butterfly
 {
     struct RenderSettings
     {
-        glm::vec4 BackgroundColor = glm::vec4{ 0.11f, 0.09f, 0.07f, 1.0f };
         bool ShouldBeRendered = true;
         bool DrawDebugLines = false;
     };

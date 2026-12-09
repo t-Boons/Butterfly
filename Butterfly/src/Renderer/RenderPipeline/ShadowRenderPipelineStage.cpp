@@ -33,7 +33,7 @@ namespace Butterfly
 				pso.DepthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 				pso.DepthStencil.WriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
 				pso.DepthStencil.EnableDepth = true;
-				pso.VertexShader = D3D12Device::GetOrCreateShader("ShadowMap_vert.hlsl");
+				pso.VertexShader = D3D12Device::GetOrCreateShader("ShadowMap_vs.hlsl");
 				list.SetGraphicsPSO(pso);
 
 				for (uint32_t shadowMapIndex = 0; shadowMapIndex < MAX_SHADOW_MAPS; shadowMapIndex++)

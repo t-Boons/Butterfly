@@ -21,7 +21,7 @@ struct V2P
     float4 color : COLOR0;
 };
 
-V2P main(uint vertexID : SV_VertexID)
+V2P VSMain(uint vertexID : SV_VertexID)
 {
     ConstantBuffer<CameraData> uniforms = ResourceDescriptorHeap[resources.cameraDataIndex];
     StructuredBuffer<Vertex> vertices = ResourceDescriptorHeap[resources.vertexIndex];
@@ -32,4 +32,9 @@ V2P main(uint vertexID : SV_VertexID)
     output.color = vertices[vertexID].Color;
     output.position = mul(MVP, float4(vertices[vertexID].Position, 1.0f));
     return output;
+}
+
+float4 PSMain(V2P pixelInput) : SV_TARGET0
+{
+    return pixelInput.color;
 }

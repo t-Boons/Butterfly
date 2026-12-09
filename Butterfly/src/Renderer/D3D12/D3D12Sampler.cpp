@@ -36,7 +36,23 @@ namespace Butterfly
 	{
 		D3D12Device::Get().GetDescriptorAllocatorSampler().FreeHandle(m_viewIndex);
 	}
+    D3D12Sampler& SamplerCache::GetOrCreate(const SamplerComparisonDesc& desc)
+    {
+		BF_PROFILE_EVENT();
 
+		auto it = s_samplerCache.find(D3D12Sampler::CalculateHash(desc.Desc));
+		if (it != s_samplerCache.end())
+		{
+			return *(it->second);
+		}
+		else
+		{
+			auto sampler = MakeScope<D3D12Sampler>(&desc.Desc);
+			BF_CORE_LOG_TRACE("Created New ComparisonSampler with hash: %llu", sampler->GetHash());
+			auto inserted = s_samplerCache.emplace(sampler->GetHash(), std::move(sampler));
+			return *inserted.first->second;
+		}
+    }
     D3D12Sampler& SamplerCache::GetOrCreate(const SamplerDesc& desc)
     {
 		BF_PROFILE_EVENT();

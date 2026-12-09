@@ -24,17 +24,12 @@ namespace Butterfly
 		inline ShaderType ShaderTypeFromFilePath(const std::string& filePath)
 		{
 			BF_PROFILE_EVENT();
-			const std::filesystem::path path(filePath);
-			const std::string extension = path.extension().string();
-			if (extension == ".hlsl")
-			{
-				if (filePath.find("_vert") != std::string::npos)
-					return ShaderType::Vertex;
-				else if (filePath.find("_frag") != std::string::npos)
-					return ShaderType::Pixel;
-				else if (filePath.find("_cs") != std::string::npos)
-					return ShaderType::Compute;
-			}
+			if (filePath.ends_with("_vs.hlsl"))
+				return ShaderType::Vertex;
+			else if (filePath.ends_with("_ps.hlsl"))
+				return ShaderType::Pixel;
+			else if (filePath.ends_with("_cs.hlsl"))
+				return ShaderType::Compute;
 			BF_CORE_LOG_CRITICAL("Invalid shader file path: %s", filePath.c_str());
 			return ShaderType::Vertex;
 		}
@@ -52,11 +47,20 @@ namespace Butterfly
 		return hash;
 	}
 
-	Shader::Shader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
-		: m_hash(CalculateHash(filePath, macros)), m_type(Utils::ShaderTypeFromFilePath(filePath))
+	uint64_t Shader::CalculateHash(const std::string& filePath, const std::vector<ShaderMacro>& macros, ShaderType type, const std::string& entryPoint)
+	{
+		uint64_t hash = CalculateHash(filePath, macros);
+		Utils::SumHash(hash, static_cast<uint32_t>(type));
+		Utils::SumHash(hash, std::hash<std::string>()(entryPoint));
+		return hash;
+	}
+
+	Shader::Shader(const std::string& filePath, const std::vector<ShaderMacro>& macros, ShaderType type, const std::string& entryPoint)
+		: m_hash(CalculateHash(filePath, macros, type, entryPoint)), m_type(type)
 	{
 		BF_PROFILE_EVENT();
 
+		const std::wstring wideEntryPoint = Utils::StringToWString(entryPoint);
 		ComPtr<IDxcResult> result;
 		bool success = false;
 		while (!success)
@@ -113,7 +117,7 @@ namespace Butterfly
 				
 			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().BuildArguments(
 				shaderFilePath.wstring().c_str(),
-				L"main",
+				wideEntryPoint.c_str(),
 				Utils::ShaderTypeToTargetProfile(m_type),
 				includeArgs.data(),
 				includeArgs.size(),
@@ -123,10 +127,10 @@ namespace Butterfly
 
 			const DxcBuffer shaderBuffer = DxcBuffer{ sourceBlob->GetBufferPointer(), sourceBlob->GetBufferSize(), DXC_CP_ACP };
 
-			IDxcIncludeHandler* includeHandler;
+			ComPtr<IDxcIncludeHandler> includeHandler;
 			ThrowIfFailed(D3D12ShaderCompiler::GetUtils().CreateDefaultIncludeHandler(&includeHandler));
 
-			ThrowIfFailed(D3D12ShaderCompiler::GetShaderCompiler().Compile(&shaderBuffer, args->GetArguments(), args->GetCount(), includeHandler, IID_PPV_ARGS(&result)));
+			ThrowIfFailed(D3D12ShaderCompiler::GetShaderCompiler().Compile(&shaderBuffer, args->GetArguments(), args->GetCount(), includeHandler.Get(), IID_PPV_ARGS(&result)));
 
 			ComPtr<IDxcBlobUtf8> errors;
 			ThrowIfFailed(result->GetOutput(DXC_OUT_ERRORS, IID_PPV_ARGS(&errors), nullptr));
@@ -148,16 +152,47 @@ namespace Butterfly
 	}
 
 
+	CombinedShader::CombinedShader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+		: m_vertexShader(filePath, macros, ShaderType::Vertex, "VSMain"),
+		  m_pixelShader(filePath, macros, ShaderType::Pixel, "PSMain")
+	{
+	}
+
 	Shader& ShaderCache::GetOrCreate(const std::string& filePath, const std::vector<ShaderMacro>& macros)
 	{
 		BF_PROFILE_EVENT();
 
-		auto shader = m_map.find(Shader::CalculateHash(filePath, macros));
+		const uint64_t hash = Shader::CalculateHash(filePath, macros);
+		auto shader = m_map.find(hash);
 		if (shader == m_map.end())
 		{
 			BF_CORE_LOG_TRACE("Created New Shader with filePath: %s", filePath.c_str());
-			ScopePtr<Shader> compiledShader(new Shader(filePath, macros));
-			shader = m_map.emplace(compiledShader->GetHash(), std::move(compiledShader)).first;
+
+			ShaderType type = Utils::ShaderTypeFromFilePath(filePath);
+			std::string entryPoint = "VSMain";
+			if(type == ShaderType::Pixel)
+				entryPoint = "PSMain";
+			if(type == ShaderType::Compute)
+				entryPoint = "CSMain";
+
+			ScopePtr<Shader> compiledShader(new Shader(filePath, macros, type, entryPoint));
+			shader = m_map.emplace(hash, std::move(compiledShader)).first;
+		}
+
+		return *shader->second;
+	}
+
+	CombinedShader& ShaderCache::GetOrCreateCombinedShader(const std::string& filePath, const std::vector<ShaderMacro>& macros)
+	{
+		BF_PROFILE_EVENT();
+
+		const uint64_t hash = Shader::CalculateHash(filePath, macros);
+		auto shader = m_combinedShaders.find(hash);
+		if (shader == m_combinedShaders.end())
+		{
+			BF_CORE_LOG_TRACE("Created New Combined Shader with filePath: %s", filePath.c_str());
+			ScopePtr<CombinedShader> compiledShader(new CombinedShader(filePath, macros));
+			shader = m_combinedShaders.emplace(hash, std::move(compiledShader)).first;
 		}
 
 		return *shader->second;

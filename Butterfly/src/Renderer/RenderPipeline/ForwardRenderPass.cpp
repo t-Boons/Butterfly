@@ -29,27 +29,11 @@ namespace Butterfly
 				GraphicsPSOInfo psoInfo;
 				psoInfo.DepthStencil.EnableDepth = true;
 				psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
-				psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Forward_vert.hlsl");
-				psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Forward_frag.hlsl", {{"USE_PCSS_SHADOWS"}, {"OUTPUT_LIT"}});
+				auto* shader = D3D12Device::GetOrCreateCombinedShader("Forward_vs_ps.hlsl", {{"USE_PCSS_SHADOWS"}, {"OUTPUT_LIT"}});
+				psoInfo.VertexShader = shader->GetVertexShader();
+				psoInfo.PixelShader = shader->GetPixelShader();
 
 				list.SetGraphicsPSO(psoInfo);
-
-				SamplerDesc pcssSamplerDesc;
-				pcssSamplerDesc.Desc.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
-				pcssSamplerDesc.Desc.AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.MipLODBias = 0.0f;
-				pcssSamplerDesc.Desc.MaxAnisotropy = 1;
-				pcssSamplerDesc.Desc.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-				pcssSamplerDesc.Desc.BorderColor[0] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[1] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[2] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[3] = 1.0f;
-				pcssSamplerDesc.Desc.MinLOD = 0.0f;
-				pcssSamplerDesc.Desc.MaxLOD = 0.0f;
-
-				D3D12Sampler& pcssShadowMapSampler = D3D12Device::GetOrCreateSampler(pcssSamplerDesc);
 
 				for (const RenderObject& renderObject : viewData.CulledRenderObjects)
 				{
@@ -64,14 +48,14 @@ namespace Butterfly
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
 
-					.Add(sceneData.Enviroment.Sky ? sceneData.Enviroment.Sky->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-					.Add(sceneData.Enviroment.Irradiance ? sceneData.Enviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-					.Add(sceneData.Enviroment.Prefilter ? sceneData.Enviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.SkyEnviroment.Color ? sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.SkyEnviroment.Irradiance ? sceneData.SkyEnviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.SkyEnviroment.Prefilter ? sceneData.SkyEnviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
 					.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
 
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
-					.Add(pcssShadowMapSampler)
+					.Add(D3D12Device::GetOrCreateSampler(SamplerComparisonDesc::LinearMipPointBorder(D3D12_COMPARISON_FUNC_LESS_EQUAL)))
 					.Submit();
 
 					list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);

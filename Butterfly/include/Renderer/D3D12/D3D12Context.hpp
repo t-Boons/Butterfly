@@ -24,15 +24,15 @@ namespace Butterfly
 
 		void RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& cmdList);
 		void Present();
-		void ResizeBackBuffers(uint32_t width, uint32_t height);
+		void Update(uint32_t width, uint32_t height);
 		bool GetHDR() const { return m_hdrRequested; }
 		void SetHDR(bool enabled);
 
 		bool VSync = false;
 
-	private:
 		static constexpr DXGI_FORMAT HDRSwapChainFormat = DXGI_FORMAT_R16G16B16A16_FLOAT;
 		static constexpr DXGI_FORMAT SDRSwapChainFormat = DXGI_FORMAT_R8G8B8A8_UNORM;
+	private:
 
 		void RecreateBackBuffer(uint32_t width, uint32_t height, DXGI_FORMAT format);
 		void FreeContext();

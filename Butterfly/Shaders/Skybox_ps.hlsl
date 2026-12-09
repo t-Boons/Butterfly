@@ -16,7 +16,7 @@ struct V2P
     float2 UV : TEXCOORD0;
 };
 
-float4 main(V2P input) : SV_Target
+float4 PSMain(V2P input) : SV_Target
 {
     float2 ndc = float2(input.UV.x * 2.0 - 1.0, 1.0 - input.UV.y * 2.0);
     

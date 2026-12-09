@@ -16,7 +16,7 @@ namespace Butterfly
             ColorCubemap = D3D12Device::CreateTexture(desc);
         }
 
-        void GetCubemapProjections(const glm::vec3 &position, std::array<glm::mat4, 6> &outProjections)
+        void GetCubemapViewProjectionMatrices(const glm::vec3 &position, std::array<glm::mat4, 6> &outProjections)
         {
             const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, 100.0f);
 

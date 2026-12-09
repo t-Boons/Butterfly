@@ -15,7 +15,7 @@ struct Indices
 ConstantBuffer<Indices> resources : register(b0);
 
 [numthreads(8, 8, 1)]
-void main(uint3 id : SV_DispatchThreadID)
+void CSMain(uint3 id : SV_DispatchThreadID)
 {
     TextureCube<float4> sky = ResourceDescriptorHeap[resources.sky];
     RWTexture2DArray<float4> prefilter = ResourceDescriptorHeap[resources.prefilter];

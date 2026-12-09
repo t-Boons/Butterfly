@@ -18,7 +18,7 @@ namespace Butterfly
 
 		if(sceneData.EnviromentSource.Type == EnviromentObject::Source::None)
 		{
-			sceneData.Enviroment = {};
+			sceneData.SkyEnviroment = {};
 		}
 		else
 		{
@@ -44,7 +44,7 @@ namespace Butterfly
 								{ return !tex; }))
 				{
 					BF_CORE_LOG_WARN("No valid textures found for skybox cubemap. Skipping load & Unloading.");
-					sceneData.Enviroment = {};
+					sceneData.SkyEnviroment = {};
 					return;
 				};
 
@@ -58,7 +58,7 @@ namespace Butterfly
 				desc.Dimension = TextureDimension::Texture2D;
 				desc.DebugName = "SkyboxCubemap";
 
-				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
+				sceneData.SkyEnviroment.Color = D3D12Device::CreateTexture(desc);
 
 				for (uint32_t i = 0; i < 6; ++i)
 				{
@@ -67,7 +67,7 @@ namespace Butterfly
 						continue;
 					}
 
-					builder.AddBlitPass("BlitSkyboxFace", *textures[i], *sceneData.Enviroment.Sky, 0, i);
+					builder.AddBlitPass("BlitSkyboxFace", *textures[i], *sceneData.SkyEnviroment.Color, 0, i);
 				}
 			}
 
@@ -88,11 +88,11 @@ namespace Butterfly
 				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 				desc.ViewTypes = TextureDesc::ViewType::ShaderResource | TextureDesc::ViewType::UnorderedAccess;
 				desc.DebugName = "SkyboxCubemap";
-				sceneData.Enviroment.Sky = D3D12Device::CreateTexture(desc);
+				sceneData.SkyEnviroment.Color = D3D12Device::CreateTexture(desc);
 
 				builder.AddPass("EquirectangularToCubemap", [asset, &sceneData](D3D12CommandList& list)
 				{
-					GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.Enviroment.Sky);
+					GraphicsCommands::EquirectangularToCubemap(list, *asset->Texture, *sceneData.SkyEnviroment.Color);
 				});
 			}
 
@@ -105,7 +105,7 @@ namespace Butterfly
 			irradianceDesc.NumMips = 1;
 			irradianceDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 			irradianceDesc.DebugName = "SkyboxIrradiance";
-			sceneData.Enviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
+			sceneData.SkyEnviroment.Irradiance = D3D12Device::CreateTexture(irradianceDesc);
 
 			TextureDesc prefilterDesc;
 			prefilterDesc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
@@ -116,24 +116,24 @@ namespace Butterfly
 			prefilterDesc.NumMips = 6;
 			prefilterDesc.ViewTypes = TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
 			prefilterDesc.DebugName = "SkyboxPrefilter";
-			sceneData.Enviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
+			sceneData.SkyEnviroment.Prefilter = D3D12Device::CreateTexture(prefilterDesc);
 
 			builder.AddPass("GenerateEnvMaps", [&sceneData](D3D12CommandList& list)
 			{
 				for (uint32_t i = 0; i < 6; ++i)
 				{
-					GraphicsCommands::GenerateMips(list, *sceneData.Enviroment.Sky, i);
+					GraphicsCommands::GenerateMips(list, *sceneData.SkyEnviroment.Color, i);
 				}
 
-				GraphicsCommands::GenerateIrradiance(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Irradiance, 32);
-				GraphicsCommands::GeneratePrefilter(list, *sceneData.Enviroment.Sky, *sceneData.Enviroment.Prefilter);
+				GraphicsCommands::GenerateIrradiance(list, *sceneData.SkyEnviroment.Color, *sceneData.SkyEnviroment.Irradiance, 32);
+				GraphicsCommands::GeneratePrefilter(list, *sceneData.SkyEnviroment.Color, *sceneData.SkyEnviroment.Prefilter);
 			});
 		}
 	}
 
 	void SkyboxPass::AddPass(GraphBuilder &builder, const SceneData &sceneData, const ViewData &viewData)
 	{
-		if (!sceneData.Enviroment.Sky.get())
+		if (!sceneData.SkyEnviroment.Color.get())
 		{
 			return;
 		}
@@ -157,16 +157,14 @@ namespace Butterfly
 				pso.DepthStencil.DepthFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
 				pso.DepthStencil.WriteMask = D3D12_DEPTH_WRITE_MASK_ZERO;
 				pso.DepthStencil.EnableDepth = true;
-				pso.PixelShader = D3D12Device::GetOrCreateShader("Skybox_frag.hlsl");
-				pso.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
+				pso.PixelShader = D3D12Device::GetOrCreateShader("Skybox_ps.hlsl");
+				pso.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vs.hlsl");
 				list.SetGraphicsPSO(pso);
-
-				D3D12Sampler& sampler = D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
 
 				ShaderVariableBuilder(list)
 					.Add(viewData.GetCameraDataBuffer().GetCBV())
-					.Add(sampler)
-					.Add(sceneData.Enviroment.Sky->GetSRV(SRVTextureViewInfo::Cubemap()))
+					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f)))
+					.Add(sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();
 
 				list.DrawInstanced(6, 1, 0, 0);

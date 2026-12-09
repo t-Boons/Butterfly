@@ -21,7 +21,7 @@ struct V2P
     float4 position : SV_Position;
 };
 
-V2P main(uint vertexID : SV_VertexID)
+V2P VSMain(uint vertexID : SV_VertexID)
 {
     ConstantBuffer<CameraData> cameraData = ResourceDescriptorHeap[resources.cameraDataIndex];
     StructuredBuffer<ShadowMap> shadowMaps = ResourceDescriptorHeap[resources.shadowMapBufferIndex];

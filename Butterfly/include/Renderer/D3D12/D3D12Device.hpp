@@ -27,8 +27,10 @@ namespace Butterfly
 	class D3D12Sampler;
 	class SamplerCache;
 	struct SamplerDesc;
+	struct SamplerComparisonDesc;
 
 	class Shader;
+	class CombinedShader;
 	class ShaderCache;
 	struct ShaderMacro;
 
@@ -62,7 +64,9 @@ namespace Butterfly
         static ScopePtr<IndexBuffer> CreateIndexBuffer(const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);
 		static ScopePtr<ConstantBuffer> CreateConstantBuffer(uint32_t size, const std::string& resourceTag);
 		static D3D12Sampler& GetOrCreateSampler(const SamplerDesc& desc);
+		static D3D12Sampler& GetOrCreateSampler(const SamplerComparisonDesc& desc);
 		static Shader* GetOrCreateShader(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
+		static CombinedShader* GetOrCreateCombinedShader(const std::string& filePath, const std::vector<ShaderMacro>& macros = {});
 
 		static const D3D12Pipeline& GetOrCreatePipeline(const GraphicsPipelineDesc& desc);
 		static const D3D12Pipeline& GetOrCreatePipeline(const ComputePSOInfo& info);

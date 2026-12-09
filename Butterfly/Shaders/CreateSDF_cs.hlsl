@@ -130,7 +130,7 @@ float TriangleWinding(float3 p, float3 a, float3 b, float3 c)
 // Shader was created using Claude.
 // It computes the signed distance field (SDF) of a 3D model represented by triangles.
 [numthreads(8, 8, 8)]
-void main(uint3 id : SV_DispatchThreadID)
+void CSMain(uint3 id : SV_DispatchThreadID)
 {
     ConstantBuffer<SDFUniformData> uniformData = ResourceDescriptorHeap[resources.boundsBufferIndex];
     RWTexture3D<float> outTexture = ResourceDescriptorHeap[resources.sdfTextureIndex];

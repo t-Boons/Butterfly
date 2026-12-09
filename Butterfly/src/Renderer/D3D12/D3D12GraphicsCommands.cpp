@@ -72,17 +72,21 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		BF_CORE_ASSERT(src.GetWidth() == dst.GetWidth() && src.GetHeight() == dst.GetHeight(), "Source and destination textures must have the same dimensions for blitting: %s -> %s", src.GetDebugName().c_str(), dst.GetDebugName().c_str());
 		BF_CORE_ASSERT(src.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", src.GetDebugName().c_str());
 		BF_CORE_ASSERT(dst.GetViewTypes() & TextureDesc::ViewType::RenderTargetable, "Destination texture must have the RenderTargetable flag set: %s", dst.GetDebugName().c_str());
-		
-		RasterPassStartInfo info;
-		list.StartRenderPass(info, "Blit: " + src.GetDebugName() + " -> " + dst.GetDebugName());
+		BF_CORE_ASSERT(srcSlice < src.GetArraySize() && dstSlice < dst.GetArraySize(), "Blit slice index out of bounds.");
 
+		const bool sourceIsArray = src.GetArraySize() > 1;
+		auto sourceView = sourceIsArray ? SRVTextureViewInfo::Texture2DArray() : SRVTextureViewInfo::Texture2D();
+		sourceView.Mips(0, 1).Slices(srcSlice, 1);
+		
 		list.SetViewport(RenderViewport::FromTexture(dst));
+		
 		GraphicsPSOInfo psoInfo;
-		psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
-		psoInfo.PixelShader = D3D12Device::GetOrCreateShader(encodeSRGB ? "BlitToSRGB_frag.hlsl" : "Blit_frag.hlsl");
+		psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vs.hlsl");
+
+		const char* pixelShader = encodeSRGB ? "BlitToSRGB_ps.hlsl" : "Blit_ps.hlsl";
+		psoInfo.PixelShader = sourceIsArray ? D3D12Device::GetOrCreateShader(pixelShader, { { "BLIT_SOURCE_ARRAY" } }) : D3D12Device::GetOrCreateShader(pixelShader);
 		psoInfo.DepthStencil.EnableDepth = false;
 		psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 
@@ -90,14 +94,12 @@ namespace Butterfly
 
 		list.SetGraphicsPSO(psoInfo);
 
-
 		ShaderVariableBuilder(list)
-			.Add(src.GetSRV(SRVTextureViewInfo::Texture2D().Mips(0, 1).Slices(srcSlice, 1)))
+			.Add(src.GetSRV(sourceView))
+			.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 			.Submit();
 
 		list.DrawInstanced(6, 1, 0, 0);
-
-		list.EndRenderPass();
 	}
 
 	void GraphicsCommands::CopyTexture(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice)
@@ -116,9 +118,6 @@ namespace Butterfly
 		const CD3DX12_TEXTURE_COPY_LOCATION dstLocation = CD3DX12_TEXTURE_COPY_LOCATION(dst.GetResource().GetHWResource(), dstSubResource);
 		const CD3DX12_TEXTURE_COPY_LOCATION srcLocation = CD3DX12_TEXTURE_COPY_LOCATION(src.GetResource().GetHWResource(), srcSubResource);
 		list.GetList()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
-
-		src.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
-		dst.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(dstSlice, 1));
 	}
 
 	void GraphicsCommands::GenerateMips(D3D12CommandList& list, Texture& texture, uint32_t face)

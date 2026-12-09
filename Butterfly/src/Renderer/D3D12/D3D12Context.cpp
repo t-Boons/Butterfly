@@ -19,7 +19,7 @@ namespace Butterfly
 		RECT rect{};
 		if (GetClientRect(m_hwnd, &rect))
 		{
-			ResizeBackBuffers(static_cast<uint32_t>(rect.right - rect.left), static_cast<uint32_t>(rect.bottom - rect.top));
+			Update(static_cast<uint32_t>(rect.right - rect.left), static_cast<uint32_t>(rect.bottom - rect.top));
 		}
 	}
 
@@ -75,7 +75,7 @@ namespace Butterfly
 		return m_displaySupportsHDR;
 	}
 
-	void D3D12GraphicsContext::ResizeBackBuffers(uint32_t width, uint32_t height)
+	void D3D12GraphicsContext::Update(uint32_t width, uint32_t height)
 	{
 		BF_PROFILE_EVENT();
 
@@ -211,14 +211,11 @@ namespace Butterfly
 			return;
 		}
 
+		list.StartRenderPass(RasterPassStartInfo(), "Copy to Back Buffer");
+
 		if (m_hdrActive && backBuffer.GetFormat() == toDisplay.GetFormat())
 		{
-			backBuffer.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
-			toDisplay.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
-
-			const CD3DX12_TEXTURE_COPY_LOCATION dst(backBuffer.GetResource().GetHWResource(), 0);
-			const CD3DX12_TEXTURE_COPY_LOCATION src(toDisplay.GetResource().GetHWResource(), 0);
-			list.GetList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+			GraphicsCommands::CopyTexture(list, toDisplay, backBuffer, 0, 0);
 		}
 		else
 		{
@@ -226,6 +223,8 @@ namespace Butterfly
 		}
 
 		backBuffer.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
+		
+		list.EndRenderPass();
 	}
 
 	void D3D12GraphicsContext::Present()

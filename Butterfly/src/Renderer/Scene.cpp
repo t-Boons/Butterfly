@@ -8,6 +8,7 @@
 #include "Level/Registry/LightComponent.hpp"
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/ReflectionProbeComponent.hpp"
+#include "Level/Registry/IDComponent.hpp"
 
 namespace Butterfly
 {
@@ -69,11 +70,10 @@ namespace Butterfly
             builder.AddObject(object);
         }
 
-        for (const auto &[entity, lightComponent, transform] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent>().each())
+        for (const auto &[entity, lightComponent, transform, idComponent] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent, IDComponent>().each())
         {
             LightObject light;
             light.Type = static_cast<uint32_t>(lightComponent.GetType());
-
             light.Color = lightComponent.GetColor();
             light.Range = lightComponent.GetRange();
             light.InnerConeAngleCos = glm::cos(glm::radians(lightComponent.GetInnerConeAngle() * 0.5f));
@@ -84,7 +84,8 @@ namespace Butterfly
             light.NumCascades = lightComponent.GetNumCascades();
             light.ShadowResolution = lightComponent.GetShadowMapResolution();
             light.CastShadows = lightComponent.GetCastShadows();
-
+            light.LightEntityID = idComponent.EntityUUID;
+            
             builder.AddLight(light);
         }
 
@@ -118,7 +119,7 @@ namespace Butterfly
             builder.SetEnviroment(env);
         }
 
-        for (const auto &[entity, reflectionProbe, transform] : Application::Get().GetLevel().GetEntityRegistry().view<ReflectionProbeComponent, TransformComponent>().each())
+        for (const auto &[entity, reflectionProbe, transform, idComponent] : Application::Get().GetLevel().GetEntityRegistry().view<ReflectionProbeComponent, TransformComponent, IDComponent>().each())
         {
             ReflectionProbeObject probe;
 
@@ -129,6 +130,7 @@ namespace Butterfly
             probe.Center = probeCenter;
             probe.Resolution = reflectionProbe.GetResolutionInPixels();
             probe.IsRealtime = reflectionProbe.GetType() == ReflectionProbeType::Realtime;
+            probe.ReflectionProbeEntityID = idComponent.EntityUUID;
 
             builder.AddReflectionProbe(probe);
         }

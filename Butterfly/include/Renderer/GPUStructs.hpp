@@ -80,9 +80,12 @@ namespace Butterfly
 
 		struct ReflectionProbe
 		{
-			std::array<glm::mat4, 6> ProbeProjections;
+			std::array<glm::mat4, 6> ViewProjection;
 			glm::vec3 Min;
 			glm::vec3 Max;
+			int ColorTextureIndex;
+			int IrradianceTextureIndex;
+			int PrefilterTextureIndex;
 		};
 	}
 
@@ -104,6 +107,8 @@ namespace Butterfly
 
 	struct LightObject
 	{
+		UUID LightEntityID;
+
 		uint32_t Type;
 		glm::vec3 Color;
 		glm::vec3 Position;
@@ -128,6 +133,8 @@ namespace Butterfly
 
 	struct ReflectionProbeObject
 	{
+		UUID ReflectionProbeEntityID;
+
 		glm::vec3 Center;
 		AABB WorldBounds;
 		uint32_t Resolution;

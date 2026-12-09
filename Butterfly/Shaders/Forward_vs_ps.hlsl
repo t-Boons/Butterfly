@@ -73,7 +73,32 @@ struct V2P
     float2 texCoord : TEXCOORD0;
 };
 
-float4 main(V2P pixelInput) : SV_TARGET0
+V2P VSMain(uint vertexID : SV_VertexID)
+{
+    FrameData frameData = GetFrameData(resources.frameDataIndex);
+    CameraData camera = frameData.GetCameraData();
+    ModelData model = frameData.GetModelData(resources.modelIndex);
+
+    Mesh mesh = frameData.GetMesh(resources.meshIndex);
+    float3 position = mesh.GetPosition(vertexID);
+    float3 normal = mesh.GetNormal(vertexID);
+    float4 tangent = mesh.GetTangent(vertexID);
+    float2 texCoord = mesh.GetUV(vertexID);
+
+
+
+    float4 worldPos = mul(model.ModelMatrix, float4(position, 1.0));
+
+    V2P output;
+    output.position =  mul(camera.ViewProj, worldPos);
+    output.normal = mul((float3x3) model.NormalMatrix, normal);
+    output.tangent = float4(mul((float3x3)model.ModelMatrix, tangent.xyz), tangent.w);
+    output.texCoord = texCoord;
+    output.fragPos = worldPos.xyz;
+    return output;
+}
+
+float4 PSMain(V2P pixelInput) : SV_TARGET0
 {
     ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[resources.frameDataIndex];
 

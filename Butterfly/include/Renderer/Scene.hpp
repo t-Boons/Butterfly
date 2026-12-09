@@ -10,7 +10,7 @@ namespace Butterfly
     class MeshObject;
     class LightObject;
     struct SceneData;
-    class EnviromentMap;
+    class SkyEnviromentMap;
     class EnviromentObject;
     class LightComponent;
 	class D3D12Device;
@@ -59,14 +59,26 @@ namespace Butterfly
         EnviromentObject EnviromentSource{};
         bool IsEnviromentDirty = false;
         
-        struct EnviromentMap
+        struct SkyEnviromentMap
         {
-            ScopePtr<Texture> Sky;
+            glm::vec4 SkyColor = glm::vec4{ 0.11f, 0.09f, 0.07f, 1.0f };
+            ScopePtr<Texture> Color;
             ScopePtr<Texture> Irradiance;
             ScopePtr<Texture> Prefilter;
         };
-        
-        EnviromentMap Enviroment{};
+
+        SkyEnviromentMap SkyEnviroment{};
+
+        struct ReflectionProbeMap
+        {
+            UUID ID;
+            ScopePtr<Texture> Color;
+            ScopePtr<Texture> Depth;
+            ScopePtr<Texture> Irradiance;
+            ScopePtr<Texture> Prefilter;
+        };
+
+        std::vector<ReflectionProbeMap> ReflectionProbeMapCache;
 
 		struct Frame
 		{

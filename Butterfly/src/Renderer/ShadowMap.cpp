@@ -179,7 +179,13 @@ namespace Butterfly
 
 					const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.Range);
 
-					Utils::GetCubemapProjections(light.Position, shadow.LightViewProjections, 0.1f, light.Range);
+					std::array<glm::mat4, CUBEMAP_SLICES> shadowViews;
+					Utils::GetCubemapViewMatrices(light.Position, shadowViews, 0.1f, light.Range);
+
+					for (uint32_t face = 0; face < CUBEMAP_SLICES; face++)
+					{
+						shadow.LightViewProjections[face] = shadowProj * shadowViews[face];
+					}
 				}
 				else if (light.Type == static_cast<uint32_t>(LightType::Spot))
 				{

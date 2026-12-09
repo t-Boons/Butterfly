@@ -4,7 +4,7 @@ struct V2P
     float2 UV : TEXCOORD0;
 };
 
-V2P main(uint vertexID : SV_VertexID)
+V2P VSMain(uint vertexID : SV_VertexID)
 {
     V2P output;
 

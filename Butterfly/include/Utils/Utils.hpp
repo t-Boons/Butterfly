@@ -123,18 +123,36 @@ namespace Butterfly
 			return hash;
 		}
 
-		inline void GetCubemapProjections(const glm::vec3 &position, std::array<glm::mat4, 6> &outProjections, float nearPlane = 0.1f, float farPlane = 100.0f)
-        {
-            const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, nearPlane, farPlane);
+		inline glm::mat4 GetCubemapProjectionMatrix(float nearPlane = 0.1f, float farPlane = 100.0f)
+		{
+			return glm::perspective(glm::radians(90.0f), 1.0f, nearPlane, farPlane);
+		}
 
-            const glm::vec3 &p = position;
-            outProjections[0] = projection * glm::lookAt(p, p + glm::vec3(1, 0, 0), glm::vec3(0, 1, 0));
-            outProjections[1] = projection * glm::lookAt(p, p + glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0));
-            outProjections[2] = projection * glm::lookAt(p, p + glm::vec3(0, 1, 0), glm::vec3(0, 0, -1));
-            outProjections[3] = projection * glm::lookAt(p, p + glm::vec3(0, -1, 0), glm::vec3(0, 0, 1));
-            outProjections[4] = projection * glm::lookAt(p, p + glm::vec3(0, 0, 1), glm::vec3(0, 1, 0));
-            outProjections[5] = projection * glm::lookAt(p, p + glm::vec3(0, 0, -1), glm::vec3(0, 1, 0));
-        }
+		inline glm::mat4 GetInverseCubemapProjectionMatrix(float nearPlane = 0.1f, float farPlane = 100.0f)
+		{
+			return glm::inverse(glm::perspective(glm::radians(90.0f), 1.0f, nearPlane, farPlane));
+		}
+
+		inline void GetCubemapViewMatrices(const glm::vec3 &position, std::array<glm::mat4, 6> &outMatrices, float nearPlane = 0.1f, float farPlane = 100.0f)
+		{
+			const glm::vec3 &p = position;
+            outMatrices[0] = glm::lookAt(p, p + glm::vec3(1, 0, 0), glm::vec3(0, 1, 0));
+            outMatrices[1] = glm::lookAt(p, p + glm::vec3(-1, 0, 0), glm::vec3(0, 1, 0));
+            outMatrices[2] = glm::lookAt(p, p + glm::vec3(0, 1, 0), glm::vec3(0, 0, -1));
+            outMatrices[3] = glm::lookAt(p, p + glm::vec3(0, -1, 0), glm::vec3(0, 0, 1));
+            outMatrices[4] = glm::lookAt(p, p + glm::vec3(0, 0, 1), glm::vec3(0, 1, 0));
+            outMatrices[5] = glm::lookAt(p, p + glm::vec3(0, 0, -1), glm::vec3(0, 1, 0));
+		}
+
+		inline void GetInverseCubemapViewMatrices(const glm::vec3 &position, std::array<glm::mat4, 6> &outInverseProjections, float nearPlane = 0.1f, float farPlane = 100.0f)
+		{
+			std::array<glm::mat4, 6> viewMatrices;
+			GetCubemapViewMatrices(position, viewMatrices, nearPlane, farPlane);
+			for (int i = 0; i < 6; i++)
+			{
+				outInverseProjections[i] = glm::inverse(viewMatrices[i]);
+			}
+		}
 	}
 
 	class NonCopyableNonMoveable

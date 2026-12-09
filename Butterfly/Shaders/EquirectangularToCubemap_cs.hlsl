@@ -42,7 +42,7 @@ float2 DirectionToEquirectangularUV(float3 direction)
 }
 
 [numthreads(8, 8, 1)]
-void main(uint3 id : SV_DispatchThreadID)
+void CSMain(uint3 id : SV_DispatchThreadID)
 {
     uint2 pixel = id.xy;
     uint face = id.z;
