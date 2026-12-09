@@ -22,7 +22,7 @@ namespace Butterfly
 			if (material->ColorTexture.Valid())
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->ColorTexture);
-				data.ColorTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
+				data.ColorTexture = tex->Texture->GetSRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
 				data.ColorTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
@@ -33,7 +33,7 @@ namespace Butterfly
 			if (material->NormalTexture.Valid())
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->NormalTexture);
-				data.NormalTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+				data.NormalTexture = tex->Texture->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
 				data.NormalTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
@@ -44,7 +44,7 @@ namespace Butterfly
 			if (material->MetallicRoughnessTexture.Valid())
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->MetallicRoughnessTexture);
-				data.MetallicRoughnessTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+				data.MetallicRoughnessTexture = tex->Texture->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
 				data.MetallicRoughnessTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
@@ -55,7 +55,7 @@ namespace Butterfly
 			if (material->EmissionTexture.Valid())
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->EmissionTexture);
-				data.EmissionTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
+				data.EmissionTexture = tex->Texture->GetSRV(SRVTextureViewInfo::Texture2D().AsSRGB(tex->Texture->IsSRGB())).GetViewIndex();
 				data.EmissionTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
@@ -66,7 +66,7 @@ namespace Butterfly
 			if (material->AmbientOcclusionTexture.Valid())
 			{
 				TextureAsset* tex = manager.Resolve<TextureAsset>(material->AmbientOcclusionTexture);
-				data.AmbientOcclusionTexture = tex->Texture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+				data.AmbientOcclusionTexture = tex->Texture->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
 				data.AmbientOcclusionTextureSampler = D3D12Device::GetOrCreateSampler(tex->Sampler).GetViewIndex();
 			}
 			else
@@ -90,7 +90,7 @@ namespace Butterfly
 
 
 		std::vector<UUID> uuids;
-		Application::Get().GetAssetManager().GetAllAssetsOfType(MaterialAsset::Type(), uuids);
+		Application::Get().GetAssetManager().GetAllAssetsOfType(MaterialAsset::GetType(), uuids);
 		for (auto& uuid : uuids)
 		{
 			m_newMaterials.push(uuid);
@@ -104,13 +104,13 @@ namespace Butterfly
 		m_materialBuffer = D3D12Device::CreateStructuredBuffer(desc);
 		m_materialBuffer->Write(m_materialData.data(), static_cast<uint32_t>(m_materialData.size() * sizeof(MaterialData)));
 
-		m_assetAddedReceiver.Subscribe(Application::Get().GetAssetManager().OnAssetAddedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::RegisterMaterial));
-		m_assetRemovedReceiver.Subscribe(Application::Get().GetAssetManager().OnAssetRemovedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::UnRegisterMaterial));
+		m_assetAddedReceiver.Subscribe(Application::Get().GetAssetManager().GetAssetAddedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::RegisterMaterial));
+		m_assetRemovedReceiver.Subscribe(Application::Get().GetAssetManager().GetAssetRemovedEvent(), BF_BIND_FUNC_PARAM(&MaterialLibrary::UnRegisterMaterial));
 	}
 
 	void MaterialLibrary::RegisterMaterial(const AssetEvent& ev)
 	{
-		if (ev.Type == MaterialAsset::Type())
+		if (ev.Type == MaterialAsset::GetType())
 		{
 			m_newMaterials.push(ev.ID);
 		}
@@ -118,7 +118,7 @@ namespace Butterfly
 
 	void MaterialLibrary::UnRegisterMaterial(const AssetEvent& ev)
 	{
-		if (ev.Type == MaterialAsset::Type())
+		if (ev.Type == MaterialAsset::GetType())
 		{
 			m_removedMaterials.push(ev.ID);
 		}
@@ -142,7 +142,7 @@ namespace Butterfly
 			m_materialData.push_back(data);
 			m_materialUUIDs.push_back(id);
 
-			if (!m_materialBuffer || m_materialData.size() > m_materialBuffer->NumElements())
+			if (!m_materialBuffer || m_materialData.size() > m_materialBuffer->GetNumElements())
 			{
 				StructuredBufferDesc desc;
 				desc.NumElements = static_cast<uint32_t>(m_materialData.size() * 2);

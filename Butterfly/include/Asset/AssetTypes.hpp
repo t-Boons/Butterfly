@@ -12,7 +12,7 @@ namespace Butterfly
 
 	struct MeshAsset
 	{
-		inline static const AssetType Type() { return { "Mesh" }; }
+		inline static const AssetType GetType() { return { "Mesh" }; }
 
 		std::string Name;
 
@@ -76,7 +76,7 @@ namespace Butterfly
 
 	struct TextureAsset
 	{
-		inline static const AssetType Type() { return { "Texture" }; }
+		inline static const AssetType GetType() { return { "Texture" }; }
 		RefPtr<Texture> Texture;
 		SamplerDesc Sampler;
 	};
@@ -92,13 +92,13 @@ namespace Butterfly
 
 	struct ModelAsset
 	{
-		inline static const AssetType Type() { return { "Model" }; }
+		inline static const AssetType GetType() { return { "Model" }; }
 		ScopePtr<ModelNode> RootNode;
 	};
 
 	struct MaterialAsset
 	{
-		inline static const AssetType Type() { return { "Material" }; }
+		inline static const AssetType GetType() { return { "Material" }; }
 
 		float Metallic = 0.5f;
 		float Roughness = 0.5f;

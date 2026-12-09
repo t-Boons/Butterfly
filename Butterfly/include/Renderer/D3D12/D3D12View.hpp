@@ -10,10 +10,10 @@ namespace Butterfly
 	class D3D12View : public NonCopyable
 	{
 	public:
-		D3D12_RESOURCE_STATES RequiredState() const { return m_requiredState; }
+		D3D12_RESOURCE_STATES GetRequiredState() const { return m_requiredState; }
 		bool RequiresTransition() const;
-		D3D12SubresourceRange SubresourceRange() const { return m_subresourceRange; }
-		D3D12Resource& Resource() const { return m_resource; }
+		D3D12SubresourceRange GetSubresourceRange() const { return m_subresourceRange; }
+		D3D12Resource& GetResource() const { return m_resource; }
 		uint32_t GetViewIndex() const { return m_viewIndex; }
 
 	protected:
@@ -32,7 +32,7 @@ namespace Butterfly
 		RenderTargetView(D3D12Device& device, D3D12Resource& resource, const D3D12_RENDER_TARGET_VIEW_DESC& desc);
 		~RenderTargetView();
 
-		const D3D12_CPU_DESCRIPTOR_HANDLE& Handle() const { return m_handle; }
+		const D3D12_CPU_DESCRIPTOR_HANDLE& GetHandle() const { return m_handle; }
 
 	private:
 		D3D12_CPU_DESCRIPTOR_HANDLE m_handle;
@@ -45,7 +45,7 @@ namespace Butterfly
 		DepthStencilView(D3D12Device& device, D3D12Resource& resource, const D3D12_DEPTH_STENCIL_VIEW_DESC& desc);
 		~DepthStencilView();
 
-		const D3D12_CPU_DESCRIPTOR_HANDLE& Handle() const { return m_handle; }
+		const D3D12_CPU_DESCRIPTOR_HANDLE& GetHandle() const { return m_handle; }
 
 	private:
 		D3D12_CPU_DESCRIPTOR_HANDLE m_handle;
@@ -68,8 +68,8 @@ namespace Butterfly
 		UniformBufferView(D3D12Device& device, D3D12Resource& resource, uint32_t sizeInBytes, uint32_t offset);
 		~UniformBufferView();
 
-		uint32_t Offset() const { return m_offset; }
-		uint32_t NumBytes() const { return m_sizeInBytes; }
+		uint32_t GetOffset() const { return m_offset; }
+		uint32_t GetNumBytes() const { return m_sizeInBytes; }
 
 	private:
 		D3D12_CPU_DESCRIPTOR_HANDLE m_handle;

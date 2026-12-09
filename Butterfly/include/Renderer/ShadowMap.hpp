@@ -39,7 +39,7 @@ namespace Butterfly
 
 		void Update(const CameraData& cam, const SceneData& sceneData);
 
-		const ShaderResourceView& SRV() const;
+		const ShaderResourceView& GetSRV() const;
 		const std::array<ShadowMap, MAX_SHADOW_MAPS>& GetShadowMaps() const { return m_shadowMaps; }
 		uint32_t GetNumShadowMaps() const { return static_cast<uint32_t>(m_shadowMaps.size()); }
 

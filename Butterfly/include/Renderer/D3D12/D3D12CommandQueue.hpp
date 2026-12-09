@@ -18,9 +18,9 @@ namespace Butterfly
 		void ExecuteImmediately(D3D12CommandList& list);
 
 		void FlushQueue();
-		ID3D12CommandQueue* D3D12Queue() const { return m_queue; }
+		ID3D12CommandQueue* GetD3D12Queue() const { return m_queue; }
 
-		D3D12_COMMAND_LIST_TYPE Type() const { return m_type; }
+		D3D12_COMMAND_LIST_TYPE GetType() const { return m_type; }
 
 		uint64_t GetLastSignaledValue() { return m_fenceValue; }
 		uint64_t GetCompletedFenceValue() const;

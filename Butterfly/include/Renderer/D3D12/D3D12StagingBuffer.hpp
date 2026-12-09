@@ -25,7 +25,7 @@ namespace Butterfly
     class StagingTextureBuffer : public NonCopyable
     {
     public:
-        D3D12Resource& Resource();
+        D3D12Resource& GetResource();
         const D3D12_PLACED_SUBRESOURCE_FOOTPRINT& GetFootprint() const;
         Texture& GetDestination() const { return *m_desc.Destination; }
         const std::vector<uint8_t>& GetData() const { return m_desc.Data; }
@@ -49,7 +49,7 @@ namespace Butterfly
     class StagingBuffer : public NonCopyable
     {
     public:
-        D3D12Resource& Resource() { return *m_buffer; }
+        D3D12Resource& GetResource() { return *m_buffer; }
         StructuredBuffer& GetDestination() const { return *m_desc.Destination; }
 
         ~StagingBuffer() = default;

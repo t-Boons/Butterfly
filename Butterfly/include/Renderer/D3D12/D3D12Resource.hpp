@@ -15,20 +15,20 @@ namespace Butterfly
 		~D3D12Resource();
 
 		D3D12Resource* Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
-		uint32_t ArraySize() const;
+		uint32_t GetArraySize() const;
 		void* Map();
 		void Unmap();
 		D3D12Resource* TransitionAll(const D3D12CommandList& cmdList, const D3D12_RESOURCE_STATES& newState);
 		D3D12Resource* TransitionSubresource(const D3D12CommandList& cmdList, const D3D12_RESOURCE_STATES& newState, uint32_t mipslice, uint32_t arraySlice);
 		void TransitionRange(const D3D12CommandList& cmdList, const D3D12_RESOURCE_STATES& newState, const D3D12SubresourceRange& range);
-		uint32_t NumSubresources() const;
-		uint32_t MipCount() const;
+		uint32_t GetNumSubresources() const;
+		uint32_t GetMipCount() const;
 
-		D3D12_RESOURCE_DESC BufferDescription() const { return m_bufferDescription; }
-		D3D12_CLEAR_VALUE ClearValue() const { return m_clearValue; }
-		CD3DX12_HEAP_PROPERTIES HeapProperties() const { return m_heapProperties; }
+		D3D12_RESOURCE_DESC GetBufferDescription() const { return m_bufferDescription; }
+		D3D12_CLEAR_VALUE GetClearValue() const { return m_clearValue; }
+		CD3DX12_HEAP_PROPERTIES GetHeapProperties() const { return m_heapProperties; }
 
-		ID3D12Resource2* HWResource() const { return m_hwResource; }
+		ID3D12Resource2* GetHWResource() const { return m_hwResource; }
 
 		void SetName(const std::string& name);
 		const std::string& GetDebugName() const { return m_debugName; }

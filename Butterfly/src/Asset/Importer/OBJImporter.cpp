@@ -14,8 +14,8 @@ namespace Butterfly
 
 	bool OBJImporter::CanImportType(const AssetType& type) const
 	{
-		return type == MeshAsset::Type() ||
-			   type == ModelAsset::Type();
+		return type == MeshAsset::GetType() ||
+			   type == ModelAsset::GetType();
 	}
 
 	bool OBJImporter::Import(const AssetFileMetadata& meta, AssetManager& manager) const
@@ -91,7 +91,7 @@ namespace Butterfly
 		mesh->LoadToGPU();
 
 
-		manager.AddAssetEntry<MeshAsset>(AssetEntry{ meta.RootAssetID, MeshAsset::Type(), std::move(mesh) });
+		manager.AddAssetEntry<MeshAsset>(AssetEntry{ meta.RootAssetID, MeshAsset::GetType(), std::move(mesh) });
 		return true;
 	}
 
@@ -102,7 +102,7 @@ namespace Butterfly
 
 		const auto uuid = UUID::Generate();
 		meta.RootAssetID = uuid;
-		meta.Assets[uuid] = AssetMetadata{ meta.SourceFileID, file.filename().string(), MeshAsset::Type(), uuid };
+		meta.Assets[uuid] = AssetMetadata{ meta.SourceFileID, file.filename().string(), MeshAsset::GetType(), uuid };
 		meta.SyncSourceFileIDWithAssets();
 		return true;
 	}

@@ -55,12 +55,12 @@ namespace Butterfly
 
 		if (state.VertexShader)
 		{
-			const auto blob = state.VertexShader->Blob();
+			const auto blob = state.VertexShader->GetBlob();
 			pss.VS = {blob->GetBufferPointer(), blob->GetBufferSize()};
 		}
 		if (state.PixelShader)
 		{
-			const auto blob = state.PixelShader->Blob();
+			const auto blob = state.PixelShader->GetBlob();
 			pss.PS = {blob->GetBufferPointer(), blob->GetBufferSize()};
 		}
 
@@ -102,7 +102,7 @@ namespace Butterfly
 
 		ComputePipelineStateStream pss;
 		pss.RootSignature = D3D12Device::Get().GetBindlessRootSignature();
-		const auto blob = info.ComputeShader->Blob();
+		const auto blob = info.ComputeShader->GetBlob();
 		pss.CS = {blob->GetBufferPointer(), blob->GetBufferSize()};
 
 		D3D12_PIPELINE_STATE_STREAM_DESC pipelineStateStreamDesc = {sizeof(pss), &pss};

@@ -20,22 +20,22 @@ namespace Butterfly
 		void SetPosition(const glm::vec3& position);
 		void SetRotation(const glm::quat& rotation);
 
-		const glm::vec3& Position() const { return m_position; }
-		const glm::quat& Rotation() const { return m_rotation; }
-		const glm::mat4& World() const { return m_viewMatrix; }
-		CameraProjection Projection() const { return m_projection; }
-		float Near() const { return m_projection.ZNear; }
-		float Far() const { return m_projection.ZFar; }
-		float Fov() const { return m_projection.Fov; }
-		float AspectRatio() const { return m_projection.AspectRatio; }
+		const glm::vec3& GetPosition() const { return m_position; }
+		const glm::quat& GetRotation() const { return m_rotation; }
+		const glm::mat4& GetWorld() const { return m_viewMatrix; }
+		CameraProjection GetProjection() const { return m_projection; }
+		float GetNear() const { return m_projection.ZNear; }
+		float GetFar() const { return m_projection.ZFar; }
+		float GetFov() const { return m_projection.Fov; }
+		float GetAspectRatio() const { return m_projection.AspectRatio; }
 
-		glm::vec3 Forward() const { return m_rotation * glm::vec3(0.0f, 0.0f, 1.0f); }
-		glm::vec3 Right() const { return m_rotation * glm::vec3(1.0f, 0.0f, 0.0f); }
-		glm::vec3 Up() const { return m_rotation * glm::vec3(0.0f, 1.0f, 0.0f); }
+		glm::vec3 GetForward() const { return m_rotation * glm::vec3(0.0f, 0.0f, 1.0f); }
+		glm::vec3 GetRight() const { return m_rotation * glm::vec3(1.0f, 0.0f, 0.0f); }
+		glm::vec3 GetUp() const { return m_rotation * glm::vec3(0.0f, 1.0f, 0.0f); }
 
-		const glm::mat4& ViewMatrix() const { return m_viewMatrix; }
-		const glm::mat4& ProjectionMatrix() const { return m_projectionMatrix; }
-		const glm::mat4& ViewProjectionMatrix() const { return m_viewProjectionMatrix; }
+		const glm::mat4& GetViewMatrix() const { return m_viewMatrix; }
+		const glm::mat4& GetProjectionMatrix() const { return m_projectionMatrix; }
+		const glm::mat4& GetViewProjectionMatrix() const { return m_viewProjectionMatrix; }
 
 
 	private:

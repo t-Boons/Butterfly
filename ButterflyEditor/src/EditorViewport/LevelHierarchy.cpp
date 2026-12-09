@@ -25,11 +25,11 @@ namespace Butterfly
 				collapsedUUIDs.push_back(uuid.ToString());
 			}
 
-			std::vector<uint8_t> bytes(collapsedUUIDs.size() * UUID::Strlen());
+			std::vector<uint8_t> bytes(collapsedUUIDs.size() * UUID::GetStringLength());
 			for (size_t i = 0; i < collapsedUUIDs.size(); ++i)
 			{
 				const std::string& uuidStr = collapsedUUIDs[i];
-				std::copy(uuidStr.begin(), uuidStr.end(), bytes.begin() + i * UUID::Strlen());
+				std::copy(uuidStr.begin(), uuidStr.end(), bytes.begin() + i * UUID::GetStringLength());
 			}
 			return bytes;
 		}
@@ -37,11 +37,11 @@ namespace Butterfly
 		void Deserialize(const std::vector<uint8_t>& data)
 		{
 			m_collapsedHeaderMap.clear();
-			std::vector<std::string> collapsedUUIDs(data.size() / UUID::Strlen());
+			std::vector<std::string> collapsedUUIDs(data.size() / UUID::GetStringLength());
 			for (size_t i = 0; i < collapsedUUIDs.size(); ++i)
 			{
 				std::string& uuidStr = collapsedUUIDs[i];
-				std::copy(data.begin() + i * UUID::Strlen(), data.begin() + (i + 1) * UUID::Strlen(), uuidStr.begin());
+				std::copy(data.begin() + i * UUID::GetStringLength(), data.begin() + (i + 1) * UUID::GetStringLength(), uuidStr.begin());
 				m_collapsedHeaderMap.insert(UUID::FromString(uuidStr));
 			}
 		}
@@ -99,7 +99,7 @@ namespace Butterfly
 				Entity newEntity = Application::Get().GetLevel().CreateEntity();
 				TransformComponent& newEntityTransform = newEntity.GetComponent<TransformComponent>();
 				TransformComponent& entityParentTransform = newEntityTransform.GetParent().GetComponent<TransformComponent>();
-				entityParentTransform.Attach(newEntityTransform, entityParentTransform.NumChildren());
+				entityParentTransform.Attach(newEntityTransform, entityParentTransform.GetNumChildren());
 				EditorApplication::Get().GetEditorViewport().m_selectedEntity = newEntity;
 			}
 
@@ -132,7 +132,7 @@ namespace Butterfly
 					if (payload->IsDelivery())
 					{
 						Entity entity = *static_cast<const Entity*>(payload->Data);
-						root.GetComponent<TransformComponent>().Attach(entity.GetComponent<TransformComponent>(), root.GetComponent<TransformComponent>().NumChildren());
+						root.GetComponent<TransformComponent>().Attach(entity.GetComponent<TransformComponent>(), root.GetComponent<TransformComponent>().GetNumChildren());
 					}
 				}
 
@@ -152,10 +152,10 @@ namespace Butterfly
 
 		columIndex++;
 
-		const uint32_t numChildren = parent.NumChildren();
+		const uint32_t numChildren = parent.GetNumChildren();
 		for (uint32_t i = 0; i < numChildren; ++i)
 		{
-			if (numChildren != parent.NumChildren())
+			if (numChildren != parent.GetNumChildren())
 			{
 				// The number of children has changed, so we need to break out of the loop and start over.
 				return;
@@ -216,7 +216,7 @@ namespace Butterfly
 
 								if (childUnderDropdown.GetParent() != childMoving.GetParent() && !childUnderDropdown.IsChildOf(childMoving.GetParent()))
 								{
-									childMoving.GetParent().GetComponent<TransformComponent>().Attach(childMoving, childMoving.GetParent().GetComponent<TransformComponent>().NumChildren());
+									childMoving.GetParent().GetComponent<TransformComponent>().Attach(childMoving, childMoving.GetParent().GetComponent<TransformComponent>().GetNumChildren());
 								}
 								else
 								{

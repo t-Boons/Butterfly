@@ -89,13 +89,13 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(m_nextFreeIndex < static_cast<uint32_t>(m_desc.NumDescriptors), "Discriptor heap has overflown.");
 		BF_CORE_ASSERT(numBytes % 256 == 0, "CBV NumBytes must be 256 byte aligned.");
-		BF_CORE_ASSERT(numBytes <= resource.BufferDescription().Width,
+		BF_CORE_ASSERT(numBytes <= resource.GetBufferDescription().Width,
 			"CBV Virtual address overflow. Max NumBytes: %llu Requested NumBytes: %u",
-			resource.BufferDescription().Width, numBytes);
+			resource.GetBufferDescription().Width, numBytes);
 
 		D3D12_CONSTANT_BUFFER_VIEW_DESC desc;
 		desc.SizeInBytes = numBytes;
-		desc.BufferLocation = resource.HWResource()->GetGPUVirtualAddress() + offset;
+		desc.BufferLocation = resource.GetHWResource()->GetGPUVirtualAddress() + offset;
 
 		const uint32_t nextFreeValue = NextFreeHandle();
 
@@ -114,9 +114,9 @@ namespace Butterfly
 
 		const uint32_t nextFreeValue = Allocate();
 
-		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = CpuHandleFromHandle(nextFreeValue);
+		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = GetCpuHandleFromHandle(nextFreeValue);
 
-		m_device.GetDevice().CreateShaderResourceView(resource.HWResource(), description, cpuHandle);
+		m_device.GetDevice().CreateShaderResourceView(resource.GetHWResource(), description, cpuHandle);
 		return nextFreeValue;
 	}
 
@@ -125,12 +125,12 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 		BF_CORE_ASSERT(m_nextFreeIndex < static_cast<uint32_t>(m_desc.NumDescriptors), "Discriptor heap has overflown.");
 		const uint32_t nextFreeValue = Allocate();
-		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = CpuHandleFromHandle(nextFreeValue);
-		m_device.GetDevice().CreateUnorderedAccessView(resource.HWResource(), nullptr, description, cpuHandle);
+		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = GetCpuHandleFromHandle(nextFreeValue);
+		m_device.GetDevice().CreateUnorderedAccessView(resource.GetHWResource(), nullptr, description, cpuHandle);
 		return nextFreeValue;
 	}
 
-	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorCbvSrvUav::CpuHandleFromHandle(uint32_t handle) const
+	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorCbvSrvUav::GetCpuHandleFromHandle(uint32_t handle) const
 	{
 		BF_PROFILE_EVENT();
 
@@ -139,7 +139,7 @@ namespace Butterfly
 		return cpuHandle;
 	}
 
-	D3D12_GPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorCbvSrvUav::GpuHandleFromHandle(uint32_t handle) const
+	D3D12_GPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorCbvSrvUav::GetGpuHandleFromHandle(uint32_t handle) const
 	{
 		BF_PROFILE_EVENT();
 
@@ -148,14 +148,14 @@ namespace Butterfly
 		return gpuHandle;
 	}
 
-	uint32_t D3D12DescriptorAllocatorCbvSrvUav::HandleFromGpuHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) const
+	uint32_t D3D12DescriptorAllocatorCbvSrvUav::GetHandleFromGpuHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) const
 	{
 		BF_PROFILE_EVENT();
 		const uint64_t offset = handle.ptr - m_heap->GetGPUDescriptorHandleForHeapStart().ptr;
 		return static_cast<uint32_t>(offset / m_incrementSize);
 	}
 
-	uint32_t D3D12DescriptorAllocatorCbvSrvUav::HandleFromCpuHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) const
+	uint32_t D3D12DescriptorAllocatorCbvSrvUav::GetHandleFromCpuHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) const
 	{
 		BF_PROFILE_EVENT();
 		const uint64_t offset = handle.ptr - m_heap->GetCPUDescriptorHandleForHeapStart().ptr;
@@ -189,11 +189,11 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		m_device.GetDevice().CreateRenderTargetView(resource.HWResource(), desc, cpuHandle);
+		m_device.GetDevice().CreateRenderTargetView(resource.GetHWResource(), desc, cpuHandle);
 		return nextFreeValue;
 	}
 
-	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorRtv::CpuHandleFromRtvHandle(uint32_t handle) const
+	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorRtv::GetCpuHandleFromRtvHandle(uint32_t handle) const
 	{
 		BF_PROFILE_EVENT();
 
@@ -229,11 +229,11 @@ namespace Butterfly
 
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * nextFreeValue;
-		m_device.GetDevice().CreateDepthStencilView(resource.HWResource(), desc, cpuHandle);
+		m_device.GetDevice().CreateDepthStencilView(resource.GetHWResource(), desc, cpuHandle);
 		return nextFreeValue;
 	}
 
-	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorDsv::CpuHandleFromDsvHandle(uint32_t handle) const
+	D3D12_CPU_DESCRIPTOR_HANDLE D3D12DescriptorAllocatorDsv::GetCpuHandleFromDsvHandle(uint32_t handle) const
 	{
 		D3D12_CPU_DESCRIPTOR_HANDLE cpuHandle = m_heap->GetCPUDescriptorHandleForHeapStart();
 		cpuHandle.ptr += m_incrementSize * handle;

@@ -24,7 +24,7 @@ namespace Butterfly
 
 				list.StartRenderPass(info, "Forward Model Pass");
 
-				GraphicsCommands::SetFullscreenViewportAndRect(list, info.RenderTarget->Width(), info.RenderTarget->Height());
+				GraphicsCommands::SetFullscreenViewportAndRect(list, info.RenderTarget->GetWidth(), info.RenderTarget->GetHeight());
 
 				GraphicsPSOInfo psoInfo;
 				psoInfo.DepthStencil.EnableDepth = true;
@@ -58,16 +58,16 @@ namespace Butterfly
 					list.SetIndexBuffer(*mesh->GPUIndices);
 
 					ShaderVariableBuilder(list)
-					.Add(viewData.GetFrameDataBuffer().CBV())
+					.Add(viewData.GetFrameDataBuffer().GetCBV())
 
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
 
-					.Add(sceneData.Enviroment.Sky ? sceneData.Enviroment.Sky->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-					.Add(sceneData.Enviroment.Irradiance ? sceneData.Enviroment.Irradiance->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-					.Add(sceneData.Enviroment.Prefilter ? sceneData.Enviroment.Prefilter->SRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-					.Add(SharedRenderResources::Get().GetBRDFLUT().SRV(SRVTextureViewInfo::Texture2D()))
+					.Add(sceneData.Enviroment.Sky ? sceneData.Enviroment.Sky->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.Enviroment.Irradiance ? sceneData.Enviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(sceneData.Enviroment.Prefilter ? sceneData.Enviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+					.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
 
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))

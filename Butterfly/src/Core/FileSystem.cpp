@@ -138,24 +138,24 @@ namespace Butterfly
         return file.good();
     }
 
-    std::filesystem::path FileSystem::WorkingDirectory()
+    std::filesystem::path FileSystem::GetWorkingDirectory()
     {
         return std::filesystem::current_path();
     }
 
-    std::filesystem::path FileSystem::ShaderDirectory()
+    std::filesystem::path FileSystem::GetShaderDirectory()
     {
-        return FileSystem::WorkingDirectory() / "Shaders";
+        return FileSystem::GetWorkingDirectory() / "Shaders";
     }
 
-    std::filesystem::path FileSystem::AssetDirectory()
+    std::filesystem::path FileSystem::GetAssetDirectory()
     {
-        return FileSystem::WorkingDirectory() / "Assets";
+        return FileSystem::GetWorkingDirectory() / "Assets";
     }
 
-    std::filesystem::path FileSystem::EngineAssetDirectory()
+    std::filesystem::path FileSystem::GetEngineAssetDirectory()
     {
-        return FileSystem::WorkingDirectory() / "Assets/Engine/Assets";
+        return FileSystem::GetWorkingDirectory() / "Assets/Engine/Assets";
     }
 
     std::filesystem::path FileSystem::ReplaceExtention(const std::filesystem::path& path, const std::string& extention)

@@ -11,8 +11,8 @@ namespace Butterfly
 	class Thumbnail : public NonCopyableNonMoveable
 	{
 	public:
-		uint32_t Width() const { return m_width; }
-		uint32_t Height() const { return m_height; }
+		uint32_t GetWidth() const { return m_width; }
+		uint32_t GetHeight() const { return m_height; }
 
 		void ValidateGPUTexture();
 

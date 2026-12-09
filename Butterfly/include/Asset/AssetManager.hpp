@@ -54,8 +54,8 @@ namespace Butterfly
 
 		void GetAllAssetsOfType(const AssetType& type, std::vector<UUID>& out) const;
 
-		EventDispatcher<AssetEvent>& OnAssetAddedEvent() { return m_onAssetAdded; }
-		EventDispatcher<AssetEvent>& OnAssetRemovedEvent() { return m_onAssetRemoved; }
+		EventDispatcher<AssetEvent>& GetAssetAddedEvent() { return m_onAssetAdded; }
+		EventDispatcher<AssetEvent>& GetAssetRemovedEvent() { return m_onAssetRemoved; }
 
         void ShutDown();
 
@@ -134,7 +134,7 @@ namespace Butterfly
             return false;
         }
 
-        if(meta.Type != T::Type())
+        if(meta.Type != T::GetType())
         {
             BF_CORE_LOG_ERROR("Meta for ID: %s is not of type: %s", id.ToString().c_str(), typeid(T).name());
             return false;
@@ -159,7 +159,7 @@ namespace Butterfly
         if(it == m_entries.end())
         {
 			m_onAssetAdded.Broadcast({entry.Type, entry.ID});
-            BF_CORE_LOG_TRACE("Adding asset entry of type %s with ID: %s", entry.Type.TypeName().data(), entry.ID.ToString().c_str());
+            BF_CORE_LOG_TRACE("Adding asset entry of type %s with ID: %s", entry.Type.GetTypeName().data(), entry.ID.ToString().c_str());
             const UUID id = entry.ID;
             m_entries[id] = std::move(entry);
             return AssetHandle<T>(this, id);

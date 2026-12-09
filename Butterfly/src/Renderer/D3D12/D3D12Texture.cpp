@@ -246,9 +246,9 @@ namespace Butterfly
 			.SetName(m_desc.DebugName));
 	}
 
-	const std::string& Texture::DebugName() const
+	const std::string& Texture::GetDebugName() const
 	{
-		return Resource().GetDebugName();
+		return GetResource().GetDebugName();
 	}
 
 	Texture::~Texture()
@@ -262,15 +262,15 @@ namespace Butterfly
 		m_resource.reset();
 	}
 
-	D3D12_CLEAR_VALUE Texture::ClearValue() const
+	D3D12_CLEAR_VALUE Texture::GetClearValue() const
 	{
-		return m_resource->ClearValue();
+		return m_resource->GetClearValue();
 	}
 
-	const RenderTargetView &Texture::RTV(RTVTextureViewInfo info)
+	const RenderTargetView &Texture::GetRTV(RTVTextureViewInfo info)
 	{
-		const uint32_t mipCount   = m_resource->MipCount();
-		const uint32_t sliceCount = m_resource->ArraySize();
+		const uint32_t mipCount   = m_resource->GetMipCount();
+		const uint32_t sliceCount = m_resource->GetArraySize();
 
 		D3D12SubresourceRange& range = info.Range;
 
@@ -300,12 +300,12 @@ namespace Butterfly
 		return *it->second;
 	}
 
-	const DepthStencilView& Texture::DSV(DSVTextureViewInfo info)
+	const DepthStencilView& Texture::GetDSV(DSVTextureViewInfo info)
 	{
 		BF_CORE_ASSERT(info.Range.FirstSlice < m_desc.ArraySize, "Slice index out of bounds for DSV array slice.");
 
-		const uint32_t mipCount   = m_resource->MipCount();
-		const uint32_t sliceCount = m_resource->ArraySize();
+		const uint32_t mipCount   = m_resource->GetMipCount();
+		const uint32_t sliceCount = m_resource->GetArraySize();
 
 		// Resolve BF_ALL to the real remaining count.
 		info.Range.MipCount   = std::min(info.Range.MipCount, mipCount - info.Range.FirstMip);
@@ -329,10 +329,10 @@ namespace Butterfly
 		return *it->second;
 	}
 
-	const ShaderResourceView& Texture::SRV(SRVTextureViewInfo info)
+	const ShaderResourceView& Texture::GetSRV(SRVTextureViewInfo info)
 	{
-		const uint32_t mipCount   = m_resource->MipCount();
-		const uint32_t sliceCount = m_resource->ArraySize();
+		const uint32_t mipCount   = m_resource->GetMipCount();
+		const uint32_t sliceCount = m_resource->GetArraySize();
 
 		D3D12SubresourceRange& range = info.Range;
 
@@ -363,10 +363,10 @@ namespace Butterfly
 		return *it->second;
 	}
 
-	const UnorderedAccessView& Texture::UAV(UAVTextureViewInfo info)
+	const UnorderedAccessView& Texture::GetUAV(UAVTextureViewInfo info)
 	{
-		const uint32_t mipCount   = m_resource->MipCount();
-		const uint32_t sliceCount = m_resource->ArraySize();
+		const uint32_t mipCount   = m_resource->GetMipCount();
+		const uint32_t sliceCount = m_resource->GetArraySize();
 
 		D3D12SubresourceRange& range = info.Range;
 
@@ -438,11 +438,11 @@ namespace Butterfly
 
 		D3D12_RANGE readRange{ 0, sizeof(uint32_t) };
 		void* mapped = nullptr;
-		ThrowIfFailed(m_readbackBuffer->HWResource()->Map(0, &readRange, &mapped));
+		ThrowIfFailed(m_readbackBuffer->GetHWResource()->Map(0, &readRange, &mapped));
 		out = *static_cast<const uint32_t*>(mapped);
 
 		D3D12_RANGE writtenRange{ 0, 0 };
-		m_readbackBuffer->HWResource()->Unmap(0, &writtenRange);
+		m_readbackBuffer->GetHWResource()->Unmap(0, &writtenRange);
 
 		m_state = State::Idle;
 		return true;
@@ -458,24 +458,24 @@ namespace Butterfly
 		m_fenceValue = m_device.GetQueue(QueueType::Direct).GetLastSignaledValue() + 1;
 
 		// Cancel the request if it is out of bounds.
-		if (m_requestedPixel.x >= texture.Width() || m_requestedPixel.y >= texture.Height())
+		if (m_requestedPixel.x >= texture.GetWidth() || m_requestedPixel.y >= texture.GetHeight())
 		{
-			BF_CORE_LOG_WARN("Requested pixel (%d, %d) is out of bounds for texture of size (%d, %d). Cancelling readback request.", m_requestedPixel.x, m_requestedPixel.y, texture.Width(), texture.Height());
+			BF_CORE_LOG_WARN("Requested pixel (%d, %d) is out of bounds for texture of size (%d, %d). Cancelling readback request.", m_requestedPixel.x, m_requestedPixel.y, texture.GetWidth(), texture.GetHeight());
 			m_state = State::Idle;
 			return false;
 		}
 
-		D3D12Resource& src = texture.Resource();
+		D3D12Resource& src = texture.GetResource();
 
 		src.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
 		D3D12_TEXTURE_COPY_LOCATION source{};
-		source.pResource = src.HWResource();
+		source.pResource = src.GetHWResource();
 		source.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		source.SubresourceIndex = 0;
 
 		D3D12_TEXTURE_COPY_LOCATION destination{};
-		destination.pResource = m_readbackBuffer->HWResource();
+		destination.pResource = m_readbackBuffer->GetHWResource();
 		destination.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 		destination.PlacedFootprint.Offset = 0;
 		destination.PlacedFootprint.Footprint.Format = DXGI_FORMAT_R32_UINT;
@@ -492,7 +492,7 @@ namespace Butterfly
 		sourceBox.bottom = sourceBox.top + 1;
 		sourceBox.back = 1;
 
-		list.List()->CopyTextureRegion(&destination, 0, 0, 0, &source, &sourceBox);
+		list.GetList()->CopyTextureRegion(&destination, 0, 0, 0, &source, &sourceBox);
 
 		m_state = State::InFlight;
 

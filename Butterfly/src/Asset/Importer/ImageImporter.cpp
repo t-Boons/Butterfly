@@ -21,7 +21,7 @@ namespace Butterfly
 
 	bool ImageImporter::CanImportType(const AssetType& type) const
 	{
-		return type == TextureAsset::Type();
+		return type == TextureAsset::GetType();
 	}
 
 	bool ImageImporter::Import(const AssetFileMetadata& meta, AssetManager& manager) const
@@ -77,7 +77,7 @@ namespace Butterfly
 		stagingDesc.Destination = textureAsset->Texture;
 		D3D12Device::UploadTextureStagingData(stagingDesc);
 
-		manager.AddAssetEntry<TextureAsset>(AssetEntry{ meta.RootAssetID, TextureAsset::Type(), std::move(textureAsset) });
+		manager.AddAssetEntry<TextureAsset>(AssetEntry{ meta.RootAssetID, TextureAsset::GetType(), std::move(textureAsset) });
 
 		stbi_image_free(pixels);
 		return true;
@@ -90,7 +90,7 @@ namespace Butterfly
 
 		const auto uuid = UUID::Generate();
 		meta.RootAssetID = uuid;
-		meta.Assets[uuid] = AssetMetadata{ meta.SourceFileID, file.filename().string(), TextureAsset::Type(), uuid };
+		meta.Assets[uuid] = AssetMetadata{ meta.SourceFileID, file.filename().string(), TextureAsset::GetType(), uuid };
 
 		meta.SyncSourceFileIDWithAssets();
 		return true;

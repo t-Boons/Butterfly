@@ -45,7 +45,7 @@ namespace Butterfly
 		bool IsChildOf(const TransformComponent& other) const;
 
 		bool HasChildren() const { return !m_children.empty(); }
-		uint32_t NumChildren() const { return static_cast<uint32_t>(m_children.size()); }
+		uint32_t GetNumChildren() const { return static_cast<uint32_t>(m_children.size()); }
 
 		void AttachAndMoveAboveChild(const TransformComponent& child, TransformComponent& newChild);
 

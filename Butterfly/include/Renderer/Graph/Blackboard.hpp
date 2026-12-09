@@ -29,7 +29,7 @@ namespace Butterfly
 
         bool HasValue(const std::string& name) const;
 
-        uint32_t NumResources() const { return static_cast<uint32_t>(m_data.size()); }
+        uint32_t GetNumResources() const { return static_cast<uint32_t>(m_data.size()); }
 
     private:
         std::unordered_map<std::string, std::any> m_data;

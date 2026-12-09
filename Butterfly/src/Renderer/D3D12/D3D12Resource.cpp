@@ -108,19 +108,19 @@ namespace Butterfly
 			m_hwResource->Unmap(0, nullptr);
 		}
 
-		uint32_t D3D12Resource::MipCount() const
+		uint32_t D3D12Resource::GetMipCount() const
 		{
 			return m_bufferDescription.MipLevels;
 		}
 
-		uint32_t D3D12Resource::ArraySize() const
+		uint32_t D3D12Resource::GetArraySize() const
 		{
 			return m_bufferDescription.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D ? 1u :m_bufferDescription.DepthOrArraySize;
 		}
 
-		uint32_t D3D12Resource::NumSubresources() const
+		uint32_t D3D12Resource::GetNumSubresources() const
 		{
-			return m_bufferDescription.MipLevels * ArraySize();
+			return m_bufferDescription.MipLevels * GetArraySize();
 		}
 
 		void D3D12Resource::TransitionRange(const D3D12CommandList& cmdList, const D3D12_RESOURCE_STATES& newState, const D3D12SubresourceRange& range)
@@ -139,7 +139,7 @@ namespace Butterfly
 			}
 
 			const uint32_t mipCount = m_bufferDescription.MipLevels;
-			const uint32_t sliceCount = ArraySize();
+			const uint32_t sliceCount = GetArraySize();
 
 			const uint32_t mipEnd = (range.MipCount == BF_ALL) ? mipCount : range.FirstMip + range.MipCount;
 			const uint32_t sliceEnd = (range.SliceCount == BF_ALL) ? sliceCount : range.FirstSlice + range.SliceCount;
@@ -172,14 +172,14 @@ namespace Butterfly
 				if (after == D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
 				{
 					D3D12_RESOURCE_BARRIER uavBarrier = CD3DX12_RESOURCE_BARRIER::UAV(m_hwResource);
-					cmdList.List()->ResourceBarrier(1, &uavBarrier);
+					cmdList.GetList()->ResourceBarrier(1, &uavBarrier);
 				}
 
 				return this;
 			}
 
 			D3D12_RESOURCE_BARRIER transition = CD3DX12_RESOURCE_BARRIER::Transition(m_hwResource, before, after, subresourceIndex);
-			cmdList.List()->ResourceBarrier(1, &transition);
+			cmdList.GetList()->ResourceBarrier(1, &transition);
 			m_currentResourceStates[subresourceIndex] = after;
 			return this;
 		}
@@ -203,22 +203,22 @@ namespace Butterfly
 					if (after == D3D12_RESOURCE_STATE_UNORDERED_ACCESS)
 					{
 						D3D12_RESOURCE_BARRIER uavBarrier = CD3DX12_RESOURCE_BARRIER::UAV(m_hwResource);
-						cmdList.List()->ResourceBarrier(1, &uavBarrier);
+						cmdList.GetList()->ResourceBarrier(1, &uavBarrier);
 					}
 					return this;
 				}
 
 				D3D12_RESOURCE_BARRIER barrier = CD3DX12_RESOURCE_BARRIER::Transition(m_hwResource, m_wholeState, after);
-				cmdList.List()->ResourceBarrier(1, &barrier);
+				cmdList.GetList()->ResourceBarrier(1, &barrier);
 				m_wholeState = after;
 				return this;
 			}
 
 			std::vector<D3D12_RESOURCE_BARRIER> barriers;
-			std::vector<D3D12_RESOURCE_STATES> afterStates(NumSubresources());
+			std::vector<D3D12_RESOURCE_STATES> afterStates(GetNumSubresources());
 			bool needsUAVBarrier = false;
 
-			for (uint32_t i = 0; i < NumSubresources(); ++i)
+			for (uint32_t i = 0; i < GetNumSubresources(); ++i)
 			{
 				auto it = m_currentResourceStates.find(i);
 				const D3D12_RESOURCE_STATES before = (it != m_currentResourceStates.end()) ? it->second : m_wholeState;
@@ -243,7 +243,7 @@ namespace Butterfly
 
 			if (!barriers.empty())
 			{
-				cmdList.List()->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
+				cmdList.GetList()->ResourceBarrier(static_cast<UINT>(barriers.size()), barriers.data());
 			}
 
 			// If everything ended up in the same state, go back to using the WholeState;
@@ -255,7 +255,7 @@ namespace Butterfly
 			}
 			else
 			{
-				for (uint32_t i = 0; i < NumSubresources(); ++i)
+				for (uint32_t i = 0; i < GetNumSubresources(); ++i)
 				{
 					m_currentResourceStates[i] = afterStates[i];
 				}

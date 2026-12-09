@@ -78,7 +78,7 @@ namespace Butterfly
 		: m_desc(desc), D3D12View(device, resource)
 	{
 		m_viewIndex = m_device.GetDescriptorAllocatorRtv().CreateRtv(resource, &desc);
-		m_handle = m_device.GetDescriptorAllocatorRtv().CpuHandleFromRtvHandle(m_viewIndex);
+		m_handle = m_device.GetDescriptorAllocatorRtv().GetCpuHandleFromRtvHandle(m_viewIndex);
 
 		m_requiredState = D3D12_RESOURCE_STATE_RENDER_TARGET;
 		m_subresourceRange = Utils::RangeFromDesc(desc);
@@ -97,7 +97,7 @@ namespace Butterfly
 		: m_desc(desc), D3D12View(device, resource)
 	{
 		m_viewIndex = m_device.GetDescriptorAllocatorDsv().CreateDsv(resource, &desc);
-		m_handle = m_device.GetDescriptorAllocatorDsv().CpuHandleFromDsvHandle(m_viewIndex);
+		m_handle = m_device.GetDescriptorAllocatorDsv().GetCpuHandleFromDsvHandle(m_viewIndex);
 
 		const bool depthReadOnly = desc.Flags & D3D12_DSV_FLAG_READ_ONLY_DEPTH;
 		const bool stencilReadOnly = desc.Flags & D3D12_DSV_FLAG_READ_ONLY_STENCIL;

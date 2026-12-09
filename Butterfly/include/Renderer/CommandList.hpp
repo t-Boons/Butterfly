@@ -13,7 +13,7 @@ namespace Butterfly
 		virtual void BeginGPUMarker(const std::string& str) = 0;
 		virtual void EndGPUMarker() = 0;
 
-		QueueType Type() const { return m_type; }
+		QueueType GetType() const { return m_type; }
 
 	private:
 		QueueType m_type;

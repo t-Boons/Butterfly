@@ -14,10 +14,10 @@ namespace Butterfly
 	class Shader : private NonCopyable
 	{
 	public:
-		const ComPtr<IDxcBlob> Blob() const { return m_shaderBlob; }
+		const ComPtr<IDxcBlob> GetBlob() const { return m_shaderBlob; }
 
-		ShaderType Type() const { return m_type; }
-		uint32_t NumBytes() const { return m_numBytes; }
+		ShaderType GetType() const { return m_type; }
+		uint32_t GetNumBytes() const { return m_numBytes; }
 		uint64_t GetHash() const { return m_hash; }
 
 	private:

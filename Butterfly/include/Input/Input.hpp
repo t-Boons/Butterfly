@@ -23,11 +23,11 @@ namespace Butterfly
 		bool IsMousePressed(int button) const;
 		bool IsMouseDown(int button) const;
 		bool IsMouseUp(int button) const;
-		float MouseXDelta() const { return m_mouseXDelta; }
-		float MouseYDelta() const { return m_mouseYDelta; }
-		float MouseX() const { return m_mouseX; }
-		float MouseY() const { return m_mouseY; }
-		float Scroll() const { return static_cast<float>(m_scrollDelta); }
+		float GetMouseXDelta() const { return m_mouseXDelta; }
+		float GetMouseYDelta() const { return m_mouseYDelta; }
+		float GetMouseX() const { return m_mouseX; }
+		float GetMouseY() const { return m_mouseY; }
+		float GetScroll() const { return static_cast<float>(m_scrollDelta); }
 
 	private:
 		void UpdateKey(int key, bool pressed);

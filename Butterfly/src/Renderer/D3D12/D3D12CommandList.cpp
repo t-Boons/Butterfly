@@ -28,8 +28,8 @@ namespace Butterfly
 	RenderViewport RenderViewport::FromTexture(const Texture& texture)
 	{
 		RenderViewport viewport;
-		viewport.Width = texture.Width();
-		viewport.Height = texture.Height();
+		viewport.Width = texture.GetWidth();
+		viewport.Height = texture.GetHeight();
 		return viewport;
 	}
 
@@ -112,7 +112,7 @@ namespace Butterfly
 
 			if (info.RenderTargetLoadOp == LoadOP::Clear)
 			{
-				m_cmdList->ClearRenderTargetView(info.RenderTarget->RTV(RTVTextureViewInfo::Texture2D()).Handle(), &info.ClearColor[0], 0, nullptr);
+				m_cmdList->ClearRenderTargetView(info.RenderTarget->GetRTV(RTVTextureViewInfo::Texture2D()).GetHandle(), &info.ClearColor[0], 0, nullptr);
 			}
 		}
 
@@ -122,7 +122,7 @@ namespace Butterfly
 
 			if (info.DepthStencilLoadOp == LoadOP::Clear)
 			{
-				m_cmdList->ClearDepthStencilView(info.DepthStencil->DSV(DSVTextureViewInfo::Texture2D()).Handle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, info.DepthValue, 0, 0, nullptr);
+				m_cmdList->ClearDepthStencilView(info.DepthStencil->GetDSV(DSVTextureViewInfo::Texture2D()).GetHandle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, info.DepthValue, 0, 0, nullptr);
 			}
 		}
 	}
@@ -132,8 +132,8 @@ namespace Butterfly
 		m_colorTexture.clear();
 		m_colorTextureView.clear();
 		m_colorTexture.push_back(&color);
-		m_colorTextureView.push_back(color.RTV(RTVTextureViewInfo::Texture2D().Mip(mip).Slices(slice, 1)).Handle());
-		color.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		m_colorTextureView.push_back(color.GetRTV(RTVTextureViewInfo::Texture2D().Mip(mip).Slices(slice, 1)).GetHandle());
+		color.GetResource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
 
 		D3D12_CPU_DESCRIPTOR_HANDLE* dsvHandle = m_depthStencilTexture ? &m_depthStencilView : nullptr;
 		m_cmdList->OMSetRenderTargets(static_cast<uint32_t>(m_colorTextureView.size()), m_colorTextureView.data(), false, dsvHandle);
@@ -145,8 +145,8 @@ namespace Butterfly
 
 		m_depthStencilTexture = &depthStencil;
 
-		m_depthStencilView = depthStencil.DSV(DSVTextureViewInfo::Texture2DArray().Mip(0).Slices(slice, 1)).Handle();
-		depthStencil.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_DEPTH_WRITE);
+		m_depthStencilView = depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Mip(0).Slices(slice, 1)).GetHandle();
+		depthStencil.GetResource().TransitionAll(*this, D3D12_RESOURCE_STATE_DEPTH_WRITE);
 		D3D12_CPU_DESCRIPTOR_HANDLE* dsvHandle = m_depthStencilTexture ? &m_depthStencilView : nullptr;
 		m_cmdList->OMSetRenderTargets(static_cast<uint32_t>(m_colorTextureView.size()), m_colorTextureView.data(), false, dsvHandle);
 	}
@@ -168,28 +168,28 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		view.Resource().TransitionRange(*this, view.RequiredState(), view.SubresourceRange());
+		view.GetResource().TransitionRange(*this, view.GetRequiredState(), view.GetSubresourceRange());
 	}
 
 	void D3D12CommandList::ClearRenderTarget(Texture& color, const glm::vec4& clearColor)
 	{
 		BF_PROFILE_EVENT();
 
-		color.Resource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
-		m_cmdList->ClearRenderTargetView(color.RTV(RTVTextureViewInfo::Texture2D()).Handle(), &clearColor[0], 0, nullptr);
+		color.GetResource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
+		m_cmdList->ClearRenderTargetView(color.GetRTV(RTVTextureViewInfo::Texture2D()).GetHandle(), &clearColor[0], 0, nullptr);
 	}
 
 	void D3D12CommandList::ClearDepthStencilTarget(Texture& depthStencil, float depthValue, uint8_t stencilValue, uint32_t slice)
 	{
 		BF_PROFILE_EVENT();
 
-		if(depthStencil.Format() == DXGI_FORMAT_D32_FLOAT)
+		if(depthStencil.GetFormat() == DXGI_FORMAT_D32_FLOAT)
 		{
-			m_cmdList->ClearDepthStencilView(depthStencil.DSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, 1)).Handle(), D3D12_CLEAR_FLAG_DEPTH, depthValue, stencilValue, 0, nullptr);
+			m_cmdList->ClearDepthStencilView(depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, 1)).GetHandle(), D3D12_CLEAR_FLAG_DEPTH, depthValue, stencilValue, 0, nullptr);
 		}
 		else
 		{
-			m_cmdList->ClearDepthStencilView(depthStencil.DSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, 1)).Handle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depthValue, stencilValue, 0, nullptr);
+			m_cmdList->ClearDepthStencilView(depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, 1)).GetHandle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depthValue, stencilValue, 0, nullptr);
 		}
 	}
 
@@ -245,18 +245,18 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(m_colorTexture.empty() && !pso.PixelShader || !m_colorTexture.empty() && pso.PixelShader, "D3D12CommandList::SetGraphicsPSO needs to have a PixelShader.");
 		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::SetGraphicsPSO needs to be a raster pass.");
-		BF_CORE_ASSERT(!pso.PixelShader || pso.PixelShader->Type() == ShaderType::Pixel, "D3D12CommandList::SetGraphicsPSO Shader is not a Pixel shader.");
-		BF_CORE_ASSERT(!pso.VertexShader || pso.VertexShader->Type() == ShaderType::Vertex, "D3D12CommandList::SetGraphicsPSO Shader is not a Vertex shader.");
+		BF_CORE_ASSERT(!pso.PixelShader || pso.PixelShader->GetType() == ShaderType::Pixel, "D3D12CommandList::SetGraphicsPSO Shader is not a Pixel shader.");
+		BF_CORE_ASSERT(!pso.VertexShader || pso.VertexShader->GetType() == ShaderType::Vertex, "D3D12CommandList::SetGraphicsPSO Shader is not a Vertex shader.");
 
 		GraphicsPipelineDesc desc{pso};
 		desc.RenderTargets.NumRenderTargets = static_cast<uint32_t>(m_colorTexture.size());
 		for (size_t i = 0; i < m_colorTexture.size(); ++i)
 		{
-			desc.RenderTargets.RTFormats[i] = m_colorTexture[i]->Format();
+			desc.RenderTargets.RTFormats[i] = m_colorTexture[i]->GetFormat();
 		}
 		if (m_depthStencilTexture)
 		{
-			desc.DepthStencilFormat = m_depthStencilTexture->Format();
+			desc.DepthStencilFormat = m_depthStencilTexture->GetFormat();
 		}
 		else if (pso.DepthStencil.EnableDepth)
 		{
@@ -274,7 +274,7 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(m_currentPassType == PassType::Compute, "D3D12CommandList::SetComputePSO can only be called during a compute pass.");
 		BF_CORE_ASSERT(pso.ComputeShader, "D3D12CommandList::SetComputePSO needs to have a ComputeShader.");
-		BF_CORE_ASSERT(pso.ComputeShader->Type() == ShaderType::Compute, "D3D12CommandList::SetComputePSO Shader is not a Compute shader.");
+		BF_CORE_ASSERT(pso.ComputeShader->GetType() == ShaderType::Compute, "D3D12CommandList::SetComputePSO Shader is not a Compute shader.");
 
 		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(pso);
 		m_cmdList->SetPipelineState(pipeline.GetHW());
@@ -284,7 +284,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		m_cmdList->IASetIndexBuffer(&buffer.IBV());
+		m_cmdList->IASetIndexBuffer(&buffer.GetIBV());
 	}
 	
 	void D3D12CommandList::SetViewport(const RenderViewport& viewport)

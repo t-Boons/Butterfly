@@ -18,7 +18,7 @@ namespace Butterfly
         whiteTextureDesc.NumMips = 1;
         m_whiteTexture = D3D12Device::CreateTexture(whiteTextureDesc);
 
-        const std::filesystem::path brdfLUTPath = FileSystem::EngineAssetDirectory() / "LUT/BRDFLUT.bin";
+        const std::filesystem::path brdfLUTPath = FileSystem::GetEngineAssetDirectory() / "LUT/BRDFLUT.bin";
         const std::vector<uint8_t> pixels = FileSystem::ReadBinary(brdfLUTPath);
 
 		TextureDesc brdfLUTDesc;

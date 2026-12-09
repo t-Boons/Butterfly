@@ -233,7 +233,7 @@ namespace Butterfly
 
 		TransformComponent& tr = m_activeLevel->m_registry.get<TransformComponent>(entity);
 
-		const uint32_t numChildren = tr.NumChildren();
+		const uint32_t numChildren = tr.GetNumChildren();
 
 		for (uint32_t i = 0; i < numChildren; ++i)
 		{

@@ -8,9 +8,9 @@ namespace Butterfly
     {
         BF_CORE_ASSERT(!desc.Data.empty(), "Data is null");
         BF_CORE_ASSERT(desc.Destination.get(), "Destination texture is null");
-        BF_CORE_ASSERT(desc.Data.size() == desc.Destination->Width() * desc.Destination->Height() * GetBytesPerPixel(desc.Destination->Format()), "Data size does not match total size of the texture");
+        BF_CORE_ASSERT(desc.Data.size() == desc.Destination->GetWidth() * desc.Destination->GetHeight() * GetBytesPerPixel(desc.Destination->GetFormat()), "Data size does not match total size of the texture");
 
-        D3D12_RESOURCE_DESC texDesc = CD3DX12_RESOURCE_DESC::Tex2D( desc.Destination->Format(), desc.Destination->Width(), desc.Destination->Height(), 1, 1);
+        D3D12_RESOURCE_DESC texDesc = CD3DX12_RESOURCE_DESC::Tex2D( desc.Destination->GetFormat(), desc.Destination->GetWidth(), desc.Destination->GetHeight(), 1, 1);
         uint64_t totalSize = 0;
 
         D3D12Device::Get().GetDevice().GetCopyableFootprints(&texDesc, 0, 1, 0, &m_footprint, &m_numRows, &m_rowSize, &totalSize);
@@ -22,7 +22,7 @@ namespace Butterfly
                 .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
                 .SetName("Staging Buffer"));
 
-        const uint32_t srcRowPitch = m_desc.Destination->Width() * GetBytesPerPixel(m_desc.Destination->Format());
+        const uint32_t srcRowPitch = m_desc.Destination->GetWidth() * GetBytesPerPixel(m_desc.Destination->GetFormat());
 
         void* mapped = m_resource->Map();
         const uint8_t *src = static_cast<const uint8_t *>(desc.Data.data());
@@ -34,7 +34,7 @@ namespace Butterfly
         m_resource->Unmap();
     }
 
-    D3D12Resource& StagingTextureBuffer::Resource()
+    D3D12Resource& StagingTextureBuffer::GetResource()
     {
         return *m_resource;
     }
@@ -49,15 +49,15 @@ namespace Butterfly
         : m_desc(desc)
     {
         BF_CORE_ASSERT(desc.Destination.get(), "Destination buffer is null");
-        BF_CORE_ASSERT(desc.Data.size() == desc.Destination->NumBytes(), "Data size does not match total size of the buffer");
+        BF_CORE_ASSERT(desc.Data.size() == desc.Destination->GetNumBytes(), "Data size does not match total size of the buffer");
 
         m_buffer = MakeScope<D3D12Resource>(
             device,
-            D3D12ResourceDescription::Buffer(desc.Destination->NumBytes())
+            D3D12ResourceDescription::Buffer(desc.Destination->GetNumBytes())
                 .HeapType(D3D12_HEAP_TYPE_UPLOAD)
                 .InitialState(D3D12_RESOURCE_STATE_COPY_SOURCE)
                 .SetName("Staging Buffer"));
 
-        m_buffer->Write(desc.Data.data(), desc.Destination->NumBytes(), 0);
+        m_buffer->Write(desc.Data.data(), desc.Destination->GetNumBytes(), 0);
     }
 }

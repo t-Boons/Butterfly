@@ -46,7 +46,7 @@ namespace Butterfly
 
 		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_F11))
 		{
-			Application::Get().GetWindow().SetFullscreen(!Application::Get().GetWindow().Fullscreen());
+			Application::Get().GetWindow().SetFullscreen(!Application::Get().GetWindow().GetFullscreen());
 		}
 
 		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_Y))

@@ -30,7 +30,7 @@ namespace Butterfly
 	ImTextureID Thumbnail::GetImGUITextureID()
 	{
 		ValidateGPUTexture();
-		return (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GpuHandleFromHandle(m_gpuTexture->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
+		return (ImTextureID)(uintptr_t)D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GetGpuHandleFromHandle(m_gpuTexture->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex()).ptr;
 	}
 
 
@@ -60,11 +60,11 @@ namespace Butterfly
 				std::vector<uint8_t>* bytes = reinterpret_cast<std::vector<uint8_t>*>(context);
 				bytes->insert(bytes->end(), reinterpret_cast<uint8_t*>(data), reinterpret_cast<uint8_t*>(data) + size);
 			}, &bytes,
-			static_cast<int>(thumbnail->Width()),
-				static_cast<int>(thumbnail->Height()),
+			static_cast<int>(thumbnail->GetWidth()),
+				static_cast<int>(thumbnail->GetHeight()),
 				STBI_rgb_alpha,
 				thumbnail->m_pixels.data(),
-				static_cast<int>(thumbnail->Width() * 4)
+				static_cast<int>(thumbnail->GetWidth() * 4)
 				);
 		return bytes;
 	}

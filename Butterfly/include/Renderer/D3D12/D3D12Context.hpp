@@ -24,7 +24,7 @@ namespace Butterfly
 
 		void RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& cmdList);
 		void Present();
-		void RecreateBackBuffer(uint32_t width, uint32_t height);
+		void ResizeBackBuffers(uint32_t width, uint32_t height);
 		bool GetHDR() const { return m_hdrRequested; }
 		void SetHDR(bool enabled);
 

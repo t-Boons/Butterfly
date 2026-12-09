@@ -67,10 +67,10 @@ namespace Butterfly
 
 	bool Renderer::ValidateOutputTexture()
 	{
-		const uint32_t width = Application::Get().GetWindow().Width();
-		const uint32_t height = Application::Get().GetWindow().Height();
+		const uint32_t width = Application::Get().GetWindow().GetWidth();
+		const uint32_t height = Application::Get().GetWindow().GetHeight();
 
-		if (!m_outputTexture || m_outputTexture->Width() != width || m_outputTexture->Height() != height)
+		if (!m_outputTexture || m_outputTexture->GetWidth() != width || m_outputTexture->GetHeight() != height)
 		{
 			TextureDesc desc;
 			desc.Width = width;
@@ -79,7 +79,7 @@ namespace Butterfly
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
 			m_outputTexture = D3D12Device::CreateTexture(desc);
 
-			Application::Get().GetGraphicsContext().RecreateBackBuffer(width, height);
+			Application::Get().GetGraphicsContext().ResizeBackBuffers(width, height);
 		}
 		return true;
 	}

@@ -28,7 +28,7 @@ namespace Butterfly
 				continue;
 			}
 
-			cmdList.BeginGPUMarker(pass->Name());
+			cmdList.BeginGPUMarker(pass->GetName());
 			pass->Execute(cmdList);
 			cmdList.EndGPUMarker();
 		}

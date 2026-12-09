@@ -292,7 +292,7 @@ namespace Butterfly
 		}
 	}
 
-	uint64_t D3D12Device::_LastSignaledValue() const
+	uint64_t D3D12Device::GetLastSignaledValue() const
 	{
 		return GetQueue(QueueType::Direct).GetLastSignaledValue();
 	}

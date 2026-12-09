@@ -21,12 +21,12 @@ namespace Butterfly
 		bool ShouldClose() const;
 		void Tick();
 
-		uint32_t Width() const { return m_width; }
-		uint32_t Height() const { return m_height; }
+		uint32_t GetWidth() const { return m_width; }
+		uint32_t GetHeight() const { return m_height; }
 		std::string GetName() const { return m_name; }
-		GLFWwindow* GLFWWindow() const { return m_window; }
+		GLFWwindow* GetGLFWWindow() const { return m_window; }
 		HWND GetHWND() const { return m_hwnd; }
-		float AspectRatio() const { return static_cast<float>(m_width) / static_cast<float>(m_height); }
+		float GetAspectRatio() const { return static_cast<float>(m_width) / static_cast<float>(m_height); }
 		bool OpenFileDialog(std::string& path) const;
 		void SetWindowTitle(const std::string& title);
 		WindowEvents& GetEvents() { return m_events; }
@@ -35,7 +35,7 @@ namespace Butterfly
 		void Resize(uint32_t width, uint32_t height);
 
 		void SetFullscreen(bool fullscreen);
-		bool Fullscreen() const { return m_fullscreen; }
+		bool GetFullscreen() const { return m_fullscreen; }
 
 	private:
 		void InitGLFW();

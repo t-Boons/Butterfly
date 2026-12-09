@@ -44,7 +44,7 @@ namespace Butterfly
 
 	inline EditorCache::EditorCache()
 	{
-		m_editorCachePath = FileSystem::WorkingDirectory() / "EditorCache";
+		m_editorCachePath = FileSystem::GetWorkingDirectory() / "EditorCache";
 		Scan();
 	}
 

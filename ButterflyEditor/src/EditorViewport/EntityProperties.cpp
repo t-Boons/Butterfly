@@ -156,7 +156,7 @@ namespace Butterfly
 
 			bool droppedNewReference = false;
 			UUID newReference;
-			ImGUIHelpers::AssetReferenceField(name, assetSelectorProps->Type.TypeName(), assetName.c_str(), uuid.Valid(), droppedNewReference, newReference);
+			ImGUIHelpers::AssetReferenceField(name, assetSelectorProps->Type.GetTypeName(), assetName.c_str(), uuid.Valid(), droppedNewReference, newReference);
 			if (droppedNewReference)
 			{
 				AssetMetadata meta;

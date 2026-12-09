@@ -210,7 +210,7 @@ namespace Butterfly
 
 		const auto subMetaData = std::find_if(meta.Assets.begin(), meta.Assets.end(), [&](const auto& subMeta)
 			{
-				return subMeta.second.Name == name && subMeta.second.Type.TypeName() == "Texture";
+				return subMeta.second.Name == name && subMeta.second.Type.GetTypeName() == "Texture";
 			});	
 
 		if (subMetaData == meta.Assets.end())
@@ -309,7 +309,7 @@ namespace Butterfly
 
 			const auto subMetaData = std::find_if(meta.Assets.begin(), meta.Assets.end(), [&](const auto& subMeta)
 				{
-					return subMeta.second.Name == name && subMeta.second.Type.TypeName() == "Material";
+					return subMeta.second.Name == name && subMeta.second.Type.GetTypeName() == "Material";
 				});
 
 			if (subMetaData == meta.Assets.end())
@@ -412,7 +412,7 @@ namespace Butterfly
 			}
 			const auto subMetaData = std::find_if(meta.Assets.begin(), meta.Assets.end(), [&](const auto& subMeta)
 				{
-					return subMeta.second.Name == name && subMeta.second.Type.TypeName() == "Mesh";
+					return subMeta.second.Name == name && subMeta.second.Type.GetTypeName() == "Mesh";
 				});
 
 			if (subMetaData == meta.Assets.end())
@@ -541,7 +541,7 @@ namespace Butterfly
 
 	bool GLTFImporter::CanImportType(const AssetType& type) const
 	{
-		return type == ModelAsset::Type();
+		return type == ModelAsset::GetType();
 	}
 
 	bool GLTFImporter::Import(const AssetFileMetadata& meta, AssetManager& manager) const
@@ -555,7 +555,7 @@ namespace Butterfly
 		ScopePtr<ModelAsset> outModel = MakeScope<ModelAsset>();
 		outModel->RootNode = CreateNodes(gltfModel, meshes);
 
-		manager.AddAssetEntry<ModelAsset>(AssetEntry{ meta.RootAssetID, ModelAsset::Type(), std::move(outModel), true});
+		manager.AddAssetEntry<ModelAsset>(AssetEntry{ meta.RootAssetID, ModelAsset::GetType(), std::move(outModel), true});
 
 		return true;
 	}
@@ -579,7 +579,7 @@ namespace Butterfly
 		{
 			name = "Model_0";
 		}
-		outMetadata.Assets[uuid] = { outMetadata.SourceFileID, name, ModelAsset::Type(), uuid };
+		outMetadata.Assets[uuid] = { outMetadata.SourceFileID, name, ModelAsset::GetType(), uuid };
 		outMetadata.RootAssetID = uuid;
 		outMetadata.SyncSourceFileIDWithAssets();
 		return true;

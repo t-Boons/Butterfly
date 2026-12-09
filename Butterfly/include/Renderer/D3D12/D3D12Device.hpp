@@ -79,7 +79,7 @@ namespace Butterfly
 
 			DeferredRelease releaseObject;
 			releaseObject.Object = std::make_shared<std::decay_t<T>>(std::forward<T>(object));
-			releaseObject.FenceValue = _LastSignaledValue() + 1;
+			releaseObject.FenceValue = GetLastSignaledValue() + 1;
 			m_deferredReleaseQueue.push_back(releaseObject);
 		}
 
@@ -100,7 +100,7 @@ namespace Butterfly
 		void FlushDeferredDeletion();
 
     private:
-		uint64_t _LastSignaledValue() const;
+		uint64_t GetLastSignaledValue() const;
 
         inline static D3D12Device* s_instance;
 

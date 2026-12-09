@@ -37,14 +37,14 @@ namespace Butterfly
 	public:
 		~StructuredBuffer();
 	
-		uint32_t NumBytes() const { return m_desc.NumElements * m_desc.Stride; }
+		uint32_t GetNumBytes() const { return m_desc.NumElements * m_desc.Stride; }
 		void Write(const void* src, uint32_t numBytes, uint32_t offset = 0);
-		uint32_t NumElements() const { return m_desc.NumElements; }
+		uint32_t GetNumElements() const { return m_desc.NumElements; }
 		std::string GetDebugName() const;
 		
-		D3D12Resource& Resource() const;
-		ID3D12Resource2* HWResource() const;
-		const ShaderResourceView& SRV() const;
+		D3D12Resource& GetResource() const;
+		ID3D12Resource2* GetHWResource() const;
+		const ShaderResourceView& GetSRV() const;
 		
 	private:
 		StructuredBuffer(D3D12Device& device, const StructuredBufferDesc& bufferDesc);
@@ -80,9 +80,9 @@ namespace Butterfly
 			m_buffer = D3D12Device::CreateStructuredBuffer(bufferDesc);
 		}
 
-		const ShaderResourceView& SRV() const { return m_buffer->SRV(); }
-		uint32_t NumElements() const { return m_buffer->NumElements(); }
-		uint32_t NumWritten() const { return m_numWritten; }
+		const ShaderResourceView& GetSRV() const { return m_buffer->GetSRV(); }
+		uint32_t GetNumElements() const { return m_buffer->GetNumElements(); }
+		uint32_t GetNumWritten() const { return m_numWritten; }
 
 		void Write()
 		{
@@ -91,12 +91,12 @@ namespace Butterfly
 				return;
 			}
 
-			if(Data.size() > m_buffer->NumElements())
+			if(Data.size() > m_buffer->GetNumElements())
 			{
 				BF_CORE_LOG_WARN("%s overflow: %s - Resizing to fit (%u to %u)", typeid(T).name(), m_buffer->GetDebugName().c_str(),
-							static_cast<uint32_t>(Data.size()), m_buffer->NumElements());
+							static_cast<uint32_t>(Data.size()), m_buffer->GetNumElements());
 
-				Data.resize(m_buffer->NumElements());
+				Data.resize(m_buffer->GetNumElements());
 			}
 
 			m_buffer->Write(Data.data(), static_cast<uint32_t>(Data.size() * sizeof(T)), 0);
@@ -121,7 +121,7 @@ namespace Butterfly
 	public:
 		~ConstantBuffer();
 
-		const UniformBufferView &CBV() const;
+		const UniformBufferView &GetCBV() const;
 		void Write(const void *src, uint32_t numBytes, uint32_t offset = 0);
 		void Write(const std::vector<uint8_t> &data, uint32_t offset = 0);
 
@@ -145,7 +145,7 @@ namespace Butterfly
 			m_buffer = D3D12Device::CreateConstantBuffer(sizeof(T), "TypedConstantBuffer::" + std::string(typeid(T).name()));
 		}
 
-		const UniformBufferView& CBV() const { return m_buffer->CBV(); }
+		const UniformBufferView& GetCBV() const { return m_buffer->GetCBV(); }
 
 		void Write()
 		{
@@ -163,8 +163,8 @@ namespace Butterfly
 	public:
 		~IndexBuffer();
 	
-	const uint32_t NumElements() const { return m_numElements; }
-	const D3D12_INDEX_BUFFER_VIEW& IBV() const { return m_view; }
+	const uint32_t GetNumElements() const { return m_numElements; }
+	const D3D12_INDEX_BUFFER_VIEW& GetIBV() const { return m_view; }
 	
 	private:
 		IndexBuffer(D3D12Device& device, const void* src, uint32_t numElements, DXGI_FORMAT format, const std::string& resourceTag);

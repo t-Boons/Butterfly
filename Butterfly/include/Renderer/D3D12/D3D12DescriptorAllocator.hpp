@@ -15,7 +15,7 @@ namespace Butterfly
 	{
 	public:
 		void FreeHandle(uint32_t handle);
-		const ComPtr<ID3D12DescriptorHeap> Heap() const { return m_heap; }
+		const ComPtr<ID3D12DescriptorHeap> GetHeap() const { return m_heap; }
 
 		void ReleasePendingDescriptors(uint64_t fenceValue);
 
@@ -46,10 +46,10 @@ namespace Butterfly
 		uint32_t CreateSrv(const D3D12Resource& resource, const D3D12_SHADER_RESOURCE_VIEW_DESC* description);
 		uint32_t CreateUav(const D3D12Resource& resource, const D3D12_UNORDERED_ACCESS_VIEW_DESC* description);
 	
-		D3D12_CPU_DESCRIPTOR_HANDLE CpuHandleFromHandle(uint32_t handle) const;
-		D3D12_GPU_DESCRIPTOR_HANDLE  GpuHandleFromHandle(uint32_t handle) const;
-		uint32_t HandleFromGpuHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
-		uint32_t HandleFromCpuHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandleFromHandle(uint32_t handle) const;
+		D3D12_GPU_DESCRIPTOR_HANDLE  GetGpuHandleFromHandle(uint32_t handle) const;
+		uint32_t GetHandleFromGpuHandle(D3D12_GPU_DESCRIPTOR_HANDLE handle) const;
+		uint32_t GetHandleFromCpuHandle(D3D12_CPU_DESCRIPTOR_HANDLE handle) const;
 	};
 
 	class D3D12DescriptorAllocatorRtv : public D3D12DescriptorAllocator
@@ -59,7 +59,7 @@ namespace Butterfly
 
 		uint32_t CreateRtv(const D3D12Resource& buffer, const D3D12_RENDER_TARGET_VIEW_DESC* desc);
 
-		D3D12_CPU_DESCRIPTOR_HANDLE CpuHandleFromRtvHandle(uint32_t handle) const;
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandleFromRtvHandle(uint32_t handle) const;
 	};
 
 	class D3D12DescriptorAllocatorDsv : public D3D12DescriptorAllocator
@@ -69,7 +69,7 @@ namespace Butterfly
 
 		uint32_t CreateDsv(const D3D12Resource& buffer, const D3D12_DEPTH_STENCIL_VIEW_DESC* desc);
 
-		D3D12_CPU_DESCRIPTOR_HANDLE CpuHandleFromDsvHandle(uint32_t handle) const;
+		D3D12_CPU_DESCRIPTOR_HANDLE GetCpuHandleFromDsvHandle(uint32_t handle) const;
 	};
 
 	class D3D12DescriptorAllocatorSampler : public D3D12DescriptorAllocator

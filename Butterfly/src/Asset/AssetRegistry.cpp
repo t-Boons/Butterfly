@@ -10,7 +10,7 @@ namespace Butterfly
 		: m_manager(manager)
 	{
 		BF_CORE_LOG_INFO("Initializing Asset Registry");
-		m_assetPath = FileSystem::AssetDirectory();
+		m_assetPath = FileSystem::GetAssetDirectory();
 
 		BF_CORE_LOG_TRACE("Asset root path: %s", m_assetPath.string().c_str());
 

@@ -43,7 +43,7 @@ namespace Butterfly
 
 		BF_CORE_ASSERT(list.IsClosed(), "D3D12CommandQueue Execute called with a list that is not closed");
 
-		ID3D12CommandList* l[] = { list.List() };
+		ID3D12CommandList* l[] = { list.GetList() };
 		m_queue->ExecuteCommandLists(1, l);
 	}
 

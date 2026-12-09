@@ -22,7 +22,7 @@ namespace Butterfly
 	uint64_t D3D12Fence::Signal(const D3D12CommandQueue& queue, uint64_t value)
 	{
 		BF_PROFILE_EVENT();
-		ThrowIfFailed(queue.D3D12Queue()->Signal(m_fence, value));
+		ThrowIfFailed(queue.GetD3D12Queue()->Signal(m_fence, value));
 		return value;
 	}
 

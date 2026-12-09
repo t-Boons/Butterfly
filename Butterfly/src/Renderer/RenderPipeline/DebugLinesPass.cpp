@@ -31,11 +31,11 @@ namespace Butterfly
 				list.SetGraphicsPSO(psoInfo);
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer().CBV())
-					.Add(sceneData.GetDebugLineBuffer().SRV())
+					.Add(viewData.GetCameraDataBuffer().GetCBV())
+					.Add(sceneData.GetDebugLineBuffer().GetSRV())
 					.Submit();
 
-				list.DrawInstanced(sceneData.GetDebugLineBuffer().NumWritten(), 1, 0, 0);
+				list.DrawInstanced(sceneData.GetDebugLineBuffer().GetNumWritten(), 1, 0, 0);
 
 				list.EndRenderPass();
             });

@@ -19,7 +19,7 @@ namespace Butterfly
 		RECT rect{};
 		if (GetClientRect(m_hwnd, &rect))
 		{
-			RecreateBackBuffer(static_cast<uint32_t>(rect.right - rect.left), static_cast<uint32_t>(rect.bottom - rect.top));
+			ResizeBackBuffers(static_cast<uint32_t>(rect.right - rect.left), static_cast<uint32_t>(rect.bottom - rect.top));
 		}
 	}
 
@@ -75,7 +75,7 @@ namespace Butterfly
 		return m_displaySupportsHDR;
 	}
 
-	void D3D12GraphicsContext::RecreateBackBuffer(uint32_t width, uint32_t height)
+	void D3D12GraphicsContext::ResizeBackBuffers(uint32_t width, uint32_t height)
 	{
 		BF_PROFILE_EVENT();
 
@@ -99,7 +99,7 @@ namespace Butterfly
 
 	const RenderTargetView& D3D12GraphicsContext::GetBackBufferRTV()
 	{
-		return m_backBuffers[m_backBufferIndex]->RTV(RTVTextureViewInfo::Texture2D());
+		return m_backBuffers[m_backBufferIndex]->GetRTV(RTVTextureViewInfo::Texture2D());
 	}
 
 	void D3D12GraphicsContext::RecreateBackBuffer(uint32_t width, uint32_t height, DXGI_FORMAT format)
@@ -125,7 +125,7 @@ namespace Butterfly
 			desc.Flags = SwapChainFlags;
 
 			ComPtr<IDXGISwapChain1> swapChain;
-			ThrowIfFailed(m_device.GetFactory()->CreateSwapChainForHwnd(m_device.GetQueue(QueueType::Direct).D3D12Queue(), m_hwnd, &desc, nullptr, nullptr, swapChain.GetAddressOf()));
+			ThrowIfFailed(m_device.GetFactory()->CreateSwapChainForHwnd(m_device.GetQueue(QueueType::Direct).GetD3D12Queue(), m_hwnd, &desc, nullptr, nullptr, swapChain.GetAddressOf()));
 
 			ComPtr<IDXGISwapChain4> context;
 			ThrowIfFailed(swapChain.As(&context));
@@ -172,8 +172,8 @@ namespace Butterfly
 		}
 
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
-		m_width = m_backBuffers[0]->Width();
-		m_height = m_backBuffers[0]->Height();
+		m_width = m_backBuffers[0]->GetWidth();
+		m_height = m_backBuffers[0]->GetHeight();
 		m_hdrActive = hdr;
 	}
 
@@ -183,7 +183,7 @@ namespace Butterfly
 		{
 			backBuffer.reset();
 		}
-		// Deferred resource releases must finish before DXGI can replace the buffers.
+
 		m_device.GetQueue(QueueType::Direct).FlushQueue();
 	}
 
@@ -205,27 +205,27 @@ namespace Butterfly
 		}
 		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 		auto& backBuffer = *m_backBuffers[m_backBufferIndex];
-		BF_CORE_ASSERT(backBuffer.Width() == toDisplay.Width() && backBuffer.Height() == toDisplay.Height(), "Recreate the back buffer before recording the back-buffer pass.");
-		if (backBuffer.Width() != toDisplay.Width() || backBuffer.Height() != toDisplay.Height())
+		BF_CORE_ASSERT(backBuffer.GetWidth() == toDisplay.GetWidth() && backBuffer.GetHeight() == toDisplay.GetHeight(), "Recreate the back buffer before recording the back-buffer pass.");
+		if (backBuffer.GetWidth() != toDisplay.GetWidth() || backBuffer.GetHeight() != toDisplay.GetHeight())
 		{
 			return;
 		}
 
-		if (m_hdrActive && backBuffer.Format() == toDisplay.Format())
+		if (m_hdrActive && backBuffer.GetFormat() == toDisplay.GetFormat())
 		{
-			backBuffer.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
-			toDisplay.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
+			backBuffer.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+			toDisplay.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
-			const CD3DX12_TEXTURE_COPY_LOCATION dst(backBuffer.Resource().HWResource(), 0);
-			const CD3DX12_TEXTURE_COPY_LOCATION src(toDisplay.Resource().HWResource(), 0);
-			list.List()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+			const CD3DX12_TEXTURE_COPY_LOCATION dst(backBuffer.GetResource().GetHWResource(), 0);
+			const CD3DX12_TEXTURE_COPY_LOCATION src(toDisplay.GetResource().GetHWResource(), 0);
+			list.GetList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 		}
 		else
 		{
 			GraphicsCommands::Blit(list, toDisplay, backBuffer, 0, 0, !m_hdrActive);
 		}
 
-		backBuffer.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
+		backBuffer.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
 	}
 
 	void D3D12GraphicsContext::Present()

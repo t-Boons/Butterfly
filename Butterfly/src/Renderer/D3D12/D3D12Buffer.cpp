@@ -10,8 +10,8 @@ namespace Butterfly
             BF_PROFILE_EVENT();
 
             D3D12_INDEX_BUFFER_VIEW view;
-            view.BufferLocation = buffer.HWResource()->GetGPUVirtualAddress();
-            view.SizeInBytes = buffer.NumBytes();
+            view.BufferLocation = buffer.GetHWResource()->GetGPUVirtualAddress();
+            view.SizeInBytes = buffer.GetNumBytes();
             view.Format = DXGI_FORMAT_R32_UINT;
             return view;
         }
@@ -57,22 +57,22 @@ namespace Butterfly
     {
         if (m_desc.HeapType == HeapType::Upload)
         {
-            Write(data, NumBytes());
+            Write(data, GetNumBytes());
             return;
         }
 
         D3D12Resource uploadResource(
             m_device,
-            D3D12ResourceDescription::Buffer(NumBytes())
+            D3D12ResourceDescription::Buffer(GetNumBytes())
             .HeapType(D3D12_HEAP_TYPE_UPLOAD)
             .InitialState(D3D12_RESOURCE_STATE_GENERIC_READ)
             .SetName(GetDebugName() + " intermediate upload resource."));
-        uploadResource.Write(data, NumBytes());
+        uploadResource.Write(data, GetNumBytes());
 
         // Reused buffers can still be in a shader resource state from their last use.
         auto copyList = m_device.CreateCommandList();
         m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
-        copyList->List()->CopyResource(m_resource->HWResource(), uploadResource.HWResource());
+        copyList->GetList()->CopyResource(m_resource->GetHWResource(), uploadResource.GetHWResource());
         m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE);
         copyList->Close();
 
@@ -83,7 +83,7 @@ namespace Butterfly
 
     std::string StructuredBuffer::GetDebugName() const
     {
-        return Resource().GetDebugName();
+        return GetResource().GetDebugName();
     }
 
     StructuredBuffer::~StructuredBuffer()
@@ -98,17 +98,17 @@ namespace Butterfly
         m_resource->Write(src, numBytes, offset);
     }
 
-     D3D12Resource& StructuredBuffer::Resource() const
+     D3D12Resource& StructuredBuffer::GetResource() const
     {
         return *m_resource;
     }
 
-    ID3D12Resource2* StructuredBuffer::HWResource() const
+    ID3D12Resource2* StructuredBuffer::GetHWResource() const
     {
-        return m_resource->HWResource();
+        return m_resource->GetHWResource();
     }
 
-    const ShaderResourceView& StructuredBuffer::SRV() const
+    const ShaderResourceView& StructuredBuffer::GetSRV() const
     {
         BF_CORE_ASSERT(m_srv != nullptr, "%s", "Buffer does not have an SRV");
         return *m_srv;
@@ -156,7 +156,7 @@ namespace Butterfly
         ScopePtr<D3D12CommandList> copyList = m_device.CreateCommandList(D3D12_COMMAND_LIST_TYPE_COPY);
 
         m_resource->TransitionAll(*copyList, D3D12_RESOURCE_STATE_COPY_DEST);
-        copyList->List()->CopyResource(m_resource->HWResource(), uploadResource->HWResource());
+        copyList->GetList()->CopyResource(m_resource->GetHWResource(), uploadResource->GetHWResource());
         copyList->Close();
         m_device.GetQueue(QueueType::Copy).Execute(*copyList);
         m_device.GetQueue(QueueType::Copy).FlushQueue();
@@ -168,7 +168,7 @@ namespace Butterfly
         m_device.GetQueue(QueueType::Direct).Execute(*transitionList);
         m_device.GetQueue(QueueType::Direct).FlushQueue();
 
-        m_view.BufferLocation = m_resource->HWResource()->GetGPUVirtualAddress();
+        m_view.BufferLocation = m_resource->GetHWResource()->GetGPUVirtualAddress();
         m_view.SizeInBytes = numBytes;
         m_view.Format = format;
 
@@ -212,7 +212,7 @@ namespace Butterfly
         m_resource.reset();
     }
 
-    const UniformBufferView& ConstantBuffer::CBV() const
+    const UniformBufferView& ConstantBuffer::GetCBV() const
     {
         return *m_cbv;
     }

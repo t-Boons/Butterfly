@@ -64,10 +64,10 @@ namespace Butterfly
 		for(const auto& object : sceneData.Objects)
 		{
 			GPUStructs::Mesh meshData;
-			meshData.PositionBuffer = object.Mesh->GPUPositions->SRV().GetViewIndex();
-			meshData.NormalBuffer = object.Mesh->GPUNormals ? object.Mesh->GPUNormals->SRV().GetViewIndex() : -1;
-			meshData.TangentBuffer = object.Mesh->GPUTangents ? object.Mesh->GPUTangents->SRV().GetViewIndex() : -1;
-			meshData.UVBuffer = object.Mesh->GPUUVs ? object.Mesh->GPUUVs->SRV().GetViewIndex() : -1;
+			meshData.PositionBuffer = object.Mesh->GPUPositions->GetSRV().GetViewIndex();
+			meshData.NormalBuffer = object.Mesh->GPUNormals ? object.Mesh->GPUNormals->GetSRV().GetViewIndex() : -1;
+			meshData.TangentBuffer = object.Mesh->GPUTangents ? object.Mesh->GPUTangents->GetSRV().GetViewIndex() : -1;
+			meshData.UVBuffer = object.Mesh->GPUUVs ? object.Mesh->GPUUVs->GetSRV().GetViewIndex() : -1;
 			sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.push_back(meshData);
 
 			GPUStructs::Model model;
@@ -77,7 +77,7 @@ namespace Butterfly
 			if (object.Mesh->GetSDF())
 			{
 				model.SDFResolution = glm::vec4(object.Mesh->GetSDF()->GetSDFResolution(), 0.0f);
-				model.SDFTextureIndex = object.Mesh->GetSDF()->GetSDFTexture()->SRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+				model.SDFTextureIndex = object.Mesh->GetSDF()->GetSDFTexture()->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
 				model.SDFBoundsMin = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().Min, 0.0f);
 				model.SDFBoundsSize = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().GetSize(), 0.0f);
 			}
@@ -150,7 +150,7 @@ namespace Butterfly
 		glm::ivec2 viewportSize = client->GetViewportSize();
 		viewportSize = glm::max(viewportSize, glm::ivec2(1, 1));
 
-		if(!data.ColorTarget || data.ColorTarget->Width() != viewportSize.x || data.ColorTarget->Height() != viewportSize.y)
+		if(!data.ColorTarget || data.ColorTarget->GetWidth() != viewportSize.x || data.ColorTarget->GetHeight() != viewportSize.y)
 		{
 			data.ColorTarget.reset();
 			data.DepthTarget.reset();
@@ -236,25 +236,25 @@ namespace Butterfly
 
 		auto &FrameDataBuffer = data.Frames.Get(frameIndex).FrameDataBuffer;
 
-		FrameDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumMeshes = static_cast<int>(sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.size());
 
-		FrameDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumModels = static_cast<int>(sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.size());
 
-		FrameDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumLights = static_cast<int>(sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.size());
 
-		FrameDataBuffer->Data.ShadowMapBuffer = data.ShadowMaps.SRV().GetViewIndex();
+		FrameDataBuffer->Data.ShadowMapBuffer = data.ShadowMaps.GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumShadowMaps = static_cast<int>(data.ShadowMaps.GetNumShadowMaps());
 
-		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().SRV().GetViewIndex();
+		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials->GetNumMaterials());
 		
-		FrameDataBuffer->Data.ReflectionProbeBuffer = sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->SRV().GetViewIndex();
+		FrameDataBuffer->Data.ReflectionProbeBuffer = sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->GetSRV().GetViewIndex();
 		FrameDataBuffer->Data.NumReflectionProbes = static_cast<int>(sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.size());
 
-		FrameDataBuffer->Data.CameraConstantData = data.Frames.Get(frameIndex).CameraDataBuffer->CBV().GetViewIndex();
+		FrameDataBuffer->Data.CameraConstantData = data.Frames.Get(frameIndex).CameraDataBuffer->GetCBV().GetViewIndex();
 
 		FrameDataBuffer->Write();
 	};
@@ -370,7 +370,7 @@ namespace Butterfly
 
 			builder.AddPass("Prepare View Color for Sampling", [colorTarget = data->ColorTarget.get()](D3D12CommandList& list)
 			{
-				colorTarget->Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+				colorTarget->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 			});
 			builder.EndGPUMarker();
 		}

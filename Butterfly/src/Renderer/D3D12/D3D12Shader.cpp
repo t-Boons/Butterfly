@@ -64,7 +64,7 @@ namespace Butterfly
 			// Only run this initialization once to set up the shader directory and include directories.
 			if(s_shaderDirectory.empty())
 			{
-				s_shaderDirectory = FileSystem::ShaderDirectory();
+				s_shaderDirectory = FileSystem::GetShaderDirectory();
 				const std::wstring prefix = L"-I";
 				s_includeDirectories.push_back(prefix + s_shaderDirectory.wstring());
 			}

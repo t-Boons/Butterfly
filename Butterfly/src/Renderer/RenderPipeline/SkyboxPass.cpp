@@ -34,8 +34,8 @@ namespace Butterfly
 						if (asset->Texture)
 						{
 							textures[i] = asset->Texture.get();
-							width = asset->Texture->Width();
-							height = asset->Texture->Height();
+							width = asset->Texture->GetWidth();
+							height = asset->Texture->GetHeight();
 						}
 					}
 				}
@@ -79,7 +79,7 @@ namespace Butterfly
 					return;
 				}
 
-				const uint32_t cubemapSize = asset->Texture->Height();
+				const uint32_t cubemapSize = asset->Texture->GetHeight();
 				TextureDesc desc;
 				desc.Width = cubemapSize;
 				desc.Height = cubemapSize;
@@ -164,9 +164,9 @@ namespace Butterfly
 				D3D12Sampler& sampler = D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f));
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer().CBV())
+					.Add(viewData.GetCameraDataBuffer().GetCBV())
 					.Add(sampler)
-					.Add(sceneData.Enviroment.Sky->SRV(SRVTextureViewInfo::Cubemap()))
+					.Add(sceneData.Enviroment.Sky->GetSRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();
 
 				list.DrawInstanced(6, 1, 0, 0);

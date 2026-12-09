@@ -129,7 +129,7 @@ namespace Butterfly
 				srvInfo.Type = TextureUsage::Texture2D;
 			}
 
-			gpuShadowMap.ShadowMapTextureIndex = shadowMap.ShadowMapTexture ? shadowMap.ShadowMapTexture->SRV(srvInfo).GetViewIndex() : -1;
+			gpuShadowMap.ShadowMapTextureIndex = shadowMap.ShadowMapTexture ? shadowMap.ShadowMapTexture->GetSRV(srvInfo).GetViewIndex() : -1;
 			gpuShadowMap.CascadeSplits = shadowMap.CascadeSplits;
 			gpuShadowMap.TexelSizes = shadowMap.TexelSizes;
 			gpuShadowMap.LightViewProjections = shadowMap.LightViewProjections;
@@ -191,7 +191,7 @@ namespace Butterfly
 				}
 
 
-				if (!shadow.ShadowMapTexture || shadow.NumSlices != shadow.ShadowMapTexture->ArraySize() || shadow.Resolution != shadow.ShadowMapTexture->Width())
+				if (!shadow.ShadowMapTexture || shadow.NumSlices != shadow.ShadowMapTexture->GetArraySize() || shadow.Resolution != shadow.ShadowMapTexture->GetWidth())
 				{
 					shadow.ShadowMapTexture = D3D12Device::CreateTexture(Utils::ShadowMapTextureDesc(static_cast<int>(shadow.Resolution), "ShadowMap", light.Type));
 				}
@@ -220,9 +220,9 @@ namespace Butterfly
 		m_gpuShadowMapsBuffer->Write(m_gpuShadowMaps.data(), static_cast<uint32_t>(m_gpuShadowMaps.size() * sizeof(GPUShadowMap)));
 	}
 
-	const ShaderResourceView& ShadowMapBuffer::SRV() const
+	const ShaderResourceView& ShadowMapBuffer::GetSRV() const
 	{
-		return m_gpuShadowMapsBuffer->SRV();
+		return m_gpuShadowMapsBuffer->GetSRV();
 	}
 
 }

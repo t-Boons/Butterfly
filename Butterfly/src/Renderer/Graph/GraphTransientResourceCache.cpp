@@ -35,7 +35,7 @@ namespace Butterfly
             entry = std::prev(m_textureResources.end());
         }
 
-        entry->Resource->Resource().SetName(debugName);
+        entry->Resource->GetResource().SetName(debugName);
         entry->IsInUse = true;
         return *entry->Resource;
     }
@@ -59,7 +59,7 @@ namespace Butterfly
             entry = std::prev(m_bufferResources.end());
         }
 
-        entry->Resource->Resource().SetName(debugName);
+        entry->Resource->GetResource().SetName(debugName);
         if (reused && desc.Data)
         {
             entry->Resource->UploadData(desc.Data);

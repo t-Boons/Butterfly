@@ -112,26 +112,25 @@ namespace Butterfly
 	public:
 		~Texture();
 
-		DXGI_FORMAT Format() const { return m_desc.Format; }
-		D3D12_CLEAR_VALUE ClearValue() const;
+		DXGI_FORMAT GetFormat() const { return m_desc.Format; }
+		D3D12_CLEAR_VALUE GetClearValue() const;
 
-		const DepthStencilView& DSV(DSVTextureViewInfo info);
-		const RenderTargetView& RTV(RTVTextureViewInfo info);
-		const ShaderResourceView& SRV(SRVTextureViewInfo info);
-		const UnorderedAccessView& UAV(UAVTextureViewInfo info);
+		const DepthStencilView& GetDSV(DSVTextureViewInfo info);
+		const RenderTargetView& GetRTV(RTVTextureViewInfo info);
+		const ShaderResourceView& GetSRV(SRVTextureViewInfo info);
+		const UnorderedAccessView& GetUAV(UAVTextureViewInfo info);
 
-		uint32_t Width() const { return m_desc.Width; }
-		uint32_t Height() const { return m_desc.Height; }
-		uint32_t Depth() const { return m_desc.Depth; }
-		uint32_t ArraySize() const { return m_desc.ArraySize; }
-		uint32_t NumMips() const { return m_desc.NumMips; }
-		uint32_t ViewTypes() const { return m_desc.ViewTypes; }
-		std::string GetDebugName() const { return DebugName(); }
-		D3D12Resource& Resource() { return *m_resource; }
-		const D3D12Resource& Resource() const { return *m_resource; }
+		uint32_t GetWidth() const { return m_desc.Width; }
+		uint32_t GetHeight() const { return m_desc.Height; }
+		uint32_t GetDepth() const { return m_desc.Depth; }
+		uint32_t GetArraySize() const { return m_desc.ArraySize; }
+		uint32_t GetNumMips() const { return m_desc.NumMips; }
+		uint32_t GetViewTypes() const { return m_desc.ViewTypes; }
+		D3D12Resource& GetResource() { return *m_resource; }
+		const D3D12Resource& GetResource() const { return *m_resource; }
 
 		bool IsSRGB() const { return m_desc.IsSRGB; }
-		const std::string& DebugName() const;
+		const std::string& GetDebugName() const;
 
 	private:
 		Texture(D3D12Device& device, const TextureDesc& desc);

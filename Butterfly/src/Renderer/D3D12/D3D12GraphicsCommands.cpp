@@ -39,7 +39,7 @@ namespace Butterfly
 		TypedConstantBuffer<SDFUniformData> sdfUniformBuffer;
 		sdfUniformBuffer.Data.MinBounds = bounds.Min;
 		sdfUniformBuffer.Data.MaxBounds = bounds.Max;
-		sdfUniformBuffer.Data.Resolution = glm::uvec3(outSDF->Width(), outSDF->Height(), outSDF->Depth());
+		sdfUniformBuffer.Data.Resolution = glm::uvec3(outSDF->GetWidth(), outSDF->GetHeight(), outSDF->GetDepth());
 		sdfUniformBuffer.Data.NumTriangles = static_cast<uint32_t>(triangleBuffer.size());
 		sdfUniformBuffer.Write();
 
@@ -51,14 +51,14 @@ namespace Butterfly
 		pso.ComputeShader = D3D12Device::GetOrCreateShader("CreateSDF_cs.hlsl");
 
 		ShaderVariableBuilder(*list)
-			.Add(outSDF->UAV(UAVTextureViewInfo::Texture3D()))
-			.Add(triangleBufferGpu->SRV())
-			.Add(sdfUniformBuffer.CBV())
+			.Add(outSDF->GetUAV(UAVTextureViewInfo::Texture3D()))
+			.Add(triangleBufferGpu->GetSRV())
+			.Add(sdfUniformBuffer.GetCBV())
 			.Submit();
 
 		list->SetComputePSO(pso);
 
-		list->Dispatch((outSDF->Width() + 7) / 8, (outSDF->Height() + 7) / 8, (outSDF->Depth() + 7) / 8);
+		list->Dispatch((outSDF->GetWidth() + 7) / 8, (outSDF->GetHeight() + 7) / 8, (outSDF->GetDepth() + 7) / 8);
 
 		list->EndComputePass();
 
@@ -72,12 +72,12 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		BF_CORE_ASSERT(src.Width() == dst.Width() && src.Height() == dst.Height(), "Source and destination textures must have the same dimensions for blitting: %s -> %s", src.DebugName().c_str(), dst.DebugName().c_str());
-		BF_CORE_ASSERT(src.ViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", src.DebugName().c_str());
-		BF_CORE_ASSERT(dst.ViewTypes() & TextureDesc::ViewType::RenderTargetable, "Destination texture must have the RenderTargetable flag set: %s", dst.DebugName().c_str());
+		BF_CORE_ASSERT(src.GetWidth() == dst.GetWidth() && src.GetHeight() == dst.GetHeight(), "Source and destination textures must have the same dimensions for blitting: %s -> %s", src.GetDebugName().c_str(), dst.GetDebugName().c_str());
+		BF_CORE_ASSERT(src.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", src.GetDebugName().c_str());
+		BF_CORE_ASSERT(dst.GetViewTypes() & TextureDesc::ViewType::RenderTargetable, "Destination texture must have the RenderTargetable flag set: %s", dst.GetDebugName().c_str());
 		
 		RasterPassStartInfo info;
-		list.StartRenderPass(info, "Blit: " + src.DebugName() + " -> " + dst.DebugName());
+		list.StartRenderPass(info, "Blit: " + src.GetDebugName() + " -> " + dst.GetDebugName());
 
 		list.SetViewport(RenderViewport::FromTexture(dst));
 		GraphicsPSOInfo psoInfo;
@@ -92,7 +92,7 @@ namespace Butterfly
 
 
 		ShaderVariableBuilder(list)
-			.Add(src.SRV(SRVTextureViewInfo::Texture2D().Mips(0, 1).Slices(srcSlice, 1)))
+			.Add(src.GetSRV(SRVTextureViewInfo::Texture2D().Mips(0, 1).Slices(srcSlice, 1)))
 			.Submit();
 
 		list.DrawInstanced(6, 1, 0, 0);
@@ -104,42 +104,42 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		BF_CORE_ASSERT(src.Width() == dst.Width() && src.Height() == dst.Height(), "Source and destination textures must have the same dimensions for copying: %s -> %s", src.DebugName().c_str(), dst.DebugName().c_str());
-		BF_CORE_ASSERT(src.ArraySize() > srcSlice, "Source slice index out of bounds: %s", src.DebugName().c_str());
-		BF_CORE_ASSERT(dst.ArraySize() > dstSlice, "Destination slice index out of bounds: %s", dst.DebugName().c_str());
+		BF_CORE_ASSERT(src.GetWidth() == dst.GetWidth() && src.GetHeight() == dst.GetHeight(), "Source and destination textures must have the same dimensions for copying: %s -> %s", src.GetDebugName().c_str(), dst.GetDebugName().c_str());
+		BF_CORE_ASSERT(src.GetArraySize() > srcSlice, "Source slice index out of bounds: %s", src.GetDebugName().c_str());
+		BF_CORE_ASSERT(dst.GetArraySize() > dstSlice, "Destination slice index out of bounds: %s", dst.GetDebugName().c_str());
 		
-		src.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
-		dst.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_DEST, D3D12SubresourceRange::Slices(dstSlice, 1));
+		src.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_SOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
+		dst.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_COPY_DEST, D3D12SubresourceRange::Slices(dstSlice, 1));
 
-		const uint32_t srcSubResource = D3D12CalcSubresource(0, srcSlice, 0, src.NumMips(), src.ArraySize());
-		const uint32_t dstSubResource = D3D12CalcSubresource(0, dstSlice, 0, dst.NumMips(), dst.ArraySize());
-		const CD3DX12_TEXTURE_COPY_LOCATION dstLocation = CD3DX12_TEXTURE_COPY_LOCATION(dst.Resource().HWResource(), dstSubResource);
-		const CD3DX12_TEXTURE_COPY_LOCATION srcLocation = CD3DX12_TEXTURE_COPY_LOCATION(src.Resource().HWResource(), srcSubResource);
-		list.List()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
+		const uint32_t srcSubResource = D3D12CalcSubresource(0, srcSlice, 0, src.GetNumMips(), src.GetArraySize());
+		const uint32_t dstSubResource = D3D12CalcSubresource(0, dstSlice, 0, dst.GetNumMips(), dst.GetArraySize());
+		const CD3DX12_TEXTURE_COPY_LOCATION dstLocation = CD3DX12_TEXTURE_COPY_LOCATION(dst.GetResource().GetHWResource(), dstSubResource);
+		const CD3DX12_TEXTURE_COPY_LOCATION srcLocation = CD3DX12_TEXTURE_COPY_LOCATION(src.GetResource().GetHWResource(), srcSubResource);
+		list.GetList()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
 
-		src.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
-		dst.Resource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(dstSlice, 1));
+		src.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(srcSlice, 1));
+		dst.GetResource().TransitionRange(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12SubresourceRange::Slices(dstSlice, 1));
 	}
 
 	void GraphicsCommands::GenerateMips(D3D12CommandList& list, Texture& texture, uint32_t face)
 	{
 		BF_PROFILE_EVENT()
 
-		list.StartComputePass("Generate Mips: " + texture.DebugName());
+		list.StartComputePass("Generate Mips: " + texture.GetDebugName());
 
 		ComputePSOInfo psoInfo;
 		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Mip_cs.hlsl");
 
 		list.SetComputePSO(psoInfo);
 
-		for (uint32_t mip = 1; mip < texture.NumMips(); mip++)
+		for (uint32_t mip = 1; mip < texture.GetNumMips(); mip++)
 		{
-			const uint32_t width = std::max(1u, texture.Width() >> mip);
-			const uint32_t height = std::max(1u, texture.Height() >> mip);
+			const uint32_t width = std::max(1u, texture.GetWidth() >> mip);
+			const uint32_t height = std::max(1u, texture.GetHeight() >> mip);
 
 			ShaderVariableBuilder(list)
-				.Add(texture.SRV(SRVTextureViewInfo::Texture2DArray().Mips(mip - 1, 1).Slices(face, 1)))
-				.Add(texture.UAV(UAVTextureViewInfo::Texture2DArray().Mip(mip).Slices(face, 1)))
+				.Add(texture.GetSRV(SRVTextureViewInfo::Texture2DArray().Mips(mip - 1, 1).Slices(face, 1)))
+				.Add(texture.GetUAV(UAVTextureViewInfo::Texture2DArray().Mip(mip).Slices(face, 1)))
 				.Add(width)
 				.Add(height)
 				.Submit();
@@ -154,24 +154,24 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		BF_CORE_ASSERT(equirectangular.ViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", equirectangular.DebugName().c_str());
-		BF_CORE_ASSERT(cubemap.ViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the RenderTargetable flag set: %s", cubemap.DebugName().c_str());
-		BF_CORE_ASSERT(cubemap.Height() == cubemap.Width(), "Cubemap texture must be square: %s", cubemap.DebugName().c_str());
-		BF_CORE_ASSERT(cubemap.Height() == equirectangular.Height(), "Cubemap texture must have the same height as the equirectangular texture: %s -> %s", equirectangular.DebugName().c_str(), cubemap.DebugName().c_str());
+		BF_CORE_ASSERT(equirectangular.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", equirectangular.GetDebugName().c_str());
+		BF_CORE_ASSERT(cubemap.GetViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the RenderTargetable flag set: %s", cubemap.GetDebugName().c_str());
+		BF_CORE_ASSERT(cubemap.GetHeight() == cubemap.GetWidth(), "Cubemap texture must be square: %s", cubemap.GetDebugName().c_str());
+		BF_CORE_ASSERT(cubemap.GetHeight() == equirectangular.GetHeight(), "Cubemap texture must have the same height as the equirectangular texture: %s -> %s", equirectangular.GetDebugName().c_str(), cubemap.GetDebugName().c_str());
 
 		list.StartComputePass("EquirectangularToCubemap");
 
-		const uint32_t cubemapSize = cubemap.Height();
+		const uint32_t cubemapSize = cubemap.GetHeight();
 		ComputePSOInfo pso;
 		pso.ComputeShader = D3D12Device::GetOrCreateShader("EquirectangularToCubemap_cs.hlsl");
 
 
 		D3D12Sampler& smp = D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap());
 		ShaderVariableBuilder(list)
-			.Add(equirectangular.SRV(SRVTextureViewInfo::Texture2D()))
-			.Add(cubemap.UAV(UAVTextureViewInfo::Texture2DArray()))
+			.Add(equirectangular.GetSRV(SRVTextureViewInfo::Texture2D()))
+			.Add(cubemap.GetUAV(UAVTextureViewInfo::Texture2DArray()))
 			.Add(smp)
-			.Add(cubemap.Height())
+			.Add(cubemap.GetHeight())
 			.Submit();
 
 		list.SetComputePSO(pso);
@@ -195,8 +195,8 @@ namespace Butterfly
 		vp.MaxDepth = 1.0f;
 
 		D3D12_RECT scissorRect = { 0u, 0u, static_cast<LONG>(width), static_cast<LONG>(height) };
-		list.List()->RSSetScissorRects(1, &scissorRect);
-		list.List()->RSSetViewports(1, &vp);
+		list.GetList()->RSSetScissorRects(1, &scissorRect);
+		list.GetList()->RSSetViewports(1, &vp);
 	}
 
 	void GraphicsCommands::CopyStagingBuffer(D3D12CommandList &list, StagingBuffer& staging)
@@ -205,9 +205,9 @@ namespace Butterfly
 
 		StructuredBuffer& destination = staging.GetDestination();
 
-		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
-		list.List()->CopyBufferRegion(destination.HWResource(), 0, staging.Resource().HWResource(), 0, staging.Resource().HWResource()->GetDesc().Width);
-		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_GENERIC_READ);
+		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+		list.GetList()->CopyBufferRegion(destination.GetHWResource(), 0, staging.GetResource().GetHWResource(), 0, staging.GetResource().GetHWResource()->GetDesc().Width);
+		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_GENERIC_READ);
 	}
 
 	void GraphicsCommands::CopyStagingTexture(D3D12CommandList &list, StagingTextureBuffer &staging)
@@ -215,7 +215,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 		Texture& destination = staging.GetDestination();
 
-		const D3D12_RESOURCE_DESC desc = destination.Resource().HWResource()->GetDesc();
+		const D3D12_RESOURCE_DESC desc = destination.GetResource().GetHWResource()->GetDesc();
 		const auto &footprint = staging.GetFootprint();
 
 		const uint32_t arraySlice = staging.GetDestinationArraySlice();
@@ -224,39 +224,39 @@ namespace Butterfly
 					   desc.Height == footprint.Footprint.Height &&
 					   desc.Format == footprint.Footprint.Format, "Staging doesn't match destination");
 
-		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 
 		D3D12_TEXTURE_COPY_LOCATION src{};
-		src.pResource = staging.Resource().HWResource();
+		src.pResource = staging.GetResource().GetHWResource();
 		src.Type = D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT;
 		src.PlacedFootprint = footprint;
 
 		D3D12_TEXTURE_COPY_LOCATION dst{};
-		dst.pResource = destination.Resource().HWResource();
+		dst.pResource = destination.GetResource().GetHWResource();
 		dst.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
 		dst.SubresourceIndex = D3D12CalcSubresource(0, arraySlice, 0, desc.MipLevels, desc.DepthOrArraySize);
 
-		list.List()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+		list.GetList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 
 		if(staging.GetGenerateMips())
 		{
 			GraphicsCommands::GenerateMips(list, destination);
 		}
 
-		destination.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 	}
 
 	void GraphicsCommands::GenerateIrradiance(D3D12CommandList &list, Texture &cubemapAtmosphere, Texture &irradiance, uint32_t size)
 	{
 		BF_PROFILE_EVENT();
 
-		BF_CORE_ASSERT(size == irradiance.Width(), "Irradiance size must be equal to the specified size: %d", size);
-		BF_CORE_ASSERT(size == irradiance.Height(), "Irradiance size must be equal to the specified size: %d", size);
-		BF_CORE_ASSERT(cubemapAtmosphere.ArraySize() == irradiance.ArraySize(), "Source and destination textures must have the same dimensions: %s -> %s", cubemapAtmosphere.DebugName().c_str(), irradiance.DebugName().c_str());
-		BF_CORE_ASSERT(cubemapAtmosphere.ViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", cubemapAtmosphere.DebugName().c_str());
-		BF_CORE_ASSERT(irradiance.ViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the UnorderedAccess flag set: %s", irradiance.DebugName().c_str());
+		BF_CORE_ASSERT(size == irradiance.GetWidth(), "Irradiance size must be equal to the specified size: %d", size);
+		BF_CORE_ASSERT(size == irradiance.GetHeight(), "Irradiance size must be equal to the specified size: %d", size);
+		BF_CORE_ASSERT(cubemapAtmosphere.GetArraySize() == irradiance.GetArraySize(), "Source and destination textures must have the same dimensions: %s -> %s", cubemapAtmosphere.GetDebugName().c_str(), irradiance.GetDebugName().c_str());
+		BF_CORE_ASSERT(cubemapAtmosphere.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", cubemapAtmosphere.GetDebugName().c_str());
+		BF_CORE_ASSERT(irradiance.GetViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the UnorderedAccess flag set: %s", irradiance.GetDebugName().c_str());
 
-		list.StartComputePass("GenerateIrradiance: " + cubemapAtmosphere.DebugName() + " -> " + irradiance.DebugName());
+		list.StartComputePass("GenerateIrradiance: " + cubemapAtmosphere.GetDebugName() + " -> " + irradiance.GetDebugName());
 
 		ComputePSOInfo psoInfo;
 		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Irradiance_cs.hlsl");
@@ -264,14 +264,14 @@ namespace Butterfly
 		list.SetComputePSO(psoInfo);
 
 		ShaderVariableBuilder(list)
-			.Add(cubemapAtmosphere.SRV(SRVTextureViewInfo::Cubemap()))
-			.Add(irradiance.UAV(UAVTextureViewInfo::Texture2DArray()))
+			.Add(cubemapAtmosphere.GetSRV(SRVTextureViewInfo::Cubemap()))
+			.Add(irradiance.GetUAV(UAVTextureViewInfo::Texture2DArray()))
 			.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 			.Submit();
 
 		list.Dispatch((size + 7) / 8, (size + 7) / 8, 6);
 
-		irradiance.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		irradiance.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
 	}
@@ -280,16 +280,16 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		BF_CORE_ASSERT(prefilter.Width() == prefilter.Height(), "Prefilter faces must be square: %s", prefilter.DebugName().c_str());
-		BF_CORE_ASSERT(prefilter.ArraySize() == 6, "Prefilter must be a cubemap (6 slices): %s", prefilter.DebugName().c_str());
-		BF_CORE_ASSERT(cubemapAtmosphere.ViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", cubemapAtmosphere.DebugName().c_str());
-		BF_CORE_ASSERT(prefilter.ViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the UnorderedAccess flag set: %s", prefilter.DebugName().c_str());
+		BF_CORE_ASSERT(prefilter.GetWidth() == prefilter.GetHeight(), "Prefilter faces must be square: %s", prefilter.GetDebugName().c_str());
+		BF_CORE_ASSERT(prefilter.GetArraySize() == 6, "Prefilter must be a cubemap (6 slices): %s", prefilter.GetDebugName().c_str());
+		BF_CORE_ASSERT(cubemapAtmosphere.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", cubemapAtmosphere.GetDebugName().c_str());
+		BF_CORE_ASSERT(prefilter.GetViewTypes() & TextureDesc::ViewType::UnorderedAccess, "Destination texture must have the UnorderedAccess flag set: %s", prefilter.GetDebugName().c_str());
 
-		const uint32_t baseSize   = prefilter.Width();
-		const uint32_t mipCount   = prefilter.NumMips();
-		const float sourceSize = static_cast<float>(cubemapAtmosphere.Width());
+		const uint32_t baseSize   = prefilter.GetWidth();
+		const uint32_t mipCount   = prefilter.GetNumMips();
+		const float sourceSize = static_cast<float>(cubemapAtmosphere.GetWidth());
 
-		list.StartComputePass("GeneratePrefilter: " + cubemapAtmosphere.DebugName() + " -> " + prefilter.DebugName());
+		list.StartComputePass("GeneratePrefilter: " + cubemapAtmosphere.GetDebugName() + " -> " + prefilter.GetDebugName());
 
 		ComputePSOInfo psoInfo;
 		psoInfo.ComputeShader = D3D12Device::GetOrCreateShader("Prefilter_cs.hlsl");
@@ -301,8 +301,8 @@ namespace Butterfly
 			const float roughness = mipCount > 1 ? static_cast<float>(mip) / static_cast<float>(mipCount - 1) : 0.0f;
 
 			ShaderVariableBuilder(list)
-				.Add(cubemapAtmosphere.SRV(SRVTextureViewInfo::Cubemap()))
-				.Add(prefilter.UAV(UAVTextureViewInfo::Texture2DArray().Mip(mip)))
+				.Add(cubemapAtmosphere.GetSRV(SRVTextureViewInfo::Cubemap()))
+				.Add(prefilter.GetUAV(UAVTextureViewInfo::Texture2DArray().Mip(mip)))
 				.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
 				.Add(std::bit_cast<uint32_t>(roughness))
 				.Add(std::bit_cast<uint32_t>(sourceSize))
@@ -311,7 +311,7 @@ namespace Butterfly
 			list.Dispatch((size + 7) / 8, (size + 7) / 8, 6);
 		}
 
-		prefilter.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+		prefilter.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 		list.EndComputePass();
 	}
@@ -320,10 +320,10 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		ID3D12DescriptorHeap *heaps[] = {D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().Heap().Get(), D3D12Device::Get().GetDescriptorAllocatorSampler().Heap().Get()};
-		list.List()->SetDescriptorHeaps(_countof(heaps), heaps);
+		ID3D12DescriptorHeap *heaps[] = {D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GetHeap().Get(), D3D12Device::Get().GetDescriptorAllocatorSampler().GetHeap().Get()};
+		list.GetList()->SetDescriptorHeaps(_countof(heaps), heaps);
 
-		list.List()->SetGraphicsRootSignature(D3D12Device::Get().GetBindlessRootSignature());
-		list.List()->SetComputeRootSignature(D3D12Device::Get().GetBindlessRootSignature());
+		list.GetList()->SetGraphicsRootSignature(D3D12Device::Get().GetBindlessRootSignature());
+		list.GetList()->SetComputeRootSignature(D3D12Device::Get().GetBindlessRootSignature());
 	}
 };

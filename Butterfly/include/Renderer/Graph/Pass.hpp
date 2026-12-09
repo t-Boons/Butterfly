@@ -9,7 +9,7 @@ namespace Butterfly
 	{
 	public:
 		virtual ~PassBase() = default;
-		const std::string& Name() const { return m_name; }
+		const std::string& GetName() const { return m_name; }
 
 	protected:
 		PassBase() = default;

@@ -80,13 +80,13 @@ namespace Butterfly
 		
 		void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ);
 		
-		PassType CurrentPassType() const { return m_currentPassType; }
+		PassType GetCurrentPassType() const { return m_currentPassType; }
 		
 		bool IsClosed() const { return m_cmdListClosed; }
 		bool IsRootSignatureBound() const { return m_bindlessBound; }
 		void InvalidateBindlessState() { m_bindlessBound = false; }
 		
-		ID3D12GraphicsCommandList* List() const { return m_cmdList; }
+		ID3D12GraphicsCommandList* GetList() const { return m_cmdList; }
 		D3D12_COMMAND_LIST_TYPE GetType() const { return m_dxType; }
 		
 	private:

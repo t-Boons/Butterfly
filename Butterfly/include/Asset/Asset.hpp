@@ -17,7 +17,7 @@ namespace Butterfly
 			return m_typeName == other.m_typeName;
 		}
 
-		const std::string& TypeName() const
+		const std::string& GetTypeName() const
 		{
 			return m_typeName;
 		}

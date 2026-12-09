@@ -58,11 +58,11 @@ namespace Butterfly
 							list.SetIndexBuffer(*mesh->GPUIndices);
 
 							ShaderVariableBuilder(list)
-								.Add(mesh->GPUPositions->SRV())
-								.Add(viewData.GetCameraDataBuffer().CBV())
-								.Add(viewData.ShadowMaps.SRV())
+								.Add(mesh->GPUPositions->GetSRV())
+								.Add(viewData.GetCameraDataBuffer().GetCBV())
+								.Add(viewData.ShadowMaps.GetSRV())
 								.Add(shadowMapIndex)
-								.Add(sceneData.GetModelDataBuffer().SRV())
+								.Add(sceneData.GetModelDataBuffer().GetSRV())
 								.Add(renderObject.ModelDataArrayIndex)
 								.Add(slice)
 								.Submit();
@@ -82,7 +82,7 @@ namespace Butterfly
 					}
 					for (uint32_t cascadeIndex = 0; cascadeIndex < shadowMap.NumSlices; cascadeIndex++)
 					{
-						shadowMap.ShadowMapTexture->Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+						shadowMap.ShadowMapTexture->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 					}
 				}
 

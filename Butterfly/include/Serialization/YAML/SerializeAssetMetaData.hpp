@@ -12,7 +12,7 @@ namespace YAML
 
 			node["SourceFileID"] = meta.SourceFileID.ToString();
 			node["Name"] = meta.Name;
-			node["Type"] = meta.Type.TypeName();
+			node["Type"] = meta.Type.GetTypeName();
 			node["AssetID"] = meta.AssetID.ToString();
 
 			return node;
