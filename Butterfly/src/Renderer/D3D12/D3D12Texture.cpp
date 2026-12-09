@@ -238,6 +238,14 @@ namespace Butterfly
 		m_resource = MakeScope<D3D12Resource>(m_device, resourceDesc);
 	}
 
+	Texture::Texture(D3D12Device& device, const TextureDesc& desc, ID3D12Resource2* backBuffer)
+		: m_device(device), m_desc(desc)
+	{
+		m_resource = MakeScope<D3D12Resource>(m_device, D3D12ResourceDescription{}
+			.FromSwapchain(backBuffer, D3D12_RESOURCE_STATE_PRESENT)
+			.SetName(m_desc.DebugName));
+	}
+
 	const std::string& Texture::DebugName() const
 	{
 		return Resource().GetDebugName();

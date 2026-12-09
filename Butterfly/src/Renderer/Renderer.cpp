@@ -32,6 +32,8 @@ namespace Butterfly
 
 		D3D12Device::Get().GetQueue(QueueType::Direct).AwaitValue(fenceValue);
 
+		ValidateOutputTexture();
+
 		GraphTransientResourceCache& graphResources = *m_graphResources.Get(m_frameIndex);
 
 		GraphBuilder builder(graphResources);
@@ -40,7 +42,6 @@ namespace Butterfly
 
 		m_forwardRenderer->Render(builder, m_frameIndex, fenceValue);
 		
-		ValidateOutputTexture();
 		m_imGUIRenderer->Render(builder, *m_outputTexture);
 
 		CopyToBackBuffer(builder);
@@ -64,17 +65,23 @@ namespace Butterfly
 		m_frameIndex = (m_frameIndex + 1) % NUM_RENDER_BUFFERS;
 	}
 
-	void Renderer::ValidateOutputTexture()
+	bool Renderer::ValidateOutputTexture()
 	{
-		if (!m_outputTexture || m_outputTexture->Width() != Application::Get().GetWindow().Width() || m_outputTexture->Height() != Application::Get().GetWindow().Height())
+		const uint32_t width = Application::Get().GetWindow().Width();
+		const uint32_t height = Application::Get().GetWindow().Height();
+
+		if (!m_outputTexture || m_outputTexture->Width() != width || m_outputTexture->Height() != height)
 		{
 			TextureDesc desc;
-			desc.Width = Application::Get().GetWindow().Width();
-			desc.Height = Application::Get().GetWindow().Height();
-			desc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
+			desc.Width = width;
+			desc.Height = height;
+			desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
 			desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
 			m_outputTexture = D3D12Device::CreateTexture(desc);
+
+			Application::Get().GetGraphicsContext().RecreateBackBuffer(width, height);
 		}
+		return true;
 	}
 
 	void Renderer::UploadStagingBuffers(GraphBuilder& builder)

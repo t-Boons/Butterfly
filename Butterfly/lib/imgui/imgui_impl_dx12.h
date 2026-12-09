@@ -38,6 +38,7 @@ struct ImGui_ImplDX12_InitInfo
     ID3D12CommandQueue*         CommandQueue;       // Command queue used for queuing texture uploads.
     int                         NumFramesInFlight;
     DXGI_FORMAT                 RTVFormat;          // RenderTarget format.
+    bool                        LinearOutput;       // Decode sRGB draw colors before blending into a linear target.
     DXGI_FORMAT                 DSVFormat;          // DepthStencilView format.
     void*                       UserData;
 

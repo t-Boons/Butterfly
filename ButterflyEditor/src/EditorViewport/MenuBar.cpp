@@ -50,6 +50,10 @@ namespace Butterfly
 			{
 				if (ImGui::BeginMenu("ColorSpace"))
 				{
+					auto& graphicsContext = Application::Get().GetGraphicsContext();
+					bool hdr = graphicsContext.GetHDR();
+					if (ImGui::MenuItem("HDR Output", nullptr, &hdr))
+						graphicsContext.SetHDR(hdr);
 					ImGui::EndMenu();
 				}
 

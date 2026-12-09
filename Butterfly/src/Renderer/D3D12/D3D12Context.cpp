@@ -4,226 +4,239 @@
 
 namespace Butterfly
 {
+	namespace
+	{
+		constexpr DXGI_COLOR_SPACE_TYPE SDRColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709;
+		constexpr DXGI_COLOR_SPACE_TYPE HDRColorSpace = DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709;
+		constexpr UINT SwapChainFlags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
+	}
+
+	D3D12GraphicsContext::D3D12GraphicsContext(D3D12Device& device, Window& window)
+		: m_device(device), m_hwnd(window.GetHWND())
+	{
+		BF_CORE_LOG_INFO("Initializing D3D12GraphicsContext for window.");
+
+		RECT rect{};
+		if (GetClientRect(m_hwnd, &rect))
+		{
+			RecreateBackBuffer(static_cast<uint32_t>(rect.right - rect.left), static_cast<uint32_t>(rect.bottom - rect.top));
+		}
+	}
+
 	D3D12GraphicsContext::~D3D12GraphicsContext()
 	{
 		BF_CORE_LOG_INFO("Destroying D3D12GraphicsContext for window.");
 		FreeContext();
 	}
 
-	D3D12GraphicsContext::D3D12GraphicsContext(D3D12Device& device, Window& window)
-		: m_device(device), m_hwnd(window.GetHWND()), m_ctxInitialized(false), VSync(false)
+	void D3D12GraphicsContext::SetHDR(bool enabled)
 	{
-		BF_CORE_LOG_INFO("Initializing D3D12GraphicsContext for window.");
-
-		RECT rect;
-		if (!GetClientRect(m_hwnd, &rect))
+		if (m_hdrRequested != enabled)
 		{
-			BF_CORE_LOG_CRITICAL("Can not get width and height from Hwnd");
+			m_hdrRequested = enabled;
+			m_hdrChangePending = true;
+			m_hdrMonitor = nullptr;
+		}
+	}
+
+	bool D3D12GraphicsContext::DisplaySupportsHDR()
+	{
+		const HMONITOR monitor = MonitorFromWindow(m_hwnd, MONITOR_DEFAULTTONEAREST);
+		if (m_hdrMonitor == monitor)
+		{
+			return m_displaySupportsHDR;
+		}
+
+		m_hdrMonitor = monitor;
+		m_displaySupportsHDR = false;
+		ComPtr<IDXGIAdapter1> adapter;
+		for (UINT adapterIndex = 0; ; ++adapterIndex)
+		{
+			ThrowIfFailed(m_device.GetFactory()->EnumAdapters1(adapterIndex, adapter.ReleaseAndGetAddressOf()));
+
+			ComPtr<IDXGIOutput> output;
+			for (UINT outputIndex = 0; ; ++outputIndex)
+			{
+				ThrowIfFailed(adapter->EnumOutputs(outputIndex, output.ReleaseAndGetAddressOf()));
+
+				ComPtr<IDXGIOutput6> output6;
+				ThrowIfFailed(output.As(&output6));
+
+				DXGI_OUTPUT_DESC1 desc{};
+				ThrowIfFailed(output6->GetDesc1(&desc));
+				if (desc.Monitor == monitor)
+				{
+					m_displaySupportsHDR = desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
+					return m_displaySupportsHDR;
+				}
+			}
+		}
+
+		return m_displaySupportsHDR;
+	}
+
+	void D3D12GraphicsContext::RecreateBackBuffer(uint32_t width, uint32_t height)
+	{
+		BF_PROFILE_EVENT();
+
+		BF_CORE_ASSERT(width > 0 && height > 0, "Back buffer dimensions must be greater than zero.");
+
+		const bool enableHDR = m_hdrRequested && DisplaySupportsHDR();
+		if (m_swapChain && !m_hdrChangePending && enableHDR == m_hdrActive && width == m_width && height == m_height)
+		{
+			return;
+		}
+
+		RecreateBackBuffer(width, height, enableHDR ? HDRSwapChainFormat : SDRSwapChainFormat);
+		if (!m_swapChain && enableHDR)
+		{
+			BF_CORE_LOG_WARN("HDR swap-chain output is unavailable. Falling back to SDR.");
+			m_displaySupportsHDR = false;
+			RecreateBackBuffer(width, height, SDRSwapChainFormat);
+		}
+		m_hdrChangePending = !m_swapChain;
+	}
+
+	const RenderTargetView& D3D12GraphicsContext::GetBackBufferRTV()
+	{
+		return m_backBuffers[m_backBufferIndex]->RTV(RTVTextureViewInfo::Texture2D());
+	}
+
+	void D3D12GraphicsContext::RecreateBackBuffer(uint32_t width, uint32_t height, DXGI_FORMAT format)
+	{
+		const bool hdr = format == HDRSwapChainFormat;
+		if (m_swapChain && !m_hdrChangePending && hdr == m_hdrActive)
+		{
+			ReleaseBackBuffers();
+			ThrowIfFailed(m_swapChain->ResizeBuffers(BUFFER_COUNT, width, height, format, SwapChainFlags));
 		}
 		else
 		{
-			BF_CORE_LOG_INFO("Got window client rect: %dx%d", rect.right - rect.left, rect.bottom - rect.top);
+			FreeContext();
+
+			DXGI_SWAP_CHAIN_DESC1 desc{};
+			desc.Width = width;
+			desc.Height = height;
+			desc.Format = format;
+			desc.SampleDesc.Count = 1;
+			desc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
+			desc.BufferCount = BUFFER_COUNT;
+			desc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+			desc.Flags = SwapChainFlags;
+
+			ComPtr<IDXGISwapChain1> swapChain;
+			ThrowIfFailed(m_device.GetFactory()->CreateSwapChainForHwnd(m_device.GetQueue(QueueType::Direct).D3D12Queue(), m_hwnd, &desc, nullptr, nullptr, swapChain.GetAddressOf()));
+
+			ComPtr<IDXGISwapChain4> context;
+			ThrowIfFailed(swapChain.As(&context));
+
+			const auto colorSpace = hdr ? HDRColorSpace : SDRColorSpace;
+			if (hdr)
+			{
+				UINT support = 0;
+				ThrowIfFailed(context->CheckColorSpaceSupport(colorSpace, &support));
+				if ((support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT) == 0)
+				{
+					return;
+				}
+			}
+
+			const HRESULT colorResult = context->SetColorSpace1(colorSpace);
+			ThrowIfFailed(colorResult);
+			if (colorResult != S_OK)
+			{
+				return;
+			}
+			m_swapChain = std::move(context);
 		}
 
-		Resize(rect.right - rect.left, rect.bottom - rect.top);
-		m_frameIndex = m_swapChain->GetCurrentBackBufferIndex();
+		for (UINT i = 0; i < BUFFER_COUNT; ++i)
+		{
+			ComPtr<ID3D12Resource2> resource;
+			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(resource.GetAddressOf())));
+			if (!resource)
+			{
+				FreeContext();
+				return;
+			}
+
+			const auto resourceDesc = resource->GetDesc();
+			TextureDesc desc;
+			desc.Width = static_cast<uint32_t>(resourceDesc.Width);
+			desc.Height = resourceDesc.Height;
+			desc.Format = resourceDesc.Format;
+			desc.ViewTypes = TextureDesc::RenderTargetable;
+			desc.DebugName = "BackBuffer: " + std::to_string(i);
+			m_backBuffers[i].reset(new Texture(m_device, desc, resource.Get()));
+			resource.Detach();
+		}
+
+		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
+		m_width = m_backBuffers[0]->Width();
+		m_height = m_backBuffers[0]->Height();
+		m_hdrActive = hdr;
 	}
 
-	void D3D12GraphicsContext::Resize(uint32_t width, uint32_t height)
+	void D3D12GraphicsContext::ReleaseBackBuffers()
 	{
-		BF_PROFILE_EVENT()
-
-		if (!m_ctxInitialized)
+		for (auto& backBuffer : m_backBuffers)
 		{
-			m_width = width;
-			m_height = height;
-			CreateContext();
-			return;
+			backBuffer.reset();
 		}
-
-		if (width == m_width && height == m_height)
-		{
-			return;
-		}
-
-		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
-		{
-			m_backBufferRTV[i].reset();
-			FREE(m_backBufferResources[i]);
-		}
-
-		// Makes sure to flush all render commands to the previous backbuffer, and release it immediately.
+		// Deferred resource releases must finish before DXGI can replace the buffers.
 		m_device.GetQueue(QueueType::Direct).FlushQueue();
-		m_device.ProcessDeferredDeletion();
-
-		m_width = width;
-		m_height = height;
-
-		ThrowIfFailed(m_swapChain->ResizeBuffers(
-			BUFFER_COUNT,
-			m_width,
-			m_height,
-			DXGI_FORMAT_R10G10B10A2_UNORM,
-			DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING));
-
-		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
-		{
-			ID3D12Resource2* renderTarget;
-			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
-
-			m_backBufferResources[i] = new D3D12Resource(m_device, D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
-				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
-				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
-				.FromSwapchain(renderTarget, D3D12_RESOURCE_STATE_PRESENT));
-
-				
-
-			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeScope<RenderTargetView>(m_device,*m_backBufferResources[i], rtvDesc);
-		}
-
-		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
-
-		BF_CORE_LOG_INFO("Resized D3D12GraphicsContext window to: %u x %u", width, height);
-	}
-
-	RenderTargetView& D3D12GraphicsContext::GetBackBufferRTV()
-	{
-		return *m_backBufferRTV[m_backBufferIndex];
-	}
-
-	void D3D12GraphicsContext::CreateContext()
-	{
-		if (m_ctxInitialized)
-		{
-			BF_CORE_LOG_CRITICAL("D3D12GraphicsContext is already initialized");
-			return;
-		}
-
-		m_ctxInitialized = true;
-
-		DXGI_SWAP_CHAIN_DESC1 swapChainDesc = {};
-		swapChainDesc.Width = m_width;                      
-		swapChainDesc.Height = m_height;                    
-		swapChainDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-		swapChainDesc.Stereo = FALSE;
-		swapChainDesc.SampleDesc.Count = 1;
-		swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
-		swapChainDesc.BufferCount = BUFFER_COUNT;
-		swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
-		swapChainDesc.Flags = DXGI_SWAP_CHAIN_FLAG_ALLOW_TEARING;
-
-		IDXGISwapChain1* tempSwapChain;
-		ThrowIfFailed(m_device.GetFactory()->CreateSwapChainForHwnd(m_device.GetQueue(QueueType::Direct).D3D12Queue(), m_hwnd, &swapChainDesc, nullptr, nullptr, &tempSwapChain));
-		m_swapChain = reinterpret_cast<IDXGISwapChain4*>(tempSwapChain);
-
-		for (uint32_t i = 0; i < BUFFER_COUNT; ++i)
-		{
-			ID3D12Resource2* renderTarget;
-			ThrowIfFailed(m_swapChain->GetBuffer(i, IID_PPV_ARGS(&renderTarget)));
-
-			m_backBufferResources[i] = new D3D12Resource(
-				m_device,
-				D3D12ResourceDescription::Texture(DXGI_FORMAT_R10G10B10A2_UNORM, m_width, m_height)
-				.Flags(D3D12_RESOURCE_FLAG_ALLOW_RENDER_TARGET)
-				.SetName(("BackBuffer: " + std::to_string(i)).c_str())
-				.FromSwapchain(renderTarget, D3D12_RESOURCE_STATE_PRESENT));
-
-			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc{};
-			rtvDesc.Format = DXGI_FORMAT_R10G10B10A2_UNORM;
-			rtvDesc.ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D;
-			rtvDesc.Texture2D.MipSlice = 0;
-			m_backBufferRTV[i] = MakeScope<RenderTargetView>(m_device, *m_backBufferResources[i], rtvDesc);
-		}
-		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
 	}
 
 	void D3D12GraphicsContext::FreeContext()
 	{
-		if (m_ctxInitialized)
+		if (m_swapChain)
 		{
-			m_ctxInitialized = false;
-
-			D3D12Device::Get().GetQueue(QueueType::Direct).FlushQueue();
-
-			for (uint32_t i = 0; i < BUFFER_COUNT; i++)
-			{
-				FREE(m_backBufferResources[i]);
-			}
-
-			COM_FREE(m_swapChain);
+			ReleaseBackBuffers();
+			m_swapChain.Reset();
 		}
 	}
 
 	void D3D12GraphicsContext::RecordCopyToBackBuffer(Texture& toDisplay, D3D12CommandList& list)
 	{
-		BF_PROFILE_EVENT()
-
-		if(m_width != toDisplay.Width() || m_height != toDisplay.Height())
+		BF_PROFILE_EVENT();
+		if (!m_swapChain)
 		{
-			Resize(toDisplay.Width(), toDisplay.Height());
+			return;
+		}
+		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
+		auto& backBuffer = *m_backBuffers[m_backBufferIndex];
+		BF_CORE_ASSERT(backBuffer.Width() == toDisplay.Width() && backBuffer.Height() == toDisplay.Height(), "Recreate the back buffer before recording the back-buffer pass.");
+		if (backBuffer.Width() != toDisplay.Width() || backBuffer.Height() != toDisplay.Height())
+		{
+			return;
 		}
 
-		m_frameIndex++;
-
-		m_backBufferIndex = m_swapChain->GetCurrentBackBufferIndex();
-
-		D3D12Resource& backBuffer = *m_backBufferResources[m_backBufferIndex];
-
-		// Record copy.
+		if (m_hdrActive && backBuffer.Format() == toDisplay.Format())
 		{
-			list.BeginGPUMarker("Copy to backbuffer index: " + std::to_string(m_backBufferIndex));
-
-			backBuffer.TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
+			backBuffer.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 			toDisplay.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_SOURCE);
 
-			D3D12_BOX srcBox = {};
-			srcBox.left = 0;
-			srcBox.top = 0;
-			srcBox.front = 0;
-			srcBox.right = m_width;
-			srcBox.bottom = m_height;
-			srcBox.back = 1;
-
-			D3D12_TEXTURE_COPY_LOCATION destLocation = {};
-			destLocation.pResource = backBuffer.HWResource();
-			destLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			destLocation.SubresourceIndex = 0;
-
-			D3D12_TEXTURE_COPY_LOCATION srcLocation = {};
-			srcLocation.pResource = toDisplay.Resource().HWResource();
-			srcLocation.Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX;
-			srcLocation.SubresourceIndex = 0;
-
-
-			list.List()->CopyTextureRegion(
-				&destLocation, 
-				0, 0, 0,       
-				&srcLocation,  
-				&srcBox        
-			);
-
-			backBuffer.TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
-			list.EndGPUMarker();
+			const CD3DX12_TEXTURE_COPY_LOCATION dst(backBuffer.Resource().HWResource(), 0);
+			const CD3DX12_TEXTURE_COPY_LOCATION src(toDisplay.Resource().HWResource(), 0);
+			list.List()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 		}
+		else
+		{
+			GraphicsCommands::Blit(list, toDisplay, backBuffer, 0, 0, !m_hdrActive);
+		}
+
+		backBuffer.Resource().TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
 	}
 
 	void D3D12GraphicsContext::Present()
 	{
 		BF_PROFILE_EVENT();
-
-		uint32_t flags = DXGI_PRESENT_ALLOW_TEARING;
-		uint32_t syncInterval = 0;
-
-		if (VSync)
+		if (!m_swapChain)
 		{
-			flags = 0;
-			syncInterval = 1;
+			return;
 		}
-
+		const UINT syncInterval = VSync ? 1 : 0;
+		const UINT flags = VSync ? 0 : DXGI_PRESENT_ALLOW_TEARING;
 		ThrowIfFailed(m_swapChain->Present(syncInterval, flags));
 	}
 }

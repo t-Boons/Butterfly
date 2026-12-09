@@ -29,7 +29,6 @@ namespace Butterfly
 		{
 			RenderSettings settings;
 			settings.ShouldBeRendered = true;
-			settings.ColorSpace = ColorSpace::SRGB;
 			settings.DrawDebugLines = m_drawDebugLines;
 			return settings;
 		}

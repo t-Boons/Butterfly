@@ -115,7 +115,8 @@ namespace Butterfly
             ImGui_ImplDX12_InitInfo init_info{};
             init_info.Device = &D3D12Device::Get().GetDevice();
             init_info.NumFramesInFlight = NUM_RENDER_BUFFERS;
-            init_info.RTVFormat = DXGI_FORMAT_R10G10B10A2_UNORM;
+            init_info.RTVFormat = D3D12GraphicsContext::HDRFormat;
+            init_info.LinearOutput = true;
             init_info.SrvDescriptorHeap = D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().Heap().Get();
             init_info.CommandQueue = D3D12Device::Get().GetQueue(QueueType::Direct).D3D12Queue();
 
@@ -163,6 +164,8 @@ namespace Butterfly
                     passInfo.RenderTargetLoadOp = LoadOP::Load;
                     cmdList.StartRenderPass(passInfo, "ImGUI Render");
                     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.List());
+                    // ImGui uses its own graphics root signature.
+                    cmdList.InvalidateBindlessState();
                     cmdList.EndRenderPass();
                 });
         }

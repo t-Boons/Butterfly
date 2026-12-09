@@ -135,7 +135,9 @@ namespace Butterfly
 
 	private:
 		Texture(D3D12Device& device, const TextureDesc& desc);
+		Texture(D3D12Device& device, const TextureDesc& desc, ID3D12Resource2* backBuffer);
 		friend class D3D12Device;
+		friend class D3D12GraphicsContext;
 
 		D3D12Device& m_device;
 		ScopePtr<D3D12Resource> m_resource;

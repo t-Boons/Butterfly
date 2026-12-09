@@ -15,7 +15,7 @@ namespace Butterfly
 		textureDesc.Height = m_height;
 		textureDesc.DebugName = m_debugName;
 		textureDesc.ViewTypes = TextureDesc::ViewType::ShaderResource;
-		textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+		textureDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
 		textureDesc.NumMips = 1;
 		m_gpuTexture = D3D12Device::CreateTexture(textureDesc);
 

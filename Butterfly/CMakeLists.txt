@@ -70,7 +70,6 @@ add_library(Butterfly STATIC
 
     src/Renderer/RenderPipeline/ForwardRenderPass.cpp
     src/Renderer/RenderPipeline/SkyboxPass.cpp
-    src/Renderer/RenderPipeline/ColorSpaceCorrectionPass.cpp
     src/Renderer/RenderPipeline/ShadowRenderPipelineStage.cpp
     src/Renderer/RenderPipeline/DebugLinesPass.cpp
     src/Renderer/RenderPipeline/ReflectionProbePass.cpp

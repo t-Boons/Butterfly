@@ -25,7 +25,7 @@ namespace Butterfly
 		DebugRenderer& GetDebugRenderer() const { return *m_debugRenderer; }
 
 	private:
-		void ValidateOutputTexture();
+		bool ValidateOutputTexture();
 		void UploadStagingBuffers(GraphBuilder& builder);
 		void CopyToBackBuffer(GraphBuilder& builder);
 

@@ -10,7 +10,6 @@
 
 #include "Renderer/RenderPipeline/SkyboxPass.hpp"
 #include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
-#include "Renderer/RenderPipeline/ColorSpaceCorrectionPass.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 #include "Renderer/RenderPipeline/ReflectionProbePass.hpp"
 #include "Renderer/RenderPipeline/DebugLinesPass.hpp"
@@ -51,7 +50,6 @@ namespace Butterfly
 		SkyboxPass::AddPass(builder, sceneData, viewData);
 		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ForwardRenderPass::AddPass(builder, sceneData, viewData);
-		ColorSpaceCorrectionPass::AddPass(builder, sceneData, viewData, renderSettings.ColorSpace);
 		if (renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
 	}
 

@@ -826,23 +826,31 @@ bool    ImGui_ImplDX12_CreateDeviceObjects()
 
     // Create the pixel shader
     {
-        static const char* pixelShader =
-            "struct PS_INPUT\
-            {\
-              float4 pos : SV_POSITION;\
-              float4 col : COLOR0;\
-              float2 uv  : TEXCOORD0;\
-            };\
-            SamplerState sampler0 : register(s0);\
-            Texture2D texture0 : register(t0);\
-            \
-            float4 main(PS_INPUT input) : SV_Target\
-            {\
-              float4 out_col = input.col * texture0.Sample(sampler0, input.uv); \
-              return out_col; \
-            }";
+        static const char* pixelShader = R"(
+            struct PS_INPUT
+            {
+                float4 pos : SV_POSITION;
+                float4 col : COLOR0;
+                float2 uv  : TEXCOORD0;
+            };
+            SamplerState sampler0 : register(s0);
+            Texture2D texture0 : register(t0);
 
-        if (FAILED(D3DCompile(pixelShader, strlen(pixelShader), nullptr, nullptr, nullptr, "main", "ps_5_0", 0, 0, &pixelShaderBlob, nullptr)))
+            float4 main(PS_INPUT input) : SV_Target
+            {
+                float4 tint = input.col;
+#ifdef IMGUI_DX12_LINEAR_OUTPUT
+                // Scene textures and sRGB texture samples are already linear.
+                float3 linearRGB = pow(max((tint.rgb + 0.055) / 1.055, 0.0), 2.4);
+                tint.rgb = lerp(tint.rgb / 12.92, linearRGB, step(0.04045, tint.rgb));
+#endif
+                return tint * texture0.Sample(sampler0, input.uv);
+            }
+        )";
+
+        const D3D_SHADER_MACRO linearOutputMacros[] = {{"IMGUI_DX12_LINEAR_OUTPUT", "1"}, {nullptr, nullptr}};
+        if (FAILED(D3DCompile(pixelShader, strlen(pixelShader), nullptr, bd->InitInfo.LinearOutput ? linearOutputMacros : nullptr,
+                              nullptr, "main", "ps_5_0", 0, 0, &pixelShaderBlob, nullptr)))
         {
             vertexShaderBlob->Release();
             return false; // NB: Pass ID3DBlob* pErrorBlob to D3DCompile() to get error showing in (const char*)pErrorBlob->GetBufferPointer(). Make sure to Release() the blob!

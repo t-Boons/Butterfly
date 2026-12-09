@@ -84,6 +84,7 @@ namespace Butterfly
 		
 		bool IsClosed() const { return m_cmdListClosed; }
 		bool IsRootSignatureBound() const { return m_bindlessBound; }
+		void InvalidateBindlessState() { m_bindlessBound = false; }
 		
 		ID3D12GraphicsCommandList* List() const { return m_cmdList; }
 		D3D12_COMMAND_LIST_TYPE GetType() const { return m_dxType; }

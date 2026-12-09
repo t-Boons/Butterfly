@@ -23,7 +23,7 @@ namespace Butterfly
 	{
 	public:
 		static ScopePtr<Texture> CreateSDF(const std::vector<SDFTriangle>& triangleBuffer, const AABB& bounds, const glm::uvec3& resolution);
-		static void Blit(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice);
+		static void Blit(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice, bool encodeSRGB = false);
 		static void CopyTexture(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice);
 		static void GenerateMips(D3D12CommandList& list, Texture& texture, uint32_t face = 0);
 

@@ -34,7 +34,6 @@
 
 #include "Renderer/RenderPipeline/SkyboxPass.hpp"
 #include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
-#include "Renderer/RenderPipeline/ColorSpaceCorrectionPass.hpp"
 #include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
 
 #include "Serialization/ENTT/ComponentRegistry.hpp"

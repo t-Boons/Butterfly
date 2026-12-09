@@ -2,7 +2,6 @@
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/GPUStructs.hpp"
 #include "ShadowMap.hpp"
-#include "Renderer/Types.hpp"
 
 namespace Butterfly
 {
@@ -10,7 +9,6 @@ namespace Butterfly
     {
         glm::vec4 BackgroundColor = glm::vec4{ 0.11f, 0.09f, 0.07f, 1.0f };
         bool ShouldBeRendered = true;
-        ColorSpace ColorSpace = ColorSpace::SRGB;
         bool DrawDebugLines = false;
     };
 

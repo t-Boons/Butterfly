@@ -68,7 +68,7 @@ namespace Butterfly
 		return outSDF;
 	}
 
-	void GraphicsCommands::Blit(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice)
+	void GraphicsCommands::Blit(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice, bool encodeSRGB)
 	{
 		BF_PROFILE_EVENT()
 
@@ -82,7 +82,7 @@ namespace Butterfly
 		list.SetViewport(RenderViewport::FromTexture(dst));
 		GraphicsPSOInfo psoInfo;
 		psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vert.hlsl");
-		psoInfo.PixelShader = D3D12Device::GetOrCreateShader("Blit_frag.hlsl");
+		psoInfo.PixelShader = D3D12Device::GetOrCreateShader(encodeSRGB ? "BlitToSRGB_frag.hlsl" : "Blit_frag.hlsl");
 		psoInfo.DepthStencil.EnableDepth = false;
 		psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 
