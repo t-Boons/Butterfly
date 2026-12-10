@@ -211,8 +211,6 @@ namespace Butterfly
 			return;
 		}
 
-		list.StartRenderPass(RasterPassStartInfo(), "Copy to Back Buffer");
-
 		if (m_hdrActive && backBuffer.GetFormat() == toDisplay.GetFormat())
 		{
 			GraphicsCommands::CopyTexture(list, toDisplay, backBuffer, 0, 0);
@@ -223,8 +221,6 @@ namespace Butterfly
 		}
 
 		backBuffer.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PRESENT);
-		
-		list.EndRenderPass();
 	}
 
 	void D3D12GraphicsContext::Present()

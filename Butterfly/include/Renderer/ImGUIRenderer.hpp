@@ -104,15 +104,13 @@ namespace Butterfly
 
             builder.AddPass("ImGUI Render", [this, &outputTexture](D3D12CommandList &cmdList)
                 {
-                    RasterPassStartInfo passInfo;
-                    passInfo.RenderTarget = &outputTexture;
-                    passInfo.RenderTargetLoadOp = LoadOP::Load;
-                    cmdList.StartRenderPass(passInfo, "ImGUI Render");
+                    cmdList.StartRasterPass("ImGUI Render");
+                    cmdList.SetColorTarget(outputTexture);
+                    
                     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.GetList());
 
-                    // ImGui uses its own graphics root signature.
                     cmdList.InvalidateBindlessState();
-                    cmdList.EndRenderPass();
+                    cmdList.EndRasterPass();
                 });
         }
 

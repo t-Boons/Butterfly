@@ -64,12 +64,9 @@ namespace Butterfly
 		m_cmdList->Reset(m_allocator, nullptr);
 
 		m_cmdListClosed = false;
-
-
 		m_bindlessBound = false;
-		m_currentPassType = PassType::None;
-		m_passRecording = false;
-		m_passName = "";
+
+		ResetRenderState();
 	}
 
 	void D3D12CommandList::Close()
@@ -80,7 +77,6 @@ namespace Butterfly
 		{
 			m_cmdList->Close();
 			m_cmdListClosed = true;
-			return;
 		}
 	}
 
@@ -89,47 +85,12 @@ namespace Butterfly
 		m_cmdList->BeginEvent(1u, str.c_str(), static_cast<uint32_t>(str.size() + 1));
 	}
 
-	void D3D12CommandList::StartRenderPass(const RasterPassStartInfo& info, const std::string& name)
+	void D3D12CommandList::SetColorTarget(Texture& color, uint32_t slice, uint32_t mip)
 	{
 		BF_PROFILE_EVENT();
 
-		BF_CORE_ASSERT(!m_passRecording, "D3D12CommandList::StartRenderPass called while a pass is already recording. Call EndRenderPass on: %s", m_passName.c_str());
-		m_passRecording = true;
-		m_psoBound = false;
-		m_currentPassType = PassType::Raster;
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "SetColorTarget can only be called during a raster pass.");
 
-		if (!m_bindlessBound)
-		{
-			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this);
-			m_bindlessBound = true;
-		}
-
-		BeginGPUMarker(name);
-		m_passName = name;
-
-		if (info.RenderTarget)
-		{
-			SetColorTarget(*info.RenderTarget);
-
-			if (info.RenderTargetLoadOp == LoadOP::Clear)
-			{
-				m_cmdList->ClearRenderTargetView(info.RenderTarget->GetRTV(RTVTextureViewInfo::Texture2D()).GetHandle(), &info.ClearColor[0], 0, nullptr);
-			}
-		}
-
-		if (info.DepthStencil)
-		{
-			SetDepthStencilTarget(*info.DepthStencil);
-
-			if (info.DepthStencilLoadOp == LoadOP::Clear)
-			{
-				m_cmdList->ClearDepthStencilView(info.DepthStencil->GetDSV(DSVTextureViewInfo::Texture2D()).GetHandle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, info.DepthValue, 0, 0, nullptr);
-			}
-		}
-	}
-
-	void D3D12CommandList::SetColorTarget(Texture& color, uint32_t slice, uint32_t mip)
-	{
 		m_colorTexture.clear();
 		m_colorTextureView.clear();
 		m_colorTexture.push_back(&color);
@@ -145,6 +106,8 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "SetDepthStencilTarget can only be called during a raster pass.");
+
 		m_depthStencilTexture = &depthStencil;
 
 		m_depthStencilView = depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Mip(0).Slices(slice, 1)).GetHandle();
@@ -156,13 +119,14 @@ namespace Butterfly
 	void D3D12CommandList::SetRootConstants(const void* data, uint32_t numDWords)
 	{
 		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster || m_currentActivePassType == PassType::Compute, "SetRootConstants can only be called during a raster or compute pass.");
 
 		BF_CORE_ASSERT(data != nullptr, "D3D12CommandList::SetRootConstants called with null data.");
 		BF_CORE_ASSERT(numDWords > 0, "D3D12CommandList::SetRootConstants called with numDWords <= 0.");
 
-		if(m_currentPassType == PassType::Raster)
+		if(m_currentActivePassType == PassType::Raster)
 			m_cmdList->SetGraphicsRoot32BitConstants(0, numDWords, data, 0);
-		else if(m_currentPassType == PassType::Compute)
+		else if(m_currentActivePassType == PassType::Compute)
 			m_cmdList->SetComputeRoot32BitConstants(0, numDWords, data, 0);
 	}
 
@@ -176,6 +140,7 @@ namespace Butterfly
 	void D3D12CommandList::ClearColorTarget(Texture& color, const glm::vec4& clearColor, uint32_t slice, uint32_t sliceCount)
 	{
 		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "ClearColorTarget can only be called during a raster pass.");
 
 		color.GetResource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
 		m_cmdList->ClearRenderTargetView(color.GetRTV(RTVTextureViewInfo::Texture2D().Slices(slice, sliceCount)).GetHandle(), &clearColor[0], 0, nullptr);
@@ -184,6 +149,7 @@ namespace Butterfly
 	void D3D12CommandList::ClearDepthStencilTarget(Texture& depthStencil, float depthValue, uint8_t stencilValue, uint32_t slice, uint32_t sliceCount)
 	{
 		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "ClearDepthStencilTarget can only be called during a raster pass.");
 
 		if(depthStencil.GetFormat() == DXGI_FORMAT_D32_FLOAT)
 		{
@@ -199,51 +165,86 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 		
-		BF_CORE_ASSERT(!m_passRecording, "D3D12CommandList::StartComputePass called while a pass is already recording. Call EndCompute pass on: %s", m_passName.c_str());
-		m_passRecording = true;
-		m_psoBound = false;
-		m_currentPassType = PassType::Compute;
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::None, "D3D12CommandList::StartComputePass called while a pass is already recording. Call EndCompute pass on: %s", m_passName.c_str());
+		
+		ResetRenderState();
+		m_currentActivePassType = PassType::Compute;
 		
 		BeginGPUMarker(name);
 		m_passName = name;
 
-		if (!m_bindlessBound)
-		{
-			GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(*this);
-			m_bindlessBound = true;
-		}
+		BindBindless();
 	}
 
 	void D3D12CommandList::EndComputePass()
 	{
 		BF_PROFILE_EVENT();
-		BF_CORE_ASSERT(m_passRecording, "D3D12CommandList::EndComputePass called without a matching StartComputePass.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Compute, "D3D12CommandList::EndComputePass called without a matching StartComputePass.");
-		m_passRecording = false;
-		m_psoBound = false;
-		
-		m_currentPassType = PassType::None;
+		BF_CORE_ASSERT(m_currentActivePassType != PassType::None, "D3D12CommandList::EndComputePass called without a matching StartComputePass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Compute, "D3D12CommandList::EndComputePass called outside of a compute pass.");
+
 		EndGPUMarker();
+		ResetRenderState();
 	}
 
-	void D3D12CommandList::EndRenderPass()
+	void D3D12CommandList::StartRasterPass(const std::string& name)
 	{
 		BF_PROFILE_EVENT();
-		BF_CORE_ASSERT(m_passRecording, "D3D12CommandList::EndRenderPass called without a matching StartRenderPass.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::EndRenderPass called without a matching StartRenderPass.");
 
-		m_passRecording = false;
-		m_psoBound = false;
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::None, "D3D12CommandList::StartRasterPass called while a pass is already recording. Call EndRasterPass on: %s", m_passName.c_str());
+
+		ResetRenderState();
+		m_currentActivePassType = PassType::Raster;
+
 		
-		m_currentPassType = PassType::None;
+		BeginGPUMarker(name);
+		m_passName = name;
 
-		// Reset bound render targets and depth stencil to null to avoid accidental usage outside of a render pass.
+		BindBindless();
+	}
+
+	void D3D12CommandList::EndRasterPass()
+	{
+		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType != PassType::None, "D3D12CommandList::EndRasterPass called without a matching StartRasterPass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::EndRasterPass called outside of a raster pass.");
+		
+		EndGPUMarker();
+		ResetRenderState();
+	}
+
+	void D3D12CommandList::StartCopyPass(const std::string& name)
+	{
+		BF_PROFILE_EVENT();
+
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::None, "D3D12CommandList::StartCopyPass called while a pass is already recording. Call EndCopyPass on: %s", m_passName.c_str());
+
+		ResetRenderState();
+		m_currentActivePassType = PassType::Copy;
+
+		BeginGPUMarker(name);
+		m_passName = name;
+
+		BindBindless();
+	}
+
+	void D3D12CommandList::EndCopyPass()
+	{
+		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType != PassType::None, "D3D12CommandList::EndCopyPass called without a matching StartCopyPass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Copy, "D3D12CommandList::EndCopyPass called outside of a copy pass.");
+
+		EndGPUMarker();
+		ResetRenderState();
+	}
+
+	void D3D12CommandList::ResetRenderState()
+	{
+		m_currentActivePassType = PassType::None;
 		m_colorTexture.clear();
 		m_colorTextureView.clear();
 		m_depthStencilTexture = nullptr;
 		m_depthStencilView = {};
-
-		EndGPUMarker();
+		m_psoBound = false;
 	}
 
 	void D3D12CommandList::SetGraphicsPSO(const GraphicsPSOInfo& pso)
@@ -251,7 +252,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 
 		BF_CORE_ASSERT(m_colorTexture.empty() && !pso.PixelShader || !m_colorTexture.empty() && pso.PixelShader, "D3D12CommandList::SetGraphicsPSO needs to have a PixelShader.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::SetGraphicsPSO needs to be a raster pass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::SetGraphicsPSO needs to be a raster pass.");
 		BF_CORE_ASSERT(!pso.PixelShader || pso.PixelShader->GetType() == ShaderType::Pixel, "D3D12CommandList::SetGraphicsPSO Shader is not a Pixel shader.");
 		BF_CORE_ASSERT(!pso.VertexShader || pso.VertexShader->GetType() == ShaderType::Vertex, "D3D12CommandList::SetGraphicsPSO Shader is not a Vertex shader.");
 
@@ -282,7 +283,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		BF_CORE_ASSERT(m_currentPassType == PassType::Compute, "D3D12CommandList::SetComputePSO can only be called during a compute pass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Compute, "D3D12CommandList::SetComputePSO can only be called during a compute pass.");
 		BF_CORE_ASSERT(pso.ComputeShader, "D3D12CommandList::SetComputePSO needs to have a ComputeShader.");
 		BF_CORE_ASSERT(pso.ComputeShader->GetType() == ShaderType::Compute, "D3D12CommandList::SetComputePSO Shader is not a Compute shader.");
 
@@ -295,6 +296,7 @@ namespace Butterfly
 	void D3D12CommandList::SetIndexBuffer(const IndexBuffer& buffer)
 	{
 		BF_PROFILE_EVENT();
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::SetComputePSO can only be called during a compute pass.");
 
 		m_cmdList->IASetIndexBuffer(&buffer.GetIBV());
 	}
@@ -304,7 +306,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 
 		BF_CORE_ASSERT(viewport.Width > 0 && viewport.Height > 0, "Viewport dimensions must be greater than zero.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::SetViewport can only be called during a graphics pass.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::SetViewport can only be called during a graphics pass.");
 
 		D3D12_VIEWPORT vp;
 		vp.TopLeftX = 0.0f;
@@ -321,20 +323,18 @@ namespace Butterfly
 
 	void D3D12CommandList::DrawIndexedInstanced(uint32_t indexCount, uint32_t instanceCount, uint32_t startIndexLocation, int32_t baseVertexLocation, uint32_t startInstanceLocation)
 	{
-		BF_CORE_ASSERT(m_bindlessBound, "D3D12CommandList::DrawIndexedInstanced Bindless descriptor heaps and root signature must be set before drawing. Call StartRenderPass before drawing.");
+		BF_CORE_ASSERT(m_bindlessBound, "D3D12CommandList::DrawIndexedInstanced Bindless descriptor heaps and root signature must be set before drawing. Call StartRasterPass before drawing.");
 		BF_CORE_ASSERT(m_psoBound, "D3D12CommandList::DrawIndexedInstanced Graphics PSO must be set before drawing.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::DrawIndexedInstanced can only be called during a graphics pass.");
-		BF_CORE_ASSERT(m_passRecording, "D3D12CommandList::DrawIndexedInstanced can only be called while a pass is being recorded.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::DrawIndexedInstanced can only be called during a graphics pass.");
 
 		m_cmdList->DrawIndexedInstanced(indexCount, instanceCount, startIndexLocation, baseVertexLocation, startInstanceLocation);
 	}
 
 	void D3D12CommandList::DrawInstanced(uint32_t vertexCount, uint32_t instanceCount, uint32_t startVertexLocation, uint32_t startInstanceLocation)
 	{
-		BF_CORE_ASSERT(m_bindlessBound, "D3D12CommandList::DrawInstanced Bindless descriptor heaps and root signature must be set before drawing. Call StartRenderPass before drawing.");
+		BF_CORE_ASSERT(m_bindlessBound, "D3D12CommandList::DrawInstanced Bindless descriptor heaps and root signature must be set before drawing. Call StartRasterPass before drawing.");
 		BF_CORE_ASSERT(m_psoBound, "D3D12CommandList::DrawInstanced Graphics PSO must be set before drawing.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Raster, "D3D12CommandList::DrawInstanced can only be called during a graphics pass.");
-		BF_CORE_ASSERT(m_passRecording, "D3D12CommandList::DrawInstanced can only be called while a pass is being recorded.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "D3D12CommandList::DrawInstanced can only be called during a graphics pass.");
 
 		m_cmdList->DrawInstanced(vertexCount, instanceCount, startVertexLocation, startInstanceLocation);
 	}
@@ -343,10 +343,18 @@ namespace Butterfly
 	{
 		BF_CORE_ASSERT(m_bindlessBound, "D3D12CommandList::Dispatch Bindless descriptor heaps and root signature must be set before dispatching. Call StartComputePass before dispatching.");
 		BF_CORE_ASSERT(m_psoBound, "D3D12CommandList::Dispatch Compute PSO must be set before dispatching.");
-		BF_CORE_ASSERT(m_currentPassType == PassType::Compute, "D3D12CommandList::Dispatch can only be called during a compute pass.");
-		BF_CORE_ASSERT(m_passRecording, "D3D12CommandList::Dispatch can only be called while a pass is being recorded.");
+		BF_CORE_ASSERT(m_currentActivePassType == PassType::Compute, "D3D12CommandList::Dispatch can only be called during a compute pass.");
 
 		m_cmdList->Dispatch(threadGroupCountX, threadGroupCountY, threadGroupCountZ);
+	}
+
+	void D3D12CommandList::BindBindless()
+	{
+		if (!m_bindlessBound)
+		{
+			GraphicsHelpers::SetBindlessDescriptorHeapsAndRootSignature(*this);
+			m_bindlessBound = true;
+		}
 	}
 
 	void D3D12CommandList::EndGPUMarker()

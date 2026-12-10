@@ -52,14 +52,13 @@ namespace Butterfly
 			builder.AddPass<ObjectPickerPassData>("RenderObjectPickerPass", params,
 				[&sceneData, &viewData, &objectPickerReadback](const ObjectPickerPassData& data, D3D12CommandList& list)
 				{
-					RasterPassStartInfo info;
-					info.RenderTarget = data.RenderTarget;
-					info.DepthStencil = data.DepthStencil;
-					info.DepthStencilLoadOp = LoadOP::Clear;
-					info.RenderTargetLoadOp = LoadOP::Clear;
-					info.ClearColor = { 0.0f, 0.0f, 0.0f, 0.0f };
-					info.DepthValue = 1.0f;
-					list.StartRenderPass(info, "RenderObjectPickerPass");
+					list.StartRasterPass("RenderObjectPickerPass");
+
+					list.SetColorTarget(*data.RenderTarget);
+					list.SetDepthStencilTarget(*data.DepthStencil);
+
+					list.ClearColorTarget(*data.RenderTarget, { 0.0f, 0.0f, 0.0f, 1.0f });
+					list.ClearDepthStencilTarget(*data.DepthStencil, 1.0f, 0u);
 
 					list.SetViewport(RenderViewport::FromTexture(*data.RenderTarget));
 
@@ -86,7 +85,7 @@ namespace Butterfly
 
 					objectPickerReadback.Readback(list, *data.RenderTarget);
 
-					list.EndRenderPass();
+					list.EndRasterPass();
 				});
 		}
 	};
@@ -235,6 +234,7 @@ namespace Butterfly
 
 		RenderGrid();
 		RenderObjectBoundingBoxes();
+		RenderReflectionProbeBoxes();	
 
 		ImGuiDockNodeFlags dockspaceFlags = ImGuiDockNodeFlags_NoWindowMenuButton;
 		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), dockspaceFlags);

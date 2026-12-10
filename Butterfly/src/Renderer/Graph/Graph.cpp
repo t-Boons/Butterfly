@@ -28,9 +28,14 @@ namespace Butterfly
 				continue;
 			}
 
-			cmdList.BeginGPUMarker(pass->GetName());
-			pass->Execute(cmdList);
-			cmdList.EndGPUMarker();
+			{
+				std::string msg = "Graph::Execute -> " + pass->GetName();
+				BF_PROFILE_EVENT_DYNAMIC(msg.c_str());
+				
+				cmdList.BeginGPUMarker(pass->GetName());
+				pass->Execute(cmdList);
+				cmdList.EndGPUMarker();
+			}
 		}
 	}
 }

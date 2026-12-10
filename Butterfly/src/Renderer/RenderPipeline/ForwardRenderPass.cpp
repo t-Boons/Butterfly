@@ -14,17 +14,12 @@ namespace Butterfly
 		builder.AddPass("Forward Model",
 			[&viewData, &sceneData](D3D12CommandList& list)
 			{
-				BF_PROFILE_EVENT_DYNAMIC("Forward Model pass");
+				list.StartRasterPass("Forward Model Pass");
 
-				RasterPassStartInfo info;
-				info.RenderTarget = viewData.ColorTarget.get();
-				info.DepthStencil = viewData.DepthTarget.get();
-				info.RenderTargetLoadOp = LoadOP::Load;
-				info.DepthStencilLoadOp = LoadOP::Load;
+				list.SetColorTarget(*viewData.ColorTarget);
+				list.SetDepthStencilTarget(*viewData.DepthTarget);
 
-				list.StartRenderPass(info, "Forward Model Pass");
-
-				GraphicsCommands::SetFullscreenViewportAndRect(list, info.RenderTarget->GetWidth(), info.RenderTarget->GetHeight());
+				GraphicsHelpers::SetFullscreenViewportAndRect(list, viewData.ColorTarget->GetWidth(), viewData.ColorTarget->GetHeight());
 
 				GraphicsPSOInfo psoInfo;
 				psoInfo.DepthStencil.EnableDepth = true;
@@ -61,7 +56,7 @@ namespace Butterfly
 					list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 				}
 
-				list.EndRenderPass();
+				list.EndRasterPass();
 			});
 	}
 }

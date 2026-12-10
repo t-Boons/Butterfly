@@ -72,6 +72,8 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
+		list.StartRasterPass("Blit: " + src.GetDebugName() + " -> " + dst.GetDebugName());
+
 		BF_CORE_ASSERT(src.GetViewTypes() & TextureDesc::ViewType::ShaderResource, "Source texture must have the ShaderResource flag set: %s", src.GetDebugName().c_str());
 		BF_CORE_ASSERT(dst.GetViewTypes() & TextureDesc::ViewType::RenderTargetable, "Destination texture must have the RenderTargetable flag set: %s", dst.GetDebugName().c_str());
 		BF_CORE_ASSERT(srcSlice < src.GetArraySize() && dstSlice < dst.GetArraySize(), "Blit slice index out of bounds.");
@@ -81,7 +83,7 @@ namespace Butterfly
 		sourceView.Mips(0, 1).Slices(srcSlice, 1);
 		
 		list.SetViewport(RenderViewport::FromTexture(dst));
-		
+
 		GraphicsPSOInfo psoInfo;
 		psoInfo.VertexShader = D3D12Device::GetOrCreateShader("Fullscreen_vs.hlsl");
 
@@ -100,11 +102,15 @@ namespace Butterfly
 			.Submit();
 
 		list.DrawInstanced(6, 1, 0, 0);
+
+		list.EndRasterPass();
 	}
 
 	void GraphicsCommands::CopyTexture(D3D12CommandList& list, Texture& src, Texture& dst, uint32_t srcSlice, uint32_t dstSlice)
 	{
 		BF_PROFILE_EVENT()
+
+		list.StartCopyPass("Copy Texture: " + src.GetDebugName() + " -> " + dst.GetDebugName());
 
 		BF_CORE_ASSERT(src.GetWidth() == dst.GetWidth() && src.GetHeight() == dst.GetHeight(), "Source and destination textures must have the same dimensions for copying: %s -> %s", src.GetDebugName().c_str(), dst.GetDebugName().c_str());
 		BF_CORE_ASSERT(src.GetArraySize() > srcSlice, "Source slice index out of bounds: %s", src.GetDebugName().c_str());
@@ -118,6 +124,8 @@ namespace Butterfly
 		const CD3DX12_TEXTURE_COPY_LOCATION dstLocation = CD3DX12_TEXTURE_COPY_LOCATION(dst.GetResource().GetHWResource(), dstSubResource);
 		const CD3DX12_TEXTURE_COPY_LOCATION srcLocation = CD3DX12_TEXTURE_COPY_LOCATION(src.GetResource().GetHWResource(), srcSubResource);
 		list.GetList()->CopyTextureRegion(&dstLocation, 0, 0, 0, &srcLocation, nullptr);
+
+		list.EndCopyPass();
 	}
 
 	void GraphicsCommands::GenerateMips(D3D12CommandList& list, Texture& texture, uint32_t face)
@@ -181,37 +189,27 @@ namespace Butterfly
 		list.EndComputePass();
 	}
 
-	void GraphicsCommands::SetFullscreenViewportAndRect(D3D12CommandList& list, uint32_t width, uint32_t height)
-	{
-		BF_PROFILE_EVENT();
-
-		D3D12_VIEWPORT vp;
-		vp.TopLeftX = 0.0f;
-		vp.TopLeftY = 0.0f;
-		vp.Width = static_cast<FLOAT>(width);
-		vp.Height = static_cast<FLOAT>(height);
-		vp.MinDepth = 0.0f;
-		vp.MaxDepth = 1.0f;
-
-		D3D12_RECT scissorRect = { 0u, 0u, static_cast<LONG>(width), static_cast<LONG>(height) };
-		list.GetList()->RSSetScissorRects(1, &scissorRect);
-		list.GetList()->RSSetViewports(1, &vp);
-	}
-
 	void GraphicsCommands::CopyStagingBuffer(D3D12CommandList &list, StagingBuffer& staging)
 	{
 		BF_PROFILE_EVENT();
+
+		list.StartCopyPass("Copy Staging Buffer");
 
 		StructuredBuffer& destination = staging.GetDestination();
 
 		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_COPY_DEST);
 		list.GetList()->CopyBufferRegion(destination.GetHWResource(), 0, staging.GetResource().GetHWResource(), 0, staging.GetResource().GetHWResource()->GetDesc().Width);
 		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_GENERIC_READ);
+
+		list.EndCopyPass();
 	}
 
 	void GraphicsCommands::CopyStagingTexture(D3D12CommandList &list, StagingTextureBuffer &staging)
 	{
 		BF_PROFILE_EVENT();
+
+		list.StartCopyPass("Copy Staging Texture");
+
 		Texture& destination = staging.GetDestination();
 
 		const D3D12_RESOURCE_DESC desc = destination.GetResource().GetHWResource()->GetDesc();
@@ -237,12 +235,15 @@ namespace Butterfly
 
 		list.GetList()->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
 
+		list.EndCopyPass();
+		
 		if(staging.GetGenerateMips())
 		{
 			GraphicsCommands::GenerateMips(list, destination);
 		}
 
 		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+
 	}
 
 	void GraphicsCommands::GenerateIrradiance(D3D12CommandList &list, Texture &cubemapAtmosphere, Texture &irradiance, uint32_t size)
@@ -315,14 +316,35 @@ namespace Butterfly
 		list.EndComputePass();
 	}
 
-	void GraphicsCommands::SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList &list)
+	void GraphicsHelpers::SetFullscreenViewportAndRect(D3D12CommandList& list, uint32_t width, uint32_t height)
 	{
 		BF_PROFILE_EVENT();
+
+		D3D12_VIEWPORT vp;
+		vp.TopLeftX = 0.0f;
+		vp.TopLeftY = 0.0f;
+		vp.Width = static_cast<FLOAT>(width);
+		vp.Height = static_cast<FLOAT>(height);
+		vp.MinDepth = 0.0f;
+		vp.MaxDepth = 1.0f;
+
+		D3D12_RECT scissorRect = { 0u, 0u, static_cast<LONG>(width), static_cast<LONG>(height) };
+		list.GetList()->RSSetScissorRects(1, &scissorRect);
+		list.GetList()->RSSetViewports(1, &vp);
+	}
+
+	void GraphicsHelpers::SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList &list)
+	{
+		BF_PROFILE_EVENT();
+
+		list.BeginGPUMarker("Set Bindless Descriptor Heaps and Root Signature");
 
 		ID3D12DescriptorHeap *heaps[] = {D3D12Device::Get().GetDescriptorAllocatorSrvCbvUav().GetHeap().Get(), D3D12Device::Get().GetDescriptorAllocatorSampler().GetHeap().Get()};
 		list.GetList()->SetDescriptorHeaps(_countof(heaps), heaps);
 
 		list.GetList()->SetGraphicsRootSignature(D3D12Device::Get().GetBindlessRootSignature());
 		list.GetList()->SetComputeRootSignature(D3D12Device::Get().GetBindlessRootSignature());
+
+		list.EndGPUMarker();
 	}
 };

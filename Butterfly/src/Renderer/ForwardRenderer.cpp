@@ -23,14 +23,10 @@ namespace Butterfly
 	{
 		builder.AddPass("ClearRenderTargetPass", [clearColor, &renderTarget, &depthTarget](D3D12CommandList& commandList)
 		{
-			RasterPassStartInfo startInfo;
-			startInfo.RenderTarget = &renderTarget;
-			startInfo.DepthStencil = &depthTarget;
-			startInfo.ClearColor = clearColor;
-			startInfo.DepthStencilLoadOp = LoadOP::Clear;
-			startInfo.RenderTargetLoadOp = LoadOP::Clear;
-			commandList.StartRenderPass(startInfo, "Clear Render Target: " + renderTarget.GetDebugName());
-			commandList.EndRenderPass();
+			commandList.StartRasterPass("Clear Render Target: " + renderTarget.GetDebugName());
+			commandList.ClearColorTarget(renderTarget, clearColor);
+			commandList.ClearDepthStencilTarget(depthTarget, 1.0f, 0);
+			commandList.EndRasterPass();
 		});
 	}
 

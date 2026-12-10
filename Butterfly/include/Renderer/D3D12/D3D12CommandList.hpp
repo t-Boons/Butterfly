@@ -12,28 +12,12 @@ namespace Butterfly
 	class D3D12Device;
 	class D3D12CommandList;
 
-	enum class LoadOP
-	{
-		Load,
-		Clear,
-	};
-
 	struct RenderViewport
 	{
 		static RenderViewport FromTexture(const Texture& texture);
 
 		uint32_t Width = 1;
 		uint32_t Height = 1;
-	};
-
-	struct RasterPassStartInfo
-	{
-		Texture* RenderTarget = nullptr;
-		LoadOP RenderTargetLoadOp = LoadOP::Load;
-		glm::vec4 ClearColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f);
-		Texture* DepthStencil = nullptr;
-		LoadOP DepthStencilLoadOp = LoadOP::Load;
-		float DepthValue = 1.0f;
 	};
 
 	class D3D12CommandList : public CommandList
@@ -43,7 +27,8 @@ namespace Butterfly
 		{
 			None,
 			Raster,
-			Compute
+			Compute,
+			Copy
 		};
 
 		~D3D12CommandList();
@@ -53,10 +38,12 @@ namespace Butterfly
 		virtual void BeginGPUMarker(const std::string& str) override;
 		virtual void EndGPUMarker() override;
 		
-		void StartRenderPass(const RasterPassStartInfo& info, const std::string& name);
+		void StartRasterPass(const std::string& name);
 		void StartComputePass(const std::string& name);
-		void EndRenderPass();
+		void StartCopyPass(const std::string& name);
+		void EndRasterPass();
 		void EndComputePass();
+		void EndCopyPass();
 		
 		void SetColorTarget(Texture& color, uint32_t slice = 0, uint32_t mip = 0);
 		void SetDepthStencilTarget(Texture& depthStencil, uint32_t slice = 0);
@@ -80,7 +67,7 @@ namespace Butterfly
 		
 		void Dispatch(uint32_t threadGroupCountX, uint32_t threadGroupCountY, uint32_t threadGroupCountZ);
 		
-		PassType GetCurrentPassType() const { return m_currentPassType; }
+		PassType GetCurrentPassType() const { return m_currentActivePassType; }
 		
 		bool IsClosed() const { return m_cmdListClosed; }
 		bool IsRootSignatureBound() const { return m_bindlessBound; }
@@ -91,6 +78,8 @@ namespace Butterfly
 		
 	private:
 		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
+		void BindBindless();
+		void ResetRenderState();
 		friend class D3D12Device;
 		
 		D3D12Device& m_device;
@@ -108,8 +97,7 @@ namespace Butterfly
 
 		bool m_bindlessBound = false;
 		bool m_psoBound = false;
-		PassType m_currentPassType = PassType::None;
-		bool m_passRecording = false;
+		PassType m_currentActivePassType = PassType::None;
 		std::string m_passName;
 	};
 }

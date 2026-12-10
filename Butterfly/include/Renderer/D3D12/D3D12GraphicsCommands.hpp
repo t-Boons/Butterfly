@@ -34,6 +34,11 @@ namespace Butterfly
 		static void GeneratePrefilter(D3D12CommandList& list, Texture& cubemapAtmosphere, Texture& prefilter);
 
 		static void EquirectangularToCubemap(D3D12CommandList& list, Texture& equirectangular, Texture& cubemap);
+	};
+
+	class GraphicsHelpers
+	{
+	public:
 		static void SetFullscreenViewportAndRect(D3D12CommandList& list, uint32_t width, uint32_t height);
 		static void SetBindlessDescriptorHeapsAndRootSignature(D3D12CommandList& list);
 	};

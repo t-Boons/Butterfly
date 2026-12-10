@@ -10,14 +10,10 @@ namespace Butterfly
     {
         builder.AddPass("DebugRenderer", [&viewData, &sceneData](D3D12CommandList &list)
             {
-				BF_PROFILE_EVENT_DYNAMIC("Debug lines pass");
+				list.StartRasterPass("DebugRenderer Pass");
 
-				RasterPassStartInfo info;
-				info.RenderTarget = viewData.ColorTarget.get();
-				info.DepthStencil = viewData.DepthTarget.get();
-				info.DepthStencilLoadOp = LoadOP::Load;
-				info.RenderTargetLoadOp = LoadOP::Load;
-				list.StartRenderPass(info, "DebugRenderer");
+				list.SetColorTarget(*viewData.ColorTarget);
+				list.SetDepthStencilTarget(*viewData.DepthTarget);
 
 				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
@@ -38,7 +34,7 @@ namespace Butterfly
 
 				list.DrawInstanced(sceneData.GetDebugLineBuffer().GetNumWritten(), 1, 0, 0);
 
-				list.EndRenderPass();
+				list.EndRasterPass();
             });
     }
 }

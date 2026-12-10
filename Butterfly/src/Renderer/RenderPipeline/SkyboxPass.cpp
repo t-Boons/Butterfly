@@ -120,6 +120,7 @@ namespace Butterfly
 
 			builder.AddPass("GenerateEnvMaps", [&sceneData](D3D12CommandList& list)
 			{
+
 				for (uint32_t i = 0; i < 6; ++i)
 				{
 					GraphicsCommands::GenerateMips(list, *sceneData.SkyEnviroment.Color, i);
@@ -138,17 +139,12 @@ namespace Butterfly
 			return;
 		}
 
-		builder.AddPass("Skybox",
-			[&viewData, &sceneData](D3D12CommandList& list)
+		builder.AddPass("Skybox", [&viewData, &sceneData](D3D12CommandList& list)
 			{
-				BF_PROFILE_EVENT_DYNAMIC("Skybox pass");
+				list.StartRasterPass("Skybox Pass");
 
-				RasterPassStartInfo info;
-				info.RenderTarget = viewData.ColorTarget.get();
-				info.DepthStencil = viewData.DepthTarget.get();
-				info.RenderTargetLoadOp = LoadOP::Load;
-				info.DepthStencilLoadOp = LoadOP::Load;
-				list.StartRenderPass(info, "Skybox Pass");
+				list.SetColorTarget(*viewData.ColorTarget);
+				list.SetDepthStencilTarget(*viewData.DepthTarget);
 
 				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
@@ -169,7 +165,7 @@ namespace Butterfly
 
 				list.DrawInstanced(6, 1, 0, 0);
 
-				list.EndRenderPass();
+				list.EndRasterPass();
 			});
 	}
 }

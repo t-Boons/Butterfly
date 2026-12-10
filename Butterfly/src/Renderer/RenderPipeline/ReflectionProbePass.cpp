@@ -18,22 +18,22 @@ namespace Butterfly
             {
                 auto& reflectionProbeMap = sceneData.ReflectionProbeMapCache.front();
 
-                RasterPassStartInfo info;
-				list.StartRenderPass(info, "Reflection Probe Pass");
-                
-                list.ClearDepthStencilTarget(*reflectionProbeMap.Depth, 1.0f, 0u, 0, 6);
-
                 if (sceneData.SkyEnviroment.Color)
                 {
                     for (uint32_t face = 0; face < 6; ++face)
                         GraphicsCommands::Blit(list, *sceneData.SkyEnviroment.Color, *reflectionProbeMap.Color, face, face);
                 }
-                else
+
+				list.StartRasterPass("Reflection Probe Pass");
+                
+                list.ClearDepthStencilTarget(*reflectionProbeMap.Depth, 1.0f, 0u, 0, 6);
+
+                if(!sceneData.SkyEnviroment.Color)
                 {
                     list.ClearColorTarget(*reflectionProbeMap.Color, sceneData.SkyEnviroment.SkyColor, 0, 6);
                 }
 
-                GraphicsCommands::SetFullscreenViewportAndRect(list, reflectionProbeMap.Color->GetWidth(), reflectionProbeMap.Color->GetHeight());
+                GraphicsHelpers::SetFullscreenViewportAndRect(list, reflectionProbeMap.Color->GetWidth(), reflectionProbeMap.Color->GetHeight());
 
 				GraphicsPSOInfo psoInfo;
 				psoInfo.DepthStencil.EnableDepth = true;
@@ -98,7 +98,7 @@ namespace Butterfly
                     }
                 }
 
-                list.EndRenderPass();
+                list.EndRasterPass();
             });
     }
 }

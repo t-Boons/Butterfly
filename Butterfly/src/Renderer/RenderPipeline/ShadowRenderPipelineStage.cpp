@@ -20,11 +20,10 @@ namespace Butterfly
 					return;
 				}
 
-				RasterPassStartInfo info;
-				info.DepthStencil = firstValidShadow->ShadowMapTexture.get();
-				info.DepthStencilLoadOp = LoadOP::Clear;
-				info.DepthValue = 1.0f;
-				list.StartRenderPass(info, "ShadowMap Pass");
+				list.StartRasterPass("ShadowMap Pass");
+				
+				list.SetDepthStencilTarget(*firstValidShadow->ShadowMapTexture);
+				list.ClearDepthStencilTarget(*firstValidShadow->ShadowMapTexture, 1.0f, 0);
 
 				list.SetViewport(RenderViewport::FromTexture(*firstValidShadow->ShadowMapTexture));
 
@@ -86,7 +85,7 @@ namespace Butterfly
 					}
 				}
 
-				list.EndRenderPass();
+				list.EndRasterPass();
 			});
 	}
 }
