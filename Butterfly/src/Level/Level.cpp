@@ -206,8 +206,6 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		m_queuedLevel = std::move(level);
-
-
 	}
 
 	void LevelManager::Tick()
