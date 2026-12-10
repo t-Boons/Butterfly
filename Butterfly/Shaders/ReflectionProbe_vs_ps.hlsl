@@ -3,8 +3,8 @@
 #include "Shadow.hlsli"
 #include "Normal.hlsli"
 #include "Surface.hlsli"
-#include "FrameData.hlsli"
-#include "Camera.hlsli"
+#include "SceneData.hlsli"
+#include "ViewData.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
 #include "Ibl.hlsli"
@@ -12,7 +12,8 @@
 
 struct ReflectionProbeBindings
 {
-    int frameDataIndex;
+    uint sceneDataIndex;
+    uint viewDataIndex;
     int reflectionProbeIndex;
     int reflectionProbeProjectionFaceIndex;
 
@@ -78,10 +79,10 @@ struct V2P
 
 V2P VSMain(uint vertexID : SV_VertexID)
 {
-    FrameData frameData = GetFrameData(resources.frameDataIndex);
-    ReflectionProbe reflectionProbe = frameData.GetReflectionProbe(resources.reflectionProbeIndex);
-    ModelData model = frameData.GetModelData(resources.modelIndex);
-    Mesh mesh = frameData.GetMesh(resources.meshIndex);
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ReflectionProbe reflectionProbe = sceneData.GetReflectionProbe(resources.reflectionProbeIndex);
+    ModelData model = sceneData.GetModelData(resources.modelIndex);
+    Mesh mesh = sceneData.GetMesh(resources.meshIndex);
 
     float4x4 viewProjection = reflectionProbe.ViewProjection[resources.reflectionProbeProjectionFaceIndex];
 
@@ -103,12 +104,13 @@ V2P VSMain(uint vertexID : SV_VertexID)
 
 float4 PSMain(V2P pixelInput) : SV_TARGET0
 {
-    ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[resources.frameDataIndex];
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ViewData viewData = GetViewData(resources.viewDataIndex);
 
-    MaterialData material = frameData.GetMaterial(resources.materialIndex);
-    ReflectionProbe reflectionProbe = frameData.GetReflectionProbe(resources.reflectionProbeIndex);
+    MaterialData material = sceneData.GetMaterial(resources.materialIndex);
+    ReflectionProbe reflectionProbe = sceneData.GetReflectionProbe(resources.reflectionProbeIndex);
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, reflectionProbe.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, viewData.GetCameraDepth(pixelInput.fragPos), pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, reflectionProbe.Position);
 
     float3 lighting;
     if(resources.irradianceTextureIndex >= 0)
@@ -130,11 +132,11 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     SamplerComparisonState pcssShadowSmp = resources.GetPCSSShadowSmp();
     SamplerState blockerSmp = resources.GetBlockerSmp();
 
-    for (int i = 0; i < frameData.GetNumLights(); i++)
+    for (int i = 0; i < sceneData.GetNumLights(); i++)
     {
-        Light light = frameData.GetLight(i);
+        Light light = sceneData.GetLight(i);
 
-        ShadowMap shadowMap = frameData.GetShadowMap(i);
+        ShadowMap shadowMap = viewData.GetShadowMap(i);
 
         if (light.Type == 0) // Directional light
         {

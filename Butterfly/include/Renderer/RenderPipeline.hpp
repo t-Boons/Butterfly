@@ -4,7 +4,6 @@
 namespace Butterfly
 {
 	class GraphBuilder;
-	class UniformBufferView;
 	struct SceneData;
 	struct ViewData;
 
@@ -35,7 +34,7 @@ namespace Butterfly
 	class ReflectionProbePass
 	{
 	public:
-		static void AddPass(GraphBuilder &builder, SceneData& sceneData, const UniformBufferView& frameData);
+		static void AddPass(GraphBuilder &builder, SceneData& sceneData, const ViewData& viewData, uint32_t probeIndex, uint32_t face);
 	};
 
 	class DebugLinesPass

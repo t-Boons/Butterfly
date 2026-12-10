@@ -1,11 +1,13 @@
 #pragma once
 #include "Core/Common.hpp"
 
+#include <cstddef>
+
 namespace Butterfly
 {
     namespace GPUStructs
 	{
-		struct FrameData
+		struct SceneData
 		{
 			int MeshBuffer;
 			int NumMeshes;
@@ -16,17 +18,32 @@ namespace Butterfly
 			int LightBuffer;
 			int NumLights;
 
-			int ShadowMapBuffer;
-			int NumShadowMaps;
-
 			int MaterialBuffer;
 			int NumMaterials;
 
 			int ReflectionProbeBuffer;
 			int NumReflectionProbes;
-			
-			int CameraConstantData;
 		};
+
+		struct alignas(16) CameraData
+		{
+			glm::mat4 ViewProjection;
+			glm::mat4 InverseProjection;
+			glm::mat4 InverseView;
+			glm::vec3 CameraPosition;
+			float Near;
+			float Far;
+		};
+
+		struct ViewData
+		{
+			int ShadowMapBuffer;
+			int NumShadowMaps;
+
+			CameraData Camera;
+		};
+		// HLSL starts the nested struct on a new constant-buffer register.
+		static_assert(offsetof(ViewData, Camera) == 16);
 
 		struct Mesh
 		{
@@ -47,16 +64,6 @@ namespace Butterfly
 			glm::vec4 SDFResolution;
 
 			int SDFTextureIndex;
-		};
-
-		struct CameraData
-		{
-			glm::mat4 ViewProjection;
-			glm::mat4 InverseProjection;
-			glm::mat4 InverseView;
-			glm::vec3 CameraPosition;
-			float Near;
-			float Far;
 		};
 
 		struct Light

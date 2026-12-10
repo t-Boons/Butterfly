@@ -80,6 +80,8 @@ namespace Butterfly
 
 		struct Frame
 		{
+            ScopePtr<TypedConstantBuffer<GPUStructs::SceneData>> SceneDataBuffer;
+
 			ScopePtr<MaterialLibrary> Materials;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Light>> LightDataBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Model>> ModelDataBuffer;
@@ -91,6 +93,7 @@ namespace Butterfly
 		PerFrame<Frame> Frames;
 		uint32_t FrameIndex = 0;
 
+		const TypedConstantBuffer<GPUStructs::SceneData>& GetSceneDataBuffer() const { return *Frames.Get(FrameIndex).SceneDataBuffer; }
 		const MaterialLibrary& GetMaterialLibrary() const { return *Frames.Get(FrameIndex).Materials; }
 		const TypedStructuredBuffer<GPUStructs::Light>& GetLightDataBuffer() const { return *Frames.Get(FrameIndex).LightDataBuffer; }
 		const TypedStructuredBuffer<GPUStructs::Model>& GetModelDataBuffer() const { return *Frames.Get(FrameIndex).ModelDataBuffer; }

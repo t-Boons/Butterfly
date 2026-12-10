@@ -1,15 +1,13 @@
 #include "Common.hlsli"
-#include "Shadow.hlsli"
-#include "Camera.hlsli"
-#include "Model.hlsli"
+#include "SceneData.hlsli"
+#include "ViewData.hlsli"
 
 struct BufferIndices
 {
     int positionBuffer;
-    int cameraDataIndex;
-    int shadowMapBufferIndex;
+    uint sceneDataIndex;
+    uint viewDataIndex;
     int shadowMapIndex;
-    int modelDataBufferIndex;
     int entityIndex;
     int cascadeIndex;
 };
@@ -23,12 +21,13 @@ struct V2P
 
 V2P VSMain(uint vertexID : SV_VertexID)
 {
-    ConstantBuffer<CameraData> cameraData = ResourceDescriptorHeap[resources.cameraDataIndex];
-    StructuredBuffer<ShadowMap> shadowMaps = ResourceDescriptorHeap[resources.shadowMapBufferIndex];
-    StructuredBuffer<ModelData> modelMatrices = ResourceDescriptorHeap[resources.modelDataBufferIndex];
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ViewData viewData = GetViewData(resources.viewDataIndex);
+    ShadowMap shadowMap = viewData.GetShadowMap(resources.shadowMapIndex);
+    ModelData model = sceneData.GetModelData(resources.entityIndex);
     StructuredBuffer<float3> position = ResourceDescriptorHeap[resources.positionBuffer];
     
-    float4x4 MVP = mul(shadowMaps[resources.shadowMapIndex].LightViewProjections[resources.cascadeIndex], modelMatrices[resources.entityIndex].ModelMatrix);
+    float4x4 MVP = mul(shadowMap.LightViewProjections[resources.cascadeIndex], model.ModelMatrix);
     
     V2P output;
     output.position = mul(MVP, float4(position[vertexID], 1.0f));

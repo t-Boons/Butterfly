@@ -30,12 +30,10 @@ namespace Butterfly
 
         struct Frame
         {
-            ScopePtr<TypedConstantBuffer<GPUStructs::FrameData>> FrameDataBuffer;
-            ScopePtr<TypedConstantBuffer<GPUStructs::CameraData>> CameraDataBuffer;
+            ScopePtr<TypedConstantBuffer<GPUStructs::ViewData>> ViewDataBuffer;
         };
 
-        const TypedConstantBuffer<GPUStructs::FrameData>& GetFrameDataBuffer() const { return *Frames.Get(FrameIndex).FrameDataBuffer; }
-        const TypedConstantBuffer<GPUStructs::CameraData>& GetCameraDataBuffer() const { return *Frames.Get(FrameIndex).CameraDataBuffer; }
+        const TypedConstantBuffer<GPUStructs::ViewData>& GetViewDataBuffer() const { return *Frames.Get(FrameIndex).ViewDataBuffer; }
 
         PerFrame<Frame> Frames;
         CameraData CurrentCameraData;

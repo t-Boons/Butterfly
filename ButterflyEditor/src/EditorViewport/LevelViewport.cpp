@@ -54,11 +54,13 @@ namespace Butterfly
 				{
 					list.StartRasterPass("RenderObjectPickerPass");
 
-					list.SetColorTarget(*data.RenderTarget);
-					list.SetDepthStencilTarget(*data.DepthStencil);
+					list.SetRenderTargets({ .ColorTargets = { data.RenderTarget }, .DepthStencilTarget = data.DepthStencil });
 
-					list.ClearColorTarget(*data.RenderTarget, { 0.0f, 0.0f, 0.0f, 1.0f });
-					list.ClearDepthStencilTarget(*data.DepthStencil, 1.0f, 0u);
+					list.ClearRenderTargets({
+						.ColorTarget = data.RenderTarget,
+						.DepthStencilTarget = data.DepthStencil,
+						.ClearColor = { 0.0f, 0.0f, 0.0f, 1.0f }
+					});
 
 					list.SetViewport(RenderViewport::FromTexture(*data.RenderTarget));
 
@@ -73,8 +75,8 @@ namespace Butterfly
 						MeshAsset* mesh = renderObject.MeshAsset;
 						ShaderVariableBuilder(list)
 							.Add(mesh->GPUPositions->GetSRV())
-							.Add(viewData.GetCameraDataBuffer().GetCBV())
-							.Add(sceneData.GetModelDataBuffer().GetSRV())
+							.Add(viewData.GetViewDataBuffer().GetCBV())
+							.Add(sceneData.GetSceneDataBuffer().GetCBV())
 							.Add(renderObject.ModelDataArrayIndex)
 							.Add(static_cast<int>(renderObject.Entity)) // uint32_t Entity ID in registry.
 							.Submit();

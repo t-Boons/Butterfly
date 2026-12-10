@@ -1,6 +1,7 @@
 #pragma once
 #include "D3D12Common.hpp"
 #include "Renderer/CommandList.hpp"
+#include "Renderer/D3D12/D3D12PipelineInfo.hpp"
 
 namespace Butterfly
 {
@@ -18,6 +19,26 @@ namespace Butterfly
 
 		uint32_t Width = 1;
 		uint32_t Height = 1;
+	};
+
+	struct RenderTargetSetInfo
+	{
+		std::array<Texture*, D3D12_SIMULTANEOUS_RENDER_TARGET_COUNT> ColorTargets{};
+		Texture* DepthStencilTarget = nullptr;
+		uint32_t ColorSlice = 0;
+		uint32_t ColorMip = 0;
+		uint32_t DepthStencilSlice = 0;
+	};
+
+	struct RenderTargetClearInfo
+	{
+		Texture* ColorTarget = nullptr;
+		Texture* DepthStencilTarget = nullptr;
+		glm::vec4 ClearColor{0.0f};
+		float DepthValue = 1.0f;
+		uint8_t StencilValue = 0u;
+		uint32_t Slice = 0;
+		uint32_t SliceCount = 1;
 	};
 
 	class D3D12CommandList : public CommandList
@@ -45,11 +66,8 @@ namespace Butterfly
 		void EndComputePass();
 		void EndCopyPass();
 		
-		void SetColorTarget(Texture& color, uint32_t slice = 0, uint32_t mip = 0);
-		void SetDepthStencilTarget(Texture& depthStencil, uint32_t slice = 0);
-		
-		void ClearColorTarget(Texture& color, const glm::vec4& clearColor, uint32_t slice = 0, uint32_t sliceCount = 1);
-		void ClearDepthStencilTarget(Texture& depthStencil, float depthValue = 1.0f, uint8_t stencilValue = 0, uint32_t slice = 0, uint32_t sliceCount = 1);
+		void SetRenderTargets(const RenderTargetSetInfo& info);
+		void ClearRenderTargets(const RenderTargetClearInfo& info);
 		
 		void SetGraphicsPSO(const GraphicsPSOInfo& pso);
 		void SetComputePSO(const ComputePSOInfo& pso);
@@ -80,6 +98,8 @@ namespace Butterfly
 		D3D12CommandList(D3D12Device& device, D3D12_COMMAND_LIST_TYPE type = D3D12_COMMAND_LIST_TYPE_DIRECT);
 		void BindBindless();
 		void ResetRenderState();
+		void BindGraphicsPSO();
+		void BindComputePSO();
 		friend class D3D12Device;
 		
 		D3D12Device& m_device;
@@ -90,13 +110,21 @@ namespace Butterfly
 		ID3D12CommandAllocator* m_allocator;
 		D3D12_COMMAND_LIST_TYPE m_dxType;
 
-		std::vector<Texture*> m_colorTexture;
-		std::vector<D3D12_CPU_DESCRIPTOR_HANDLE> m_colorTextureView;
-		Texture* m_depthStencilTexture = nullptr;
-		D3D12_CPU_DESCRIPTOR_HANDLE m_depthStencilView = {};
+		D3D12_RT_FORMAT_ARRAY m_colorTargetFormats{};
+		DXGI_FORMAT m_depthStencilFormat = DXGI_FORMAT_UNKNOWN;
 
 		bool m_bindlessBound = false;
-		bool m_psoBound = false;
+
+		enum class PSOBindState
+		{
+			Unset, Set, Bound
+		};
+
+		PSOBindState m_graphicsPSOBound = PSOBindState::Unset;
+		GraphicsPSOInfo m_currentPSO;
+		PSOBindState m_computePSOBound = PSOBindState::Unset;
+		ComputePSOInfo m_currentComputePSO;
+
 		PassType m_currentActivePassType = PassType::None;
 		std::string m_passName;
 	};

@@ -143,6 +143,7 @@ namespace Butterfly
         desc.NumElements = 16;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
+            Frames.Get(i).SceneDataBuffer = MakeScope<TypedConstantBuffer<GPUStructs::SceneData>>();
             Frames.Get(i).LightDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Light>>(desc);
             Frames.Get(i).ReflectionProbeBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::ReflectionProbe>>(desc);
         }

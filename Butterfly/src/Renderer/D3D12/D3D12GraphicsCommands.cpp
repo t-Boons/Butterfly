@@ -92,7 +92,7 @@ namespace Butterfly
 		psoInfo.DepthStencil.EnableDepth = false;
 		psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_NONE;
 
-		list.SetColorTarget(dst, dstSlice, 0);
+		list.SetRenderTargets({ .ColorTargets = { &dst }, .ColorSlice = dstSlice });
 
 		list.SetGraphicsPSO(psoInfo);
 

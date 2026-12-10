@@ -12,27 +12,25 @@
 
 namespace Butterfly
 {	
-	inline void ClearColorTarget(GraphBuilder& builder, Texture& renderTarget, Texture& depthTarget, const glm::vec4& clearColor)
+	inline void ClearViewportTargets(GraphBuilder& builder, Texture& renderTarget, Texture& depthTarget, const glm::vec4& clearColor)
 	{
 		builder.AddPass("ClearRenderTargetPass", [clearColor, &renderTarget, &depthTarget](D3D12CommandList& commandList)
 		{
 			commandList.StartRasterPass("Clear Render Target: " + renderTarget.GetDebugName());
-			commandList.ClearColorTarget(renderTarget, clearColor);
-			commandList.ClearDepthStencilTarget(depthTarget, 1.0f, 0);
+			commandList.ClearRenderTargets({ .ColorTarget = &renderTarget, .DepthStencilTarget = &depthTarget, .ClearColor = clearColor });
 			commandList.EndRasterPass();
 		});
 	}
 
-	inline void RenderViewport(GraphBuilder& builder, const SceneData& sceneData, ViewData& viewData,
-		const RenderSettings& renderSettings)
+	inline void RenderViewport(GraphBuilder& builder, const SceneData& sceneData, ViewData& viewData, const RenderSettings& renderSettings)
 	{
 		if(!renderSettings.ShouldBeRendered)
 		{
-			ClearColorTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
+			ClearViewportTargets(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
 			return;
 		}
 
-		ClearColorTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
+		ClearViewportTargets(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
 		SkyboxPass::AddPass(builder, sceneData, viewData);
 		ForwardRenderPass::AddPass(builder, sceneData, viewData);
 		if (renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
@@ -167,11 +165,30 @@ namespace Butterfly
 			sceneData.Frames.Get(frameIndex).DebugLineBuffer->Data.push_back(debugLineData);
 		}
 
+
+		auto &SceneDataBuffer = sceneData.Frames.Get(frameIndex).SceneDataBuffer;
+
+		SceneDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->GetSRV().GetViewIndex();
+		SceneDataBuffer->Data.NumMeshes = static_cast<int>(sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.size());
+
+		SceneDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->GetSRV().GetViewIndex();
+		SceneDataBuffer->Data.NumModels = static_cast<int>(sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.size());
+
+		SceneDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->GetSRV().GetViewIndex();
+		SceneDataBuffer->Data.NumLights = static_cast<int>(sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.size());
+
+		SceneDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().GetSRV().GetViewIndex();
+		SceneDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials->GetNumMaterials());
+
+		SceneDataBuffer->Data.ReflectionProbeBuffer = sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->GetSRV().GetViewIndex();
+		SceneDataBuffer->Data.NumReflectionProbes = static_cast<int>(sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.size());
+
 		sceneData.Frames.Get(frameIndex).LightDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Write();
 		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Write();
+		sceneData.Frames.Get(frameIndex).SceneDataBuffer->Write();
 	}
 
 	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex, GraphBuilder& builder)
@@ -225,13 +242,13 @@ namespace Butterfly
 
 		CameraData cameraData = client->GetCamera();
 
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.ViewProjection = cameraData.ViewProjection;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.InverseProjection = cameraData.InverseProjection;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.InverseView = cameraData.InverseView;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.CameraPosition = cameraData.CameraPosition;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.Near = cameraData.Near;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Data.Far = cameraData.Far;
-		data.Frames.Get(frameIndex).CameraDataBuffer->Write();
+		auto& viewDataBuffer = data.Frames.Get(frameIndex).ViewDataBuffer->Data;
+		viewDataBuffer.Camera.ViewProjection = cameraData.ViewProjection;
+		viewDataBuffer.Camera.InverseProjection = cameraData.InverseProjection;
+		viewDataBuffer.Camera.InverseView = cameraData.InverseView;
+		viewDataBuffer.Camera.CameraPosition = cameraData.CameraPosition;
+		viewDataBuffer.Camera.Near = cameraData.Near;
+		viewDataBuffer.Camera.Far = cameraData.Far;
 
 		data.ShadowMaps.Update(cameraData, sceneData);
 
@@ -284,30 +301,10 @@ namespace Butterfly
 			}
 		}
 
-		auto &FrameDataBuffer = data.Frames.Get(frameIndex).FrameDataBuffer;
-
-		FrameDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumMeshes = static_cast<int>(sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.size());
-
-		FrameDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumModels = static_cast<int>(sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.size());
-
-		FrameDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumLights = static_cast<int>(sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.size());
-
-		FrameDataBuffer->Data.ShadowMapBuffer = data.ShadowMaps.GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumShadowMaps = static_cast<int>(data.ShadowMaps.GetNumShadowMaps());
-
-		FrameDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials->GetNumMaterials());
-		
-		FrameDataBuffer->Data.ReflectionProbeBuffer = sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->GetSRV().GetViewIndex();
-		FrameDataBuffer->Data.NumReflectionProbes = static_cast<int>(sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.size());
-
-		FrameDataBuffer->Data.CameraConstantData = data.Frames.Get(frameIndex).CameraDataBuffer->GetCBV().GetViewIndex();
-
-		FrameDataBuffer->Write();
-	};
+		viewDataBuffer.NumShadowMaps = data.ShadowMaps.GetNumShadowMaps();
+		viewDataBuffer.ShadowMapBuffer = data.ShadowMaps.GetSRV().GetViewIndex();
+		data.Frames.Get(frameIndex).ViewDataBuffer->Write();
+	}
 
 	ForwardRenderer::ForwardRenderer()
 	{
@@ -421,8 +418,14 @@ namespace Butterfly
 				}
 			}
 
-			ReflectionProbePass::AddPass(builder, *data, view->second->GetFrameDataBuffer().GetCBV());
-			
+			for (uint32_t probe = 0; probe < data->ReflectionProbes.size(); ++probe)
+			{
+				for (uint32_t face = 0; face < CUBEMAP_SLICES; ++face)
+				{
+					ReflectionProbePass::AddPass(builder, *data, *view->second, probe, face);
+				}
+			}
+
 			builder.EndGPUMarker();
 		}
 

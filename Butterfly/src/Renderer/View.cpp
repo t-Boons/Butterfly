@@ -7,8 +7,7 @@ namespace Butterfly
     {
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
-            Frames.Get(i).CameraDataBuffer = MakeScope<TypedConstantBuffer<GPUStructs::CameraData>>();
-            Frames.Get(i).FrameDataBuffer = MakeScope<TypedConstantBuffer<GPUStructs::FrameData>>();
+            Frames.Get(i).ViewDataBuffer = MakeScope<TypedConstantBuffer<GPUStructs::ViewData>>();
         }
     }
 

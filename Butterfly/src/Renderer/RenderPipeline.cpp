@@ -143,8 +143,7 @@ namespace Butterfly
 			{
 				list.StartRasterPass("Skybox Pass");
 
-				list.SetColorTarget(*viewData.ColorTarget);
-				list.SetDepthStencilTarget(*viewData.DepthTarget);
+				list.SetRenderTargets({ .ColorTargets = { viewData.ColorTarget.get() }, .DepthStencilTarget = viewData.DepthTarget.get() });
 
 				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
@@ -158,7 +157,7 @@ namespace Butterfly
 				list.SetGraphicsPSO(pso);
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer().GetCBV())
+					.Add(viewData.GetViewDataBuffer().GetCBV())
 					.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearWrap().MinMaxMip(0.0f, 0.0f)))
 					.Add(sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()))
 					.Submit();
@@ -182,8 +181,8 @@ namespace Butterfly
 
 				list.StartRasterPass("ShadowMap Pass");
 
-				list.SetDepthStencilTarget(*firstValidShadow->ShadowMapTexture);
-				list.ClearDepthStencilTarget(*firstValidShadow->ShadowMapTexture, 1.0f, 0);
+				list.SetRenderTargets({ .DepthStencilTarget = firstValidShadow->ShadowMapTexture.get() });
+				list.ClearRenderTargets({ .DepthStencilTarget = firstValidShadow->ShadowMapTexture.get() });
 
 				list.SetViewport(RenderViewport::FromTexture(*firstValidShadow->ShadowMapTexture));
 
@@ -206,8 +205,8 @@ namespace Butterfly
 
 					for (uint32_t slice = 0; slice < shadowMap.NumSlices; slice++)
 					{
-						list.SetDepthStencilTarget(*shadowMap.ShadowMapTexture, slice);
-						list.ClearDepthStencilTarget(*shadowMap.ShadowMapTexture, 1.0f, 0, slice);
+						list.SetRenderTargets({ .DepthStencilTarget = shadowMap.ShadowMapTexture.get(), .DepthStencilSlice = slice });
+						list.ClearRenderTargets({ .DepthStencilTarget = shadowMap.ShadowMapTexture.get(), .Slice = slice });
 
 
 						for (const auto& renderObject : viewData.ShadowRenderObjects[shadowMapIndex][slice])
@@ -218,10 +217,9 @@ namespace Butterfly
 
 							ShaderVariableBuilder(list)
 								.Add(mesh->GPUPositions->GetSRV())
-								.Add(viewData.GetCameraDataBuffer().GetCBV())
-								.Add(viewData.ShadowMaps.GetSRV())
+								.Add(sceneData.GetSceneDataBuffer().GetCBV())
+								.Add(viewData.GetViewDataBuffer().GetCBV())
 								.Add(shadowMapIndex)
-								.Add(sceneData.GetModelDataBuffer().GetSRV())
 								.Add(renderObject.ModelDataArrayIndex)
 								.Add(slice)
 								.Submit();
@@ -252,8 +250,7 @@ namespace Butterfly
 			{
 				list.StartRasterPass("Forward Model Pass");
 
-				list.SetColorTarget(*viewData.ColorTarget);
-				list.SetDepthStencilTarget(*viewData.DepthTarget);
+				list.SetRenderTargets({ .ColorTargets = { viewData.ColorTarget.get() }, .DepthStencilTarget = viewData.DepthTarget.get() });
 
 				GraphicsHelpers::SetFullscreenViewportAndRect(list, viewData.ColorTarget->GetWidth(), viewData.ColorTarget->GetHeight());
 
@@ -273,7 +270,8 @@ namespace Butterfly
 					list.SetIndexBuffer(*mesh->GPUIndices);
 
 					ShaderVariableBuilder(list)
-					.Add(viewData.GetFrameDataBuffer().GetCBV())
+					.Add(sceneData.GetSceneDataBuffer().GetCBV())
+					.Add(viewData.GetViewDataBuffer().GetCBV())
 
 					.Add(renderObject.ModelDataArrayIndex)
 					.Add(renderObject.ModelDataArrayIndex)
@@ -296,31 +294,30 @@ namespace Butterfly
 			});
 	}
 
-	void ReflectionProbePass::AddPass(GraphBuilder &builder, SceneData& sceneData, const UniformBufferView& frameData)
+	void ReflectionProbePass::AddPass(GraphBuilder &builder, SceneData& sceneData, const ViewData& viewData, uint32_t probeIndex, uint32_t face)
 	{
-		if (sceneData.ReflectionProbeMapCache.empty())
+		const UUID& probeID = sceneData.ReflectionProbes[probeIndex].ReflectionProbeEntityID;
+		const auto probeMap = sceneData.ReflectionProbeMapCache.find(probeID);
+		if (probeMap == sceneData.ReflectionProbeMapCache.end())
 		{
 			return;
 		}
 
-		builder.AddPass("ReflectionProbePass", [&sceneData, &frameData](D3D12CommandList &list)
+		builder.AddPass("ReflectionProbePass", [&sceneData, &viewData, &reflectionProbeMap = probeMap->second, probeIndex, face](D3D12CommandList &list)
 			{
-				auto& reflectionProbeMap = sceneData.ReflectionProbeMapCache.begin()->second;
-
 				if (sceneData.SkyEnviroment.Color)
 				{
-					for (uint32_t face = 0; face < 6; ++face)
-						GraphicsCommands::Blit(list, *sceneData.SkyEnviroment.Color, *reflectionProbeMap.Color, face, face);
+					GraphicsCommands::Blit(list, *sceneData.SkyEnviroment.Color, *reflectionProbeMap.Color, face, face);
 				}
 
 				list.StartRasterPass("Reflection Probe Pass");
 
-				list.ClearDepthStencilTarget(*reflectionProbeMap.Depth, 1.0f, 0u, 0, 6);
-
-				if(!sceneData.SkyEnviroment.Color)
-				{
-					list.ClearColorTarget(*reflectionProbeMap.Color, sceneData.SkyEnviroment.SkyColor, 0, 6);
-				}
+				list.ClearRenderTargets({
+					.ColorTarget = sceneData.SkyEnviroment.Color ? nullptr : reflectionProbeMap.Color.get(),
+					.DepthStencilTarget = reflectionProbeMap.Depth.get(),
+					.ClearColor = sceneData.SkyEnviroment.SkyColor,
+					.Slice = face
+				});
 
 				GraphicsHelpers::SetFullscreenViewportAndRect(list, reflectionProbeMap.Color->GetWidth(), reflectionProbeMap.Color->GetHeight());
 
@@ -330,6 +327,8 @@ namespace Butterfly
 				auto* shader = D3D12Device::GetOrCreateCombinedShader("ReflectionProbe_vs_ps.hlsl", { {"OUTPUT_LIT"}, {"USE_SKYBOX"} });
 				psoInfo.VertexShader = shader->GetVertexShader();
 				psoInfo.PixelShader = shader->GetPixelShader();
+
+				list.SetGraphicsPSO(psoInfo);
 
 				SamplerDesc pcssSamplerDesc;
 				pcssSamplerDesc.Desc.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
@@ -346,52 +345,53 @@ namespace Butterfly
 				pcssSamplerDesc.Desc.MinLOD = 0.0f;
 				pcssSamplerDesc.Desc.MaxLOD = 0.0f;
 
-				for (uint32_t face = 0; face < 6; face++)
+				list.SetRenderTargets({.ColorTargets = {reflectionProbeMap.Color.get()},
+									   .DepthStencilTarget = reflectionProbeMap.Depth.get(),
+									   .ColorSlice = face,
+									   .DepthStencilSlice = face});
+
+				for (uint32_t i = 0; i < sceneData.Objects.size(); i++)
 				{
-					list.SetColorTarget(*reflectionProbeMap.Color, face);
-					list.SetDepthStencilTarget(*reflectionProbeMap.Depth, face);
-				    list.SetGraphicsPSO(psoInfo);
+					const uint32_t objectIndex = i;
+					MeshProxy &meshObject = sceneData.Objects[i];
+					MeshAsset *mesh = meshObject.Mesh;
 
-					for (uint32_t i = 0; i < sceneData.Objects.size(); i++)
+					list.SetIndexBuffer(*mesh->GPUIndices);
+
+					for (const MeshAsset::SubMesh &subMesh : mesh->GetSubMeshes())
 					{
-						const uint32_t objectIndex = i;
-						MeshProxy &meshObject = sceneData.Objects[i];
-						MeshAsset *mesh = meshObject.Mesh;
+						ShaderVariableBuilder(list)
+							.Add(sceneData.GetSceneDataBuffer().GetCBV())
+							.Add(viewData.GetViewDataBuffer().GetCBV())
 
-						list.SetIndexBuffer(*mesh->GPUIndices);
+							.Add(probeIndex)
+							.Add(face)
 
-						for (const MeshAsset::SubMesh &subMesh : mesh->GetSubMeshes())
-						{
-							ShaderVariableBuilder(list)
-								.Add(frameData)
+							.Add(objectIndex)
+							.Add(objectIndex)
+							.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(subMesh.Material.GetID()))
 
-								.Add(0)
-								.Add(face)
+							.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
+							.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
+							.Add(D3D12Device::GetOrCreateSampler(SamplerComparisonDesc::LinearMipPointBorder(D3D12_COMPARISON_FUNC_LESS_EQUAL)))
 
-								.Add(objectIndex)
-								.Add(objectIndex)
-								.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(subMesh.Material.GetID()))
-
-								.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
-								.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
-								.Add(D3D12Device::GetOrCreateSampler(SamplerComparisonDesc::LinearMipPointBorder(D3D12_COMPARISON_FUNC_LESS_EQUAL)))
-
-								.Add(sceneData.SkyEnviroment.Color ? sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-								.Add(sceneData.SkyEnviroment.Irradiance ? sceneData.SkyEnviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-								.Add(sceneData.SkyEnviroment.Prefilter ? sceneData.SkyEnviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-								.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
+							.Add(sceneData.SkyEnviroment.Color ? sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+							.Add(sceneData.SkyEnviroment.Irradiance ? sceneData.SkyEnviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+							.Add(sceneData.SkyEnviroment.Prefilter ? sceneData.SkyEnviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+							.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
 							.Submit();
 
-							list.DrawIndexedInstanced(subMesh.IndexCount, 1, subMesh.IndexOffset, 0, 0);
-						}
+						list.DrawIndexedInstanced(subMesh.IndexCount, 1, subMesh.IndexOffset, 0, 0);
 					}
 				}
-				reflectionProbeMap.Color->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 
 				list.EndRasterPass();
 
-				GraphicsCommands::GenerateIrradiance(list, *reflectionProbeMap.Color, *reflectionProbeMap.Irradiance, 32);
-				GraphicsCommands::GeneratePrefilter(list, *reflectionProbeMap.Color, *reflectionProbeMap.Prefilter);
+				if (face == CUBEMAP_SLICES - 1)
+				{
+					GraphicsCommands::GenerateIrradiance(list, *reflectionProbeMap.Color, *reflectionProbeMap.Irradiance, 32);
+					GraphicsCommands::GeneratePrefilter(list, *reflectionProbeMap.Color, *reflectionProbeMap.Prefilter);
+				}
 			});
 	}
 
@@ -401,8 +401,7 @@ namespace Butterfly
 			{
 				list.StartRasterPass("DebugRenderer Pass");
 
-				list.SetColorTarget(*viewData.ColorTarget);
-				list.SetDepthStencilTarget(*viewData.DepthTarget);
+				list.SetRenderTargets({ .ColorTargets = { viewData.ColorTarget.get() }, .DepthStencilTarget = viewData.DepthTarget.get() });
 
 				list.SetViewport(RenderViewport::FromTexture(*viewData.ColorTarget));
 
@@ -417,7 +416,7 @@ namespace Butterfly
 				list.SetGraphicsPSO(psoInfo);
 
 				ShaderVariableBuilder(list)
-					.Add(viewData.GetCameraDataBuffer().GetCBV())
+					.Add(viewData.GetViewDataBuffer().GetCBV())
 					.Add(sceneData.GetDebugLineBuffer().GetSRV())
 					.Submit();
 

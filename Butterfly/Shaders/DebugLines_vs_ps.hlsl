@@ -1,5 +1,5 @@
-#include "common.hlsli"
-#include "Camera.hlsli"
+#include "Common.hlsli"
+#include "ViewData.hlsli"
 
 struct Vertex
 {
@@ -9,7 +9,7 @@ struct Vertex
 
 struct BufferIndices
 {
-    int cameraDataIndex;
+    uint viewDataIndex;
     int vertexIndex;
 };
 
@@ -23,10 +23,10 @@ struct V2P
 
 V2P VSMain(uint vertexID : SV_VertexID)
 {
-    ConstantBuffer<CameraData> uniforms = ResourceDescriptorHeap[resources.cameraDataIndex];
+    ViewData viewData = GetViewData(resources.viewDataIndex);
     StructuredBuffer<Vertex> vertices = ResourceDescriptorHeap[resources.vertexIndex];
 
-    float4x4 MVP = uniforms.ViewProj;
+    float4x4 MVP = viewData.Camera.ViewProj;
     
     V2P output;
     output.color = vertices[vertexID].Color;

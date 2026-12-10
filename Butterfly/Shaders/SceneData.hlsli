@@ -3,13 +3,11 @@
 #include "Common.hlsli"
 #include "Mesh.hlsli"
 #include "Material.hlsli"
-#include "Camera.hlsli"
-#include "Shadow.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
 #include "ReflectionProbe.hlsli"
 
-struct FrameData
+struct SceneData
 {
     int MeshBuffer;
     int NumMeshes;
@@ -20,22 +18,15 @@ struct FrameData
     int LightBuffer;
     int NumLights;
 
-    int ShadowMapBuffer;
-    int NumShadowMaps;
-
     int MaterialBuffer;
     int NumMaterials;
 
     int ReflectionProbeBuffer;
     int NumReflectionProbes;
     
-    int CameraConstantData;
-
-
     int GetNumMeshes() { return NumMeshes; }
     int GetNumModels() { return NumModels; }
     int GetNumLights() { return NumLights; }
-    int GetNumShadowMaps() { return NumShadowMaps; }
     int GetNumMaterials() { return NumMaterials; }
     int GetNumReflectionProbes() { return NumReflectionProbes; }
 
@@ -57,12 +48,6 @@ struct FrameData
         return lightBuffer[index];
     }
 
-    ShadowMap GetShadowMap(int index)
-    {
-        StructuredBuffer<ShadowMap> shadowMapBuffer = ResourceDescriptorHeap[ShadowMapBuffer];
-        return shadowMapBuffer[index];
-    }
-
     MaterialData GetMaterial(int index)
     {
         StructuredBuffer<MaterialData> materialBuffer = ResourceDescriptorHeap[MaterialBuffer];
@@ -74,16 +59,10 @@ struct FrameData
         StructuredBuffer<ReflectionProbe> reflectionProbeBuffer = ResourceDescriptorHeap[ReflectionProbeBuffer];
         return reflectionProbeBuffer[index];
     }
-
-    CameraData GetCameraData()
-    {
-        ConstantBuffer<CameraData> cameraData = ResourceDescriptorHeap[CameraConstantData];
-        return cameraData;
-    }
 };
 
-FrameData GetFrameData(int frameDataIndex)
+SceneData GetSceneData(uint sceneDataIndex)
 {
-    ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[frameDataIndex];
-    return frameData;
+    ConstantBuffer<SceneData> sceneData = ResourceDescriptorHeap[sceneDataIndex];
+    return sceneData;
 }

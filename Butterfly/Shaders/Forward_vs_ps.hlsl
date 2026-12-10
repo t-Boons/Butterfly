@@ -3,8 +3,8 @@
 #include "Shadow.hlsli"
 #include "Normal.hlsli"
 #include "Surface.hlsli"
-#include "FrameData.hlsli"
-#include "Camera.hlsli"
+#include "SceneData.hlsli"
+#include "ViewData.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
 #include "Ibl.hlsli"
@@ -14,7 +14,8 @@
 
 struct BufferIndices
 {
-    int frameDataIndex;
+    uint sceneDataIndex;
+    uint viewDataIndex;
 
     int meshIndex;
     int modelIndex;
@@ -77,11 +78,11 @@ struct V2P
 
 V2P VSMain(uint vertexID : SV_VertexID)
 {
-    FrameData frameData = GetFrameData(resources.frameDataIndex);
-    CameraData camera = frameData.GetCameraData();
-    ModelData model = frameData.GetModelData(resources.modelIndex);
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ViewData viewData = GetViewData(resources.viewDataIndex);
+    ModelData model = sceneData.GetModelData(resources.modelIndex);
 
-    Mesh mesh = frameData.GetMesh(resources.meshIndex);
+    Mesh mesh = sceneData.GetMesh(resources.meshIndex);
     float3 position = mesh.GetPosition(vertexID);
     float3 normal = mesh.GetNormal(vertexID);
     float4 tangent = mesh.GetTangent(vertexID);
@@ -92,7 +93,7 @@ V2P VSMain(uint vertexID : SV_VertexID)
     float4 worldPos = mul(model.ModelMatrix, float4(position, 1.0));
 
     V2P output;
-    output.position =  mul(camera.ViewProj, worldPos);
+    output.position =  mul(viewData.Camera.ViewProj, worldPos);
     output.normal = mul((float3x3) model.NormalMatrix, normal);
     output.tangent = float4(mul((float3x3)model.ModelMatrix, tangent.xyz), tangent.w);
     output.texCoord = texCoord;
@@ -102,23 +103,23 @@ V2P VSMain(uint vertexID : SV_VertexID)
 
 float4 PSMain(V2P pixelInput) : SV_TARGET0
 {
-    ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[resources.frameDataIndex];
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ViewData viewData = GetViewData(resources.viewDataIndex);
 
-    MaterialData material = frameData.GetMaterial(resources.materialIndex);
-    CameraData uniforms = frameData.GetCameraData();
+    MaterialData material = sceneData.GetMaterial(resources.materialIndex);
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, uniforms.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, viewData.GetCameraDepth(pixelInput.fragPos), pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, viewData.Camera.Position);
 
     bool shouldSampleReflectionProbe = false;
 
-    if(frameData.GetNumReflectionProbes() > 0)
+    if(sceneData.GetNumReflectionProbes() > 0)
         shouldSampleReflectionProbe = true;
     else
         shouldSampleReflectionProbe = false;
 
     if(shouldSampleReflectionProbe)
     {
-        ReflectionProbe probe = frameData.GetReflectionProbe(0);
+        ReflectionProbe probe = sceneData.GetReflectionProbe(0);
         if(!IsPointInsideAabb(pixelInput.fragPos, probe.WorldMin, probe.WorldMax))
             shouldSampleReflectionProbe = false;
     }
@@ -145,22 +146,26 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     }
     else
     {
-        ReflectionProbe probe = frameData.GetReflectionProbe(0);
+        ReflectionProbe probe = sceneData.GetReflectionProbe(0);
         lighting = EvaluateReflectionProbe(surface, probe, resources.GetBrdfLUTTexture(), resources.GetLinearClampSmp());
     }
     
+
+#if USE_SDF_SHADOWS
+    float3 ambientLighting = lighting;
+#endif
 
 #ifdef USE_PCSS_SHADOWS
     SamplerComparisonState pcssShadowSmp = resources.GetPCSSShadowSmp();
     SamplerState blockerSmp = resources.GetBlockerSmp();
 #endif
 
-    for (int i = 0; i < frameData.GetNumLights(); i++)
+    for (int i = 0; i < sceneData.GetNumLights(); i++)
     {
-        Light light = frameData.GetLight(i);
+        Light light = sceneData.GetLight(i);
         if (light.Type == 0) // Directional light
         {
-            ShadowMap shadowMap = frameData.GetShadowMap(i);
+            ShadowMap shadowMap = viewData.GetShadowMap(i);
             if (shadowMap.HasShadowMap())
                 lighting += EvaluateDirectionalLight_PCSS(surface, shadowMap, light.Color, light.Direction, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp());
             else
@@ -172,7 +177,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
             continue;
 
 #ifdef USE_PCSS_SHADOWS
-        ShadowMap shadowMap = frameData.GetShadowMap(i);
+        ShadowMap shadowMap = viewData.GetShadowMap(i);
         if (shadowMap.HasShadowMap())
         {
             if (light.Type == 1)
@@ -192,21 +197,17 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     float3 fragColor = lighting.xyz + surface.Emissive * material.EmissiveColor.rgb;
 
 #if USE_SDF_SHADOWS
-    SamplerState sdfSampler = SamplerDescriptorHeap[resources.sdfSamplerIndex];
-    StructuredBuffer<ModelData> modelData = ResourceDescriptorHeap[resources.modelIndex];
-
     float shadow = 1.0;
     float k = 32.0;
-    for (int i = 0; i < resources.numLights; i++)
+    for (int i = 0; i < sceneData.GetNumLights(); i++)
     {
-        if (lights[i].Type == 0)
+        Light light = sceneData.GetLight(i);
+        if (light.Type == 0)
         {
-            Light light = lights[i];
-
             float NoL = saturate(dot(normalize(pixelInput.normal), -light.Direction));
-            for (int m = 0; m < resources.numModels; m++)
+            for (int m = 0; m < sceneData.GetNumModels(); m++)
             {
-                ModelData model = modelData[m];
+                ModelData model = sceneData.GetModelData(m);
                 if (model.SDFTextureIndex < 0)
                     continue;
 
@@ -220,7 +221,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
                 float margin = ShadowPenumbraMarginDirectional(originM, boundMin, boundSize, k);
                 float2 tNF = RayAABBIntersection(originM, dirM, boundMin - margin, boundMin + boundSize + margin);
 
-                bool isSelf = (m == resources.entityIndex);
+                bool isSelf = (m == resources.modelIndex);
 
                 float fragmentDistanceToModel = SampleSDF(model.SDFTextureIndex, resources.sdfSamplerIndex, originM, boundMin, boundSize);
 
@@ -244,8 +245,8 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
             }
         }
 
-        fragColor = lerp(ambient * diffuseColor, fragColor, shadow);
     }
+    fragColor = lerp(ambientLighting + surface.Emissive * material.EmissiveColor.rgb, fragColor, shadow);
 #endif
 
 #ifdef OUTPUT_ALBEDO
@@ -258,10 +259,10 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     return float4(pixelInput.fragPos.z, pixelInput.fragPos.z, pixelInput.fragPos.z, 1.0);
 #endif
 #ifdef OUTPUT_TANGENT
-    return float4(normalize(pixelInput.tangent) * 0.5 + 0.5, 1.0);
+    return float4(normalize(pixelInput.tangent.xyz) * 0.5 + 0.5, 1.0);
 #endif
 #ifdef OUTPUT_EMISSION
-    return float4(surface.Emission.rgb, surface.Emission.w);
+    return float4(surface.Emissive * material.EmissiveColor.rgb, 1.0);
 #endif
 #ifdef OUTPUT_ROUGHNESS
     return float4(surface.Roughness, surface.Roughness, surface.Roughness, 1.0);
@@ -270,7 +271,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     return float4(surface.Metallic, surface.Metallic, surface.Metallic, 1.0);
 #endif
 #ifdef OUTPUT_UV
-    return float4(surface.UV, 0.0, 1.0);
+    return float4(pixelInput.texCoord, 0.0, 1.0);
 #endif
 #ifdef OUTPUT_LIT
     return float4(fragColor, surface.Albedo.w);

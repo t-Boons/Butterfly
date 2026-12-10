@@ -105,7 +105,7 @@ namespace Butterfly
             builder.AddPass("ImGUI Render", [this, &outputTexture](D3D12CommandList &cmdList)
                 {
                     cmdList.StartRasterPass("ImGUI Render");
-                    cmdList.SetColorTarget(outputTexture);
+                    cmdList.SetRenderTargets({ .ColorTargets = { &outputTexture } });
                     
                     ImGui_ImplDX12_RenderDrawData(ImGui::GetDrawData(), cmdList.GetList());
 

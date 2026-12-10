@@ -1,12 +1,12 @@
-#include "common.hlsli"
-#include "Model.hlsli"
-#include "Camera.hlsli"
+#include "Common.hlsli"
+#include "SceneData.hlsli"
+#include "ViewData.hlsli"
 
 struct BufferIndices
 {
     int positionBuffer;
-    int uniformIndex;
-    int modelIndex;
+    uint viewDataIndex;
+    uint sceneDataIndex;
     int entityRenderIndex;
     int entitySceneIndex;
 };
@@ -22,10 +22,11 @@ struct V2P
 V2P VSMain(uint vertexID : SV_VertexID)
 {
     StructuredBuffer<float3> position = ResourceDescriptorHeap[resources.positionBuffer];
-    ConstantBuffer<CameraData> uniforms = ResourceDescriptorHeap[resources.uniformIndex];
-    StructuredBuffer<ModelData> modelMatrices = ResourceDescriptorHeap[resources.modelIndex];
+    ViewData viewData = GetViewData(resources.viewDataIndex);
+    SceneData sceneData = GetSceneData(resources.sceneDataIndex);
+    ModelData model = sceneData.GetModelData(resources.entityRenderIndex);
 
-    float4x4 MVP = mul(uniforms.ViewProj, modelMatrices[resources.entityRenderIndex].ModelMatrix);
+    float4x4 MVP = mul(viewData.Camera.ViewProj, model.ModelMatrix);
 
     V2P output;
     output.color = resources.entitySceneIndex + 1;

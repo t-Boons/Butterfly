@@ -9,6 +9,7 @@
 #include "D3D12Fence.hpp"
 #include "D3D12GraphicsCommands.hpp"
 #include "D3D12Pipeline.hpp"
+#include "D3D12PipelineInfo.hpp"
 #include "D3D12Resource.hpp"
 #include "D3D12Sampler.hpp"
 #include "D3D12Shader.hpp"
