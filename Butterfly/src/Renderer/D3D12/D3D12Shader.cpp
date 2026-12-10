@@ -166,16 +166,17 @@ namespace Butterfly
 		auto shader = m_map.find(hash);
 		if (shader == m_map.end())
 		{
-			BF_CORE_LOG_TRACE("Created New Shader with filePath: %s", filePath.c_str());
-
+			
 			ShaderType type = Utils::ShaderTypeFromFilePath(filePath);
 			std::string entryPoint = "VSMain";
 			if(type == ShaderType::Pixel)
 				entryPoint = "PSMain";
-			if(type == ShaderType::Compute)
+				if(type == ShaderType::Compute)
 				entryPoint = "CSMain";
-
-			ScopePtr<Shader> compiledShader(new Shader(filePath, macros, type, entryPoint));
+				
+				BF_CORE_LOG_TRACE("Compiling Shader with filePath: %s", filePath.c_str());
+				ScopePtr<Shader> compiledShader(new Shader(filePath, macros, type, entryPoint));
+				BF_CORE_LOG_TRACE("Created New Shader with filePath: %s", filePath.c_str());
 			shader = m_map.emplace(hash, std::move(compiledShader)).first;
 		}
 
@@ -190,8 +191,9 @@ namespace Butterfly
 		auto shader = m_combinedShaders.find(hash);
 		if (shader == m_combinedShaders.end())
 		{
-			BF_CORE_LOG_TRACE("Created New Combined Shader with filePath: %s", filePath.c_str());
+			BF_CORE_LOG_TRACE("Compiling Combined Shader with filePath: %s", filePath.c_str());
 			ScopePtr<CombinedShader> compiledShader(new CombinedShader(filePath, macros));
+			BF_CORE_LOG_TRACE("Created New Combined Shader with filePath: %s", filePath.c_str());
 			shader = m_combinedShaders.emplace(hash, std::move(compiledShader)).first;
 		}
 

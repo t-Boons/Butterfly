@@ -37,7 +37,7 @@ struct FrameData
     int GetNumLights() { return NumLights; }
     int GetNumShadowMaps() { return NumShadowMaps; }
     int GetNumMaterials() { return NumMaterials; }
-    int GetNumReflectionProbes() { return ReflectionProbeBuffer; }
+    int GetNumReflectionProbes() { return NumReflectionProbes; }
 
     Mesh GetMesh(int index)
     {

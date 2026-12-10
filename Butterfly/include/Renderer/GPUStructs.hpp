@@ -1,8 +1,6 @@
 #pragma once
 #include "Core/Common.hpp"
 
-#include "Asset/AssetTypes.hpp"
-
 namespace Butterfly
 {
     namespace GPUStructs
@@ -83,61 +81,10 @@ namespace Butterfly
 			std::array<glm::mat4, 6> ViewProjection;
 			glm::vec3 Min;
 			glm::vec3 Max;
+			glm::vec3 Position;
 			int ColorTextureIndex;
 			int IrradianceTextureIndex;
 			int PrefilterTextureIndex;
 		};
 	}
-
-    struct MeshObject
-	{
-		MeshAsset* Mesh;
-		glm::mat4 Transform;
-		entt::entity Entity;
-	};
-
-    struct EnviromentObject
-    {
-        enum class Source { None, HDRI, Cubemap } Type = Source::None;
-        AssetHandle<TextureAsset> HDRI;
-        std::array<AssetHandle<TextureAsset>, 6> Faces;
-
-		bool operator ==(const EnviromentObject& other) const = default;
-    };
-
-	struct LightObject
-	{
-		UUID LightEntityID;
-
-		uint32_t Type;
-		glm::vec3 Color;
-		glm::vec3 Position;
-		glm::vec3 Direction;
-		float Range;
-		float InnerConeAngleCos;
-		float OuterConeAngleCos;
-
-		uint32_t ShadowResolution;
-		bool CastShadows;
-		int NumCascades;
-		std::array<float, 4> CascadeSplits = { 10, 30, 60, 90 };
-	};
-
-	struct RenderObject
-	{
-		MeshAsset* MeshAsset;
-		MeshAsset::SubMesh SubMesh;
-		entt::entity Entity;
-		int ModelDataArrayIndex;
-	};
-
-	struct ReflectionProbeObject
-	{
-		UUID ReflectionProbeEntityID;
-
-		glm::vec3 Center;
-		AABB WorldBounds;
-		uint32_t Resolution;
-		bool IsRealtime;
-	};
 }

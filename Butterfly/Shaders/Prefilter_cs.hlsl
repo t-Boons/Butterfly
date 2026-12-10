@@ -19,7 +19,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 {
     TextureCube<float4> sky = ResourceDescriptorHeap[resources.sky];
     RWTexture2DArray<float4> prefilter = ResourceDescriptorHeap[resources.prefilter];
-    SamplerState smp = ResourceDescriptorHeap[resources.smp];
+    SamplerState smp = SamplerDescriptorHeap[resources.smp];
 
     uint w, h, faces;
     prefilter.GetDimensions(w, h, faces);

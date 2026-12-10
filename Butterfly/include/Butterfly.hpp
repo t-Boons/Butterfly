@@ -32,9 +32,7 @@
 #include "Renderer/Camera.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
 
-#include "Renderer/RenderPipeline/SkyboxPass.hpp"
-#include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
-#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
+#include "Renderer/RenderPipeline.hpp"
 
 #include "Serialization/ENTT/ComponentRegistry.hpp"
 

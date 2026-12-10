@@ -68,7 +68,7 @@ namespace Butterfly
 					psoInfo.PixelShader = shader->GetPixelShader();
 					list.SetGraphicsPSO(psoInfo);
 
-					for (const RenderObject& renderObject : viewData.CulledRenderObjects)
+					for (const RenderProxy& renderObject : viewData.CulledRenderObjects)
 					{
 						MeshAsset* mesh = renderObject.MeshAsset;
 						ShaderVariableBuilder(list)

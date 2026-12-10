@@ -2,20 +2,13 @@
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/DebugRenderer.hpp"
 #include "Renderer/Renderer.hpp"
-
 #include "Renderer/View.hpp"
 #include "Renderer/Scene.hpp"
-
 #include "Renderer/Graph/GraphBuilder.hpp"
-
-#include "Renderer/RenderPipeline/SkyboxPass.hpp"
-#include "Renderer/RenderPipeline/ForwardRenderPass.hpp"
-#include "Renderer/RenderPipeline/ShadowRenderPipelineStage.hpp"
-#include "Renderer/RenderPipeline/ReflectionProbePass.hpp"
-#include "Renderer/RenderPipeline/DebugLinesPass.hpp"
-
-
+#include "Renderer/RenderPipeline.hpp"
 #include "Renderer/GPUStructs.hpp"
+
+#include <bit>
 
 namespace Butterfly
 {	
@@ -41,7 +34,6 @@ namespace Butterfly
 
 		ClearColorTarget(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
 		SkyboxPass::AddPass(builder, sceneData, viewData);
-		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		ForwardRenderPass::AddPass(builder, sceneData, viewData);
 		if (renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
 	}
@@ -101,7 +93,7 @@ namespace Butterfly
 			const glm::mat4 projection = Utils::GetCubemapProjectionMatrix();
 
 			std::array<glm::mat4, 6> viewMatrices;
-			Utils::GetCubemapViewMatrices(reflectionProbe.Center, viewMatrices);
+			Utils::GetCubemapViewMatrices(reflectionProbe.Position, viewMatrices);
 
 			for (int i = 0; i < 6; i++)
 			{
@@ -110,9 +102,62 @@ namespace Butterfly
 
 			reflectionProbeData.Min = reflectionProbe.WorldBounds.Min;
 			reflectionProbeData.Max = reflectionProbe.WorldBounds.Max;
+			reflectionProbeData.Position = reflectionProbe.Position;
+		
+			const UUID& id = reflectionProbe.ReflectionProbeEntityID;
+
+			auto it = sceneData.ReflectionProbeMapCache.find(id);
+			if(it == sceneData.ReflectionProbeMapCache.end())
+			{
+				SceneData::ReflectionProbeMap newMap;
+
+				TextureDesc desc;
+				desc.ArraySize = 6;
+				desc.Width = reflectionProbe.Resolution;
+				desc.Height = reflectionProbe.Resolution;
+				desc.NumMips = 1;
+				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+				desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+				desc.DebugName = "ReflectionProbeColor";
+			
+				newMap.Color = D3D12Device::CreateTexture(desc);
+
+				desc.Format = DXGI_FORMAT_D32_FLOAT;
+				desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
+				desc.DebugName = "ReflectionProbeDepth";
+				newMap.Depth = D3D12Device::CreateTexture(desc);
+
+
+				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+				desc.Width = 32;
+				desc.Height = 32;
+				desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+				desc.DebugName = "ReflectionProbeIrradiance";
+				newMap.Irradiance = D3D12Device::CreateTexture(desc);
+
+				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
+				desc.Width = reflectionProbe.Resolution;
+				desc.Height = reflectionProbe.Resolution;
+				desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource | TextureDesc::UnorderedAccess;
+				desc.DebugName = "ReflectionProbePrefilter";
+				desc.NumMips = 6;
+				newMap.Prefilter = D3D12Device::CreateTexture(desc);
+
+				newMap.CurrentFrame = frameIndex;
+
+				sceneData.ReflectionProbeMapCache.emplace(id, std::move(newMap));
+				it = sceneData.ReflectionProbeMapCache.find(id);
+			}
+
+			it->second.CurrentFrame = frameIndex;
+			reflectionProbeData.ColorTextureIndex = it->second.Color->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
+			reflectionProbeData.IrradianceTextureIndex = it->second.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
+			reflectionProbeData.PrefilterTextureIndex = it->second.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
 
 			sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.push_back(reflectionProbeData);
 		}
+
+		std::erase_if(sceneData.ReflectionProbeMapCache, [frameIndex](const auto& pair) { return pair.second.CurrentFrame != frameIndex; });
 
 		for(const auto& debugLine : Application::Get().GetRenderer().GetDebugRenderer().GetDebugDrawVertices())
 		{
@@ -138,42 +183,14 @@ namespace Butterfly
 		SceneBuilder sceneBuilder(data);
 		scene->Gather(sceneBuilder);
 
-		WriteSceneDataToGPU(data, frameIndex);
 		data.Frames.Get(frameIndex).Materials->Validate();
 		
+		
+		WriteSceneDataToGPU(data, frameIndex);
 
 		Application::Get().GetRenderer().GetDebugRenderer().ClearDebugDrawVertices();
-
+		
 		SkyboxPreperationPass::AddPass(data, builder);
-
-		for (const auto& reflectionProbe : data.ReflectionProbes)
-		{
-			const UUID& id = reflectionProbe.ReflectionProbeEntityID;
-
-			if(std::none_of(data.ReflectionProbeMapCache.begin(), data.ReflectionProbeMapCache.end(), [&id](const SceneData::ReflectionProbeMap& map) { return map.ID == id; }))
-			{
-				SceneData::ReflectionProbeMap newMap;
-				newMap.ID = id;
-
-				TextureDesc desc;
-				desc.ArraySize = 6;
-				desc.Width = reflectionProbe.Resolution;
-				desc.Height = reflectionProbe.Resolution;
-				desc.NumMips = 1;
-				desc.Format = DXGI_FORMAT_R11G11B10_FLOAT;
-				desc.ViewTypes = TextureDesc::RenderTargetable | TextureDesc::ShaderResource;
-				desc.DebugName = "ReflectionProbeColor";
-			
-				newMap.Color = D3D12Device::CreateTexture(desc);
-
-				desc.Format = DXGI_FORMAT_D32_FLOAT;
-				desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
-				desc.DebugName = "ReflectionProbeDepth";
-				newMap.Depth = D3D12Device::CreateTexture(desc);
-
-				data.ReflectionProbeMapCache.push_back(std::move(newMap));
-			}
-		}
 	}
 
 	void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue, GraphBuilder& builder)
@@ -386,6 +403,23 @@ namespace Butterfly
 			}
 
 			builder.BeginGPUMarker("Render Scene: " + scene->GetName());
+
+			const bool captureReflectionProbe = !data->ReflectionProbeMapCache.empty();
+			for (auto &[viewClient, viewData] : m_viewData)
+			{
+				if (viewClient->GetScene() != scene)
+				{
+					continue;
+				}
+
+				const bool suppliesProbeShadows = captureReflectionProbe && viewClient == view->first;
+				if (viewClient->GetSettings().ShouldBeRendered || suppliesProbeShadows)
+				{
+					builder.BeginGPUMarker("Shadows: " + viewClient->GetName());
+					ShadowRenderPipelineStage::AddPass(builder, *data, *viewData);
+					builder.EndGPUMarker();
+				}
+			}
 
 			ReflectionProbePass::AddPass(builder, *data, view->second->GetFrameDataBuffer().GetCBV());
 			

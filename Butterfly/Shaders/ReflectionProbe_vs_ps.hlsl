@@ -106,14 +106,16 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     ConstantBuffer<FrameData> frameData = ResourceDescriptorHeap[resources.frameDataIndex];
 
     MaterialData material = frameData.GetMaterial(resources.materialIndex);
-    CameraData uniforms = frameData.GetCameraData();
+    ReflectionProbe reflectionProbe = frameData.GetReflectionProbe(resources.reflectionProbeIndex);
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, uniforms.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, reflectionProbe.Position);
 
     float3 lighting;
     if(resources.irradianceTextureIndex >= 0)
     {
+        float3 reflectedDirection = reflect(-surface.ViewDir, surface.Normal);
         lighting = EvaluateIBL(surface,
+                    reflectedDirection,
                     resources.GetIrradianceTexture(),
                     resources.GetPrefilterTexture(),
                     resources.GetBrdfLUTTexture(),

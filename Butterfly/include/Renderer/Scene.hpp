@@ -2,16 +2,14 @@
 #include "Core/Common.hpp"
 #include "Renderer/DebugRenderer.hpp"
 #include "Renderer/GPUStructs.hpp"
+#include "Renderer/SceneProxy.hpp"
 #include "Renderer/Material.hpp"
 
 
 namespace Butterfly
 {
-    class MeshObject;
-    class LightObject;
     struct SceneData;
     class SkyEnviromentMap;
-    class EnviromentObject;
     class LightComponent;
 	class D3D12Device;
 
@@ -19,10 +17,10 @@ namespace Butterfly
     {
     public:
         SceneBuilder(SceneData& sceneData);
-        void AddObject(const MeshObject& object);
-		void AddLight(const LightObject& light);
-        void SetEnviroment(const EnviromentObject& component);
-        void AddReflectionProbe(const ReflectionProbeObject& probe);
+        void AddObject(const MeshProxy& object);
+		void AddLight(const LightProxy& light);
+        void SetEnviroment(const EnviromentProxy& component);
+        void AddReflectionProbe(const ReflectionProbeProxy& probe);
 
     private:
         SceneData& m_sceneData;
@@ -53,15 +51,15 @@ namespace Butterfly
 	{
 		SceneData();
 
-		std::vector<MeshObject> Objects;
-		std::vector<LightObject> Lights;
-        std::vector<ReflectionProbeObject> ReflectionProbes;
-        EnviromentObject EnviromentSource{};
+		std::vector<MeshProxy> Objects;
+		std::vector<LightProxy> Lights;
+        std::vector<ReflectionProbeProxy> ReflectionProbes;
+        EnviromentProxy EnviromentSource{};
         bool IsEnviromentDirty = false;
         
         struct SkyEnviromentMap
         {
-            glm::vec4 SkyColor = glm::vec4{ 0.11f, 0.09f, 0.07f, 1.0f };
+            glm::vec4 SkyColor = glm::vec4{ 0.00f, 0.06f, 0.11f, 1.0f };
             ScopePtr<Texture> Color;
             ScopePtr<Texture> Irradiance;
             ScopePtr<Texture> Prefilter;
@@ -71,14 +69,14 @@ namespace Butterfly
 
         struct ReflectionProbeMap
         {
-            UUID ID;
             ScopePtr<Texture> Color;
             ScopePtr<Texture> Depth;
             ScopePtr<Texture> Irradiance;
             ScopePtr<Texture> Prefilter;
+            uint64_t CurrentFrame = 0;
         };
 
-        std::vector<ReflectionProbeMap> ReflectionProbeMapCache;
+        std::unordered_map<UUID, ReflectionProbeMap> ReflectionProbeMapCache;
 
 		struct Frame
 		{

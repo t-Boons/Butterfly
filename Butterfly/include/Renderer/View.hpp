@@ -1,6 +1,7 @@
 #pragma once
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/GPUStructs.hpp"
+#include "Renderer/SceneProxy.hpp"
 #include "ShadowMap.hpp"
 
 namespace Butterfly
@@ -39,12 +40,12 @@ namespace Butterfly
         PerFrame<Frame> Frames;
         CameraData CurrentCameraData;
         ShadowMapBuffer ShadowMaps;
-        std::vector<RenderObject> CulledRenderObjects;
+        std::vector<RenderProxy> CulledRenderObjects;
         uint32_t MeshesInLevel = 0;
         glm::ivec2 Size;
 
         std::array<std::array<Frustum, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowLightFrustums;
-        std::array<std::array<std::vector<RenderObject>, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowRenderObjects;
+        std::array<std::array<std::vector<RenderProxy>, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowRenderObjects;
 
         ScopePtr<Texture> ColorTarget;
         ScopePtr<Texture> DepthTarget;

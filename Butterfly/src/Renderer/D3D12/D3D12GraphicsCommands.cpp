@@ -243,7 +243,6 @@ namespace Butterfly
 		}
 
 		destination.GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-
 	}
 
 	void GraphicsCommands::GenerateIrradiance(D3D12CommandList &list, Texture &cubemapAtmosphere, Texture &irradiance, uint32_t size)

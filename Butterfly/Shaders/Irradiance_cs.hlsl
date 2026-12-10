@@ -46,6 +46,6 @@ void CSMain(uint3 id : SV_DispatchThreadID)
         }
     }
 
-    irradiance = irradiance / count;
+    irradiance = PI * irradiance / count;
     irradianceTex[id] = float4(irradiance, 1.0f);
 }

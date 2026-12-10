@@ -70,6 +70,11 @@ namespace Butterfly
 	{
 		std::string stem = name;
 
+		if(stem.empty())
+		{
+			stem = "NewFile";
+		}
+
 		while (FileSystem::Exists(m_assetPath / (stem + extention)))
 		{
 			stem = Utils::IterateDuplicateName(stem);

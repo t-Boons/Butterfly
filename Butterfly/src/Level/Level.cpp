@@ -183,6 +183,7 @@ namespace Butterfly
 
 		ScopePtr<Level> emptyLevel = MakeScope<Level>();
 		emptyLevel->m_rootEntity = emptyLevel->CreateEntity("Root");
+		emptyLevel->m_name = "New Level";
 		SetActiveLevel(std::move(emptyLevel));
 	}
 
@@ -205,6 +206,8 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		m_queuedLevel = std::move(level);
+
+
 	}
 
 	void LevelManager::Tick()

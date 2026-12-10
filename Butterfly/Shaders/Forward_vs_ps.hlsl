@@ -9,6 +9,8 @@
 #include "Light.hlsli"
 #include "Ibl.hlsli"
 #include "PunctualLight.hlsli"
+#include "ReflectionProbe.hlsli"
+#include "Aabb.hlsli"
 
 struct BufferIndices
 {
@@ -107,19 +109,46 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
 
     Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, uniforms.Position);
 
-    float3 lighting;
-    if(resources.irradianceTextureIndex >= 0)
+    bool shouldSampleReflectionProbe = false;
+
+    if(frameData.GetNumReflectionProbes() > 0)
+        shouldSampleReflectionProbe = true;
+    else
+        shouldSampleReflectionProbe = false;
+
+    if(shouldSampleReflectionProbe)
     {
-        lighting = EvaluateIBL(surface,
-                    resources.GetIrradianceTexture(),
-                    resources.GetPrefilterTexture(),
-                    resources.GetBrdfLUTTexture(),
-                    resources.GetLinearClampSmp());
+        ReflectionProbe probe = frameData.GetReflectionProbe(0);
+        if(!IsPointInsideAabb(pixelInput.fragPos, probe.WorldMin, probe.WorldMax))
+            shouldSampleReflectionProbe = false;
+    }
+
+
+    float3 lighting;
+    if(!shouldSampleReflectionProbe)
+    {
+        if(resources.irradianceTextureIndex >= 0)
+        {
+            float3 reflectedDirection = reflect(-surface.ViewDir, surface.Normal);
+
+            lighting = EvaluateIBL(surface,
+                                reflectedDirection,
+                                resources.GetIrradianceTexture(),
+                                resources.GetPrefilterTexture(),
+                                resources.GetBrdfLUTTexture(),
+                                resources.GetLinearClampSmp());
+        }
+        else
+        {
+            lighting = EvaluateAmbientLight(surface, float3(0.05, 0.05, 0.07));
+        }
     }
     else
     {
-        lighting = EvaluateAmbientLight(surface, float3(0.05, 0.05, 0.07));
+        ReflectionProbe probe = frameData.GetReflectionProbe(0);
+        lighting = EvaluateReflectionProbe(surface, probe, resources.GetBrdfLUTTexture(), resources.GetLinearClampSmp());
     }
+    
 
 #ifdef USE_PCSS_SHADOWS
     SamplerComparisonState pcssShadowSmp = resources.GetPCSSShadowSmp();

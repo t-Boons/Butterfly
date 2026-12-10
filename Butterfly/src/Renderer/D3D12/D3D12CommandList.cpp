@@ -142,8 +142,10 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 		BF_CORE_ASSERT(m_currentActivePassType == PassType::Raster, "ClearColorTarget can only be called during a raster pass.");
 
-		color.GetResource().TransitionAll(*this, D3D12_RESOURCE_STATE_RENDER_TARGET);
-		m_cmdList->ClearRenderTargetView(color.GetRTV(RTVTextureViewInfo::Texture2D().Slices(slice, sliceCount)).GetHandle(), &clearColor[0], 0, nullptr);
+		auto view = color.GetArraySize() > 1 ? RTVTextureViewInfo::Texture2DArray() : RTVTextureViewInfo::Texture2D();
+		const RenderTargetView& rtv = color.GetRTV(view.Mip(0).Slices(slice, sliceCount));
+		PrepareForUse(rtv);
+		m_cmdList->ClearRenderTargetView(rtv.GetHandle(), &clearColor[0], 0, nullptr);
 	}
 
 	void D3D12CommandList::ClearDepthStencilTarget(Texture& depthStencil, float depthValue, uint8_t stencilValue, uint32_t slice, uint32_t sliceCount)
@@ -153,11 +155,15 @@ namespace Butterfly
 
 		if(depthStencil.GetFormat() == DXGI_FORMAT_D32_FLOAT)
 		{
-			m_cmdList->ClearDepthStencilView(depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, sliceCount)).GetHandle(), D3D12_CLEAR_FLAG_DEPTH, depthValue, stencilValue, 0, nullptr);
+			const DepthStencilView& rtv = depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, sliceCount));
+			PrepareForUse(rtv);
+			m_cmdList->ClearDepthStencilView(rtv.GetHandle(), D3D12_CLEAR_FLAG_DEPTH, depthValue, stencilValue, 0, nullptr);
 		}
 		else
 		{
-			m_cmdList->ClearDepthStencilView(depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, sliceCount)).GetHandle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depthValue, stencilValue, 0, nullptr);
+			const DepthStencilView& rtv = depthStencil.GetDSV(DSVTextureViewInfo::Texture2DArray().Slices(slice, sliceCount));
+			PrepareForUse(rtv);
+			m_cmdList->ClearDepthStencilView(rtv.GetHandle(), D3D12_CLEAR_FLAG_DEPTH | D3D12_CLEAR_FLAG_STENCIL, depthValue, stencilValue, 0, nullptr);
 		}
 	}
 
@@ -274,7 +280,11 @@ namespace Butterfly
 
 		m_cmdList->IASetPrimitiveTopology(Utils::GetPrimitiveTopologyFromType(pso.PrimitiveTopologyType));
 		const D3D12Pipeline& pipeline = D3D12Device::GetOrCreatePipeline(desc);
-		m_cmdList->SetPipelineState(pipeline.GetHW());
+
+		{
+			BF_PROFILE_EVENT("SetGraphicsPSO::SetPipelineState");
+			m_cmdList->SetPipelineState(pipeline.GetHW());
+		}
 
 		m_psoBound = true;
 	}
