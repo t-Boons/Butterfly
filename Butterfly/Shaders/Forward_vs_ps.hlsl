@@ -108,7 +108,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
 
     MaterialData material = sceneData.GetMaterial(resources.materialIndex);
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, viewData.GetCameraDepth(pixelInput.fragPos), pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, viewData.Camera.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, viewData.Camera.Position);
 
     bool shouldSampleReflectionProbe = false;
 
@@ -165,7 +165,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
         Light light = sceneData.GetLight(i);
         if (light.Type == 0) // Directional light
         {
-            ShadowMap shadowMap = viewData.GetShadowMap(i);
+            ShadowMap shadowMap = viewData.GetShadowMap(light.ShadowMapIndex);
             if (shadowMap.HasShadowMap())
                 lighting += EvaluateDirectionalLight_PCSS(surface, shadowMap, light.Color, light.Direction, resources.GetBlockerSmp(), resources.GetPCSSShadowSmp());
             else
@@ -177,7 +177,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
             continue;
 
 #ifdef USE_PCSS_SHADOWS
-        ShadowMap shadowMap = viewData.GetShadowMap(i);
+        ShadowMap shadowMap = viewData.GetShadowMap(light.ShadowMapIndex);
         if (shadowMap.HasShadowMap())
         {
             if (light.Type == 1)

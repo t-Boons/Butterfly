@@ -13,7 +13,6 @@
 struct ReflectionProbeBindings
 {
     uint sceneDataIndex;
-    uint viewDataIndex;
     int reflectionProbeIndex;
     int reflectionProbeProjectionFaceIndex;
 
@@ -105,12 +104,11 @@ V2P VSMain(uint vertexID : SV_VertexID)
 float4 PSMain(V2P pixelInput) : SV_TARGET0
 {
     SceneData sceneData = GetSceneData(resources.sceneDataIndex);
-    ViewData viewData = GetViewData(resources.viewDataIndex);
 
     MaterialData material = sceneData.GetMaterial(resources.materialIndex);
     ReflectionProbe reflectionProbe = sceneData.GetReflectionProbe(resources.reflectionProbeIndex);
 
-    Surface surface = GetSurface(material, pixelInput.fragPos, viewData.GetCameraDepth(pixelInput.fragPos), pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, reflectionProbe.Position);
+    Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, reflectionProbe.Position);
 
     float3 lighting;
     if(resources.irradianceTextureIndex >= 0)
@@ -136,7 +134,7 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     {
         Light light = sceneData.GetLight(i);
 
-        ShadowMap shadowMap = viewData.GetShadowMap(i);
+        ShadowMap shadowMap = viewData.GetShadowMap(light.ShadowMapIndex);
 
         if (light.Type == 0) // Directional light
         {

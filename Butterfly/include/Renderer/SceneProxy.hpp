@@ -1,13 +1,14 @@
 #pragma once
 #include "Core/Common.hpp"
 #include "Asset/AssetTypes.hpp"
+#include "Renderer/LightType.hpp"
 
 namespace Butterfly
 {
-    struct MeshProxy
+    struct ModelProxy
 	{
 		MeshAsset* Mesh;
-		glm::mat4 Transform;
+		glm::mat4 ModelMatrix;
 		entt::entity Entity;
 	};
 
@@ -24,7 +25,7 @@ namespace Butterfly
 	{
 		UUID LightEntityID;
 
-		uint32_t Type;
+		LightType Type;
 		glm::vec3 Color;
 		glm::vec3 Position;
 		glm::vec3 Direction;

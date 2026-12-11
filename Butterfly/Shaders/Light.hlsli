@@ -9,4 +9,5 @@ struct Light
     float Range;
     float InnerConeAngleCos;
     float OuterConeAngleCos;
+    int ShadowMapIndex;
 };

@@ -1,16 +1,10 @@
 #pragma once
 #include "Core/Common.hpp"
 #include "Level/Entity.hpp"
+#include "Renderer/LightType.hpp"
 
 namespace Butterfly
 {
-	enum class LightType : uint32_t
-	{
-		Directional,
-		Point,
-		Spot
-	};
-
 	class LightComponent
 	{
 	public:

@@ -1,8 +1,6 @@
 #pragma once
 #include "Core/Common.hpp"
 
-#include <cstddef>
-
 namespace Butterfly
 {
     namespace GPUStructs
@@ -75,6 +73,7 @@ namespace Butterfly
 			float Range;
 			float InnerConeAngleCos;
 			float OuterConeAngleCos;
+			int ShadowMapIndex;
 		};
 
 		struct DebugLine

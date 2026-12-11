@@ -38,12 +38,9 @@ namespace Butterfly
         PerFrame<Frame> Frames;
         CameraData CurrentCameraData;
         ShadowMapBuffer ShadowMaps;
-        std::vector<RenderProxy> CulledRenderObjects;
+        CulledRenderProxies CulledRenderProxies;
         uint32_t MeshesInLevel = 0;
         glm::ivec2 Size;
-
-        std::array<std::array<Frustum, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowLightFrustums;
-        std::array<std::array<std::vector<RenderProxy>, CUBEMAP_SLICES>, MAX_LIGHTS> ShadowRenderObjects;
 
         ScopePtr<Texture> ColorTarget;
         ScopePtr<Texture> DepthTarget;

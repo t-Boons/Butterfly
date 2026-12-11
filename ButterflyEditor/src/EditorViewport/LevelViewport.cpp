@@ -70,7 +70,7 @@ namespace Butterfly
 					psoInfo.PixelShader = shader->GetPixelShader();
 					list.SetGraphicsPSO(psoInfo);
 
-					for (const RenderProxy& renderObject : viewData.CulledRenderObjects)
+					for (const RenderProxy& renderObject : viewData.CulledRenderProxies.Data)
 					{
 						MeshAsset* mesh = renderObject.MeshAsset;
 						ShaderVariableBuilder(list)
@@ -363,7 +363,7 @@ namespace Butterfly
 		ImGui::SameLine(0.0f, 10);
 		{
 			const auto& viewInfo = Application::Get().GetRenderer().GetForwardRenderer().GetViewportDateTemporary(this);
-			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", viewInfo->CulledRenderObjects.size(), viewInfo->MeshesInLevel);
+			ImGui::Text("RENDERED OBJECTS: %d OUT OF %d", viewInfo->CulledRenderProxies.Data.size(), viewInfo->MeshesInLevel);
 		}
 		ImGui::PopFont();
 		ImGui::PopStyleColor(3);

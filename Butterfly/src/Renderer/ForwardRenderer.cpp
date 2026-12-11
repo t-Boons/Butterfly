@@ -22,8 +22,10 @@ namespace Butterfly
 		});
 	}
 
-	inline void RenderViewport(GraphBuilder& builder, const SceneData& sceneData, ViewData& viewData, const RenderSettings& renderSettings)
+	inline void RenderViewport(GraphBuilder& builder, const IViewportClient& viewClient, const SceneData& sceneData, ViewData& viewData)
 	{
+		const RenderSettings renderSettings = viewClient.GetSettings();
+
 		if(!renderSettings.ShouldBeRendered)
 		{
 			ClearViewportTargets(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
@@ -31,51 +33,24 @@ namespace Butterfly
 		}
 
 		ClearViewportTargets(builder, *viewData.ColorTarget, *viewData.DepthTarget, sceneData.SkyEnviroment.SkyColor);
+
+		ShadowRenderPipelineStage::AddPass(builder, sceneData, viewData);
 		SkyboxPass::AddPass(builder, sceneData, viewData);
 		ForwardRenderPass::AddPass(builder, sceneData, viewData);
+
 		if (renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
 	}
 
 	inline void WriteSceneDataToGPU(SceneData& sceneData, uint32_t frameIndex)
 	{
 		sceneData.Frames.Get(frameIndex).LightDataBuffer->Clear();
-		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Clear();
-		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Clear();
 		sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Clear();
 		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Clear();
-
-		for(const auto& object : sceneData.Objects)
-		{
-			GPUStructs::Mesh meshData;
-			meshData.PositionBuffer = object.Mesh->GPUPositions->GetSRV().GetViewIndex();
-			meshData.NormalBuffer = object.Mesh->GPUNormals ? object.Mesh->GPUNormals->GetSRV().GetViewIndex() : -1;
-			meshData.TangentBuffer = object.Mesh->GPUTangents ? object.Mesh->GPUTangents->GetSRV().GetViewIndex() : -1;
-			meshData.UVBuffer = object.Mesh->GPUUVs ? object.Mesh->GPUUVs->GetSRV().GetViewIndex() : -1;
-			sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.push_back(meshData);
-
-			GPUStructs::Model model;
-			model.ModelMatrix = object.Transform;
-			model.InverseModelMatrix = glm::inverse(model.ModelMatrix);
-			model.NormalMatrix = glm::transpose(glm::inverse(model.ModelMatrix));
-			if (object.Mesh->GetSDF())
-			{
-				model.SDFResolution = glm::vec4(object.Mesh->GetSDF()->GetSDFResolution(), 0.0f);
-				model.SDFTextureIndex = object.Mesh->GetSDF()->GetSDFTexture()->GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
-				model.SDFBoundsMin = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().Min, 0.0f);
-				model.SDFBoundsSize = glm::vec4(object.Mesh->GetSDF()->GetSDFBounds().GetSize(), 0.0f);
-			}
-			else
-			{
-				model.SDFTextureIndex = -1;
-			}
-
-			sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.push_back(model);
-		}
 
 		for (const auto& light : sceneData.Lights)
 		{
 			GPUStructs::Light lightData;
-			lightData.Type = light.Type;
+			lightData.Type = static_cast<uint32_t>(light.Type);
 			lightData.Color = light.Color;
 			lightData.Position = light.Position;
 			lightData.Direction = light.Direction;
@@ -168,11 +143,11 @@ namespace Butterfly
 
 		auto &SceneDataBuffer = sceneData.Frames.Get(frameIndex).SceneDataBuffer;
 
-		SceneDataBuffer->Data.MeshBuffer = sceneData.Frames.Get(frameIndex).MeshDataBuffer->GetSRV().GetViewIndex();
-		SceneDataBuffer->Data.NumMeshes = static_cast<int>(sceneData.Frames.Get(frameIndex).MeshDataBuffer->Data.size());
+		SceneDataBuffer->Data.MeshBuffer = sceneData.RenderObjectCuller.GetMeshDataBufferView(frameIndex);
+		SceneDataBuffer->Data.NumMeshes = sceneData.RenderObjectCuller.GetMeshDataBufferNum(frameIndex);
 
-		SceneDataBuffer->Data.ModelBuffer = sceneData.Frames.Get(frameIndex).ModelDataBuffer->GetSRV().GetViewIndex();
-		SceneDataBuffer->Data.NumModels = static_cast<int>(sceneData.Frames.Get(frameIndex).ModelDataBuffer->Data.size());
+		SceneDataBuffer->Data.ModelBuffer = sceneData.RenderObjectCuller.GetModelDataBufferView(frameIndex);
+		SceneDataBuffer->Data.NumModels = sceneData.RenderObjectCuller.GetModelDataBufferNum(frameIndex);
 
 		SceneDataBuffer->Data.LightBuffer = sceneData.Frames.Get(frameIndex).LightDataBuffer->GetSRV().GetViewIndex();
 		SceneDataBuffer->Data.NumLights = static_cast<int>(sceneData.Frames.Get(frameIndex).LightDataBuffer->Data.size());
@@ -184,8 +159,6 @@ namespace Butterfly
 		SceneDataBuffer->Data.NumReflectionProbes = static_cast<int>(sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.size());
 
 		sceneData.Frames.Get(frameIndex).LightDataBuffer->Write();
-		sceneData.Frames.Get(frameIndex).MeshDataBuffer->Write();
-		sceneData.Frames.Get(frameIndex).ModelDataBuffer->Write();
 		sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Write();
 		sceneData.Frames.Get(frameIndex).DebugLineBuffer->Write();
 		sceneData.Frames.Get(frameIndex).SceneDataBuffer->Write();
@@ -194,11 +167,13 @@ namespace Butterfly
 	inline void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex, GraphBuilder& builder)
 	{
 		data.FrameIndex = frameIndex;
-		data.Objects.clear();
 		data.Lights.clear();
 		data.ReflectionProbes.clear();
 		SceneBuilder sceneBuilder(data);
+
+		data.RenderObjectCuller.Start(frameIndex);
 		scene->Gather(sceneBuilder);
+		data.RenderObjectCuller.Write();
 
 		data.Frames.Get(frameIndex).Materials->Validate();
 		
@@ -210,7 +185,7 @@ namespace Butterfly
 		SkyboxPreperationPass::AddPass(data, builder);
 	}
 
-	void UpdateViewport(IViewportClient* client, ViewData& data, const SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue, GraphBuilder& builder)
+	void UpdateViewport(IViewportClient* client, ViewData& data, SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue, GraphBuilder& builder)
 	{
 		BF_PROFILE_EVENT();
 
@@ -250,60 +225,51 @@ namespace Butterfly
 		viewDataBuffer.Camera.Near = cameraData.Near;
 		viewDataBuffer.Camera.Far = cameraData.Far;
 
-		data.ShadowMaps.Update(cameraData, sceneData);
-
-		const uint32_t numLights = sceneData.Lights.size();
-		const auto &shadowMaps = data.ShadowMaps.GetShadowMaps();
-
-		Frustum cameraFrustum = Frustum{cameraData.ViewProjection, {}};
-		cameraFrustum.UpdatePlanes();
-
-		data.CulledRenderObjects.clear();
-		data.MeshesInLevel = 0;
-
-		// Clear shadow render lists once.
-		for (int i = 0; i < numLights; ++i)
 		{
-			for (int j = 0; j < shadowMaps[i].NumSlices; ++j)
+			data.ShadowMaps.Start(frameIndex);
+			
+			ShadowMapCreateInfo info;
+			info.CamViewProjection = cameraData.ViewProjection;
+			info.CamNear = cameraData.Near;
+			info.CamFar = cameraData.Far;
+
+			for (uint32_t i = 0; i < sceneData.Lights.size(); ++i)
 			{
-				data.ShadowRenderObjects[i][j].clear();
-				data.ShadowLightFrustums[i][j].Projection = shadowMaps[i].LightViewProjections[j];
-				data.ShadowLightFrustums[i][j].UpdatePlanes();
+				info.Type = sceneData.Lights[i].Type;
+				info.LightDirection = sceneData.Lights[i].Direction;
+				info.LightPosition = sceneData.Lights[i].Position;
+				info.Resolution = sceneData.Lights[i].ShadowResolution;
+				info.NumCascades = sceneData.Lights[i].NumCascades;
+				info.CascadeSplits = sceneData.Lights[i].CascadeSplits;
+				info.Range = sceneData.Lights[i].Range;
+				info.InnerConeAngleCos = sceneData.Lights[i].InnerConeAngleCos;
+				info.OuterConeAngleCos = sceneData.Lights[i].OuterConeAngleCos;
+
+				sceneData.Frames.Get(frameIndex).LightDataBuffer->Data[i].ShadowMapIndex = data.ShadowMaps.CreateShadowMap(sceneData.Lights[i].LightEntityID, info, sceneData.RenderObjectCuller);
 			}
+
+			sceneData.Frames.Get(frameIndex).LightDataBuffer->Write();
+			data.ShadowMaps.End();
+
 		}
 
-		for (int x = 0; x < sceneData.Objects.size(); ++x)
-		{
-			const auto &mesh = sceneData.Objects[x];
-			for (const auto &subm : mesh.Mesh->GetSubMeshes())
-			{
-				data.MeshesInLevel++;
+		sceneData.RenderObjectCuller.SetCullingFrustum(cameraData.ViewProjection);
+		sceneData.RenderObjectCuller.FetchCulledRenderProxies(data.CulledRenderProxies);
 
-				AABB worldAABB = subm.SubBounds.Transform(mesh.Transform);
-
-				// Camera culling
-				if (worldAABB.IntersectsFrustum(cameraFrustum))
-				{
-					data.CulledRenderObjects.push_back({mesh.Mesh, subm, mesh.Entity, x});
-				}
-
-				// Shadow culling
-				for (uint32_t i = 0; i < numLights; ++i)
-				{
-					for (int j = 0; j < shadowMaps[i].NumSlices; ++j)
-					{
-						if (worldAABB.IntersectsFrustum(data.ShadowLightFrustums[i][j]))
-						{
-							data.ShadowRenderObjects[i][j].push_back({mesh.Mesh, subm, mesh.Entity, x});
-						}
-					}
-				}
-			}
-		}
-
-		viewDataBuffer.NumShadowMaps = data.ShadowMaps.GetNumShadowMaps();
-		viewDataBuffer.ShadowMapBuffer = data.ShadowMaps.GetSRV().GetViewIndex();
+		viewDataBuffer.NumShadowMaps = data.ShadowMaps.GetNumShadowMaps(frameIndex);
+		viewDataBuffer.ShadowMapBuffer = data.ShadowMaps.GetSRVIndex(frameIndex);
 		data.Frames.Get(frameIndex).ViewDataBuffer->Write();
+	}
+
+	void RenderScene(GraphBuilder& builder, SceneData& data)
+	{
+		for(uint32_t probe = 0; probe < data.ReflectionProbes.size(); ++probe)
+		{
+			for(uint32_t face = 0; face < 6; ++face)
+			{
+				ReflectionProbePass::AddPass(builder, data, probe, face);
+			}
+		}
 	}
 
 	ForwardRenderer::ForwardRenderer()
@@ -390,18 +356,10 @@ namespace Butterfly
 
 		for (auto &[scene, data] : m_sceneData)
 		{
-			const auto view = std::find_if(m_viewData.begin(), m_viewData.end(), [scene](const auto& entry)
-			{
-				return entry.first->GetScene() == scene;
-			});
-			if (view == m_viewData.end())
-			{
-				continue;
-			}
-
 			builder.BeginGPUMarker("Render Scene: " + scene->GetName());
+			RenderScene(builder, *data);
+			builder.EndGPUMarker();
 
-			const bool captureReflectionProbe = !data->ReflectionProbeMapCache.empty();
 			for (auto &[viewClient, viewData] : m_viewData)
 			{
 				if (viewClient->GetScene() != scene)
@@ -409,46 +367,24 @@ namespace Butterfly
 					continue;
 				}
 
-				const bool suppliesProbeShadows = captureReflectionProbe && viewClient == view->first;
-				if (viewClient->GetSettings().ShouldBeRendered || suppliesProbeShadows)
+				builder.BeginGPUMarker("View: " + viewClient->GetName());
+
+				SceneData &sceneData = *m_sceneData[viewClient->GetScene()];
+				RenderViewport(builder, *viewClient, sceneData, *viewData);
+
+				for (auto &extention : m_rendererExtentions)
 				{
-					builder.BeginGPUMarker("Shadows: " + viewClient->GetName());
-					ShadowRenderPipelineStage::AddPass(builder, *data, *viewData);
-					builder.EndGPUMarker();
+					ViewRenderContext context{*viewClient, sceneData, *viewData};
+					extention->OnRender(builder, context);
 				}
-			}
 
-			for (uint32_t probe = 0; probe < data->ReflectionProbes.size(); ++probe)
-			{
-				for (uint32_t face = 0; face < CUBEMAP_SLICES; ++face)
+				builder.AddPass("Prepare View Color for Sampling", [colorTarget = viewData->ColorTarget.get()](D3D12CommandList& list)
 				{
-					ReflectionProbePass::AddPass(builder, *data, *view->second, probe, face);
-				}
+					colorTarget->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+				});
+
+				builder.EndGPUMarker();
 			}
-
-			builder.EndGPUMarker();
-		}
-
-		// Record all commands to render all viewports.
-		for (auto &[client, data] : m_viewData)
-		{
-			builder.BeginGPUMarker("View " + client->GetName());
-
-			SceneData &sceneData = *m_sceneData[client->GetScene()];
-			const RenderSettings renderSettings = client->GetSettings();
-			RenderViewport(builder, sceneData, *data, renderSettings);
-
-			for(auto& extention : m_rendererExtentions)
-			{
-				ViewRenderContext context{*client, sceneData, *data};
-				extention->OnRender(builder, context);
-			}
-
-			builder.AddPass("Prepare View Color for Sampling", [colorTarget = data->ColorTarget.get()](D3D12CommandList& list)
-			{
-				colorTarget->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-			});
-			builder.EndGPUMarker();
 		}
 	}
 

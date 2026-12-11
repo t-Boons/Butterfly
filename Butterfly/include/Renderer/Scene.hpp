@@ -5,6 +5,7 @@
 #include "Renderer/SceneProxy.hpp"
 #include "Renderer/Material.hpp"
 
+#include "Renderer/FrustumCulling.hpp"
 
 namespace Butterfly
 {
@@ -17,7 +18,7 @@ namespace Butterfly
     {
     public:
         SceneBuilder(SceneData& sceneData);
-        void AddObject(const MeshProxy& object);
+        void AddObject(const ModelProxy& object);
 		void AddLight(const LightProxy& light);
         void SetEnviroment(const EnviromentProxy& component);
         void AddReflectionProbe(const ReflectionProbeProxy& probe);
@@ -51,11 +52,12 @@ namespace Butterfly
 	{
 		SceneData();
 
-		std::vector<MeshProxy> Objects;
 		std::vector<LightProxy> Lights;
         std::vector<ReflectionProbeProxy> ReflectionProbes;
         EnviromentProxy EnviromentSource{};
         bool IsEnviromentDirty = false;
+
+        FrustumCuller RenderObjectCuller;
         
         struct SkyEnviromentMap
         {
@@ -84,8 +86,6 @@ namespace Butterfly
 
 			ScopePtr<MaterialLibrary> Materials;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::Light>> LightDataBuffer;
-			ScopePtr<TypedStructuredBuffer<GPUStructs::Model>> ModelDataBuffer;
-			ScopePtr<TypedStructuredBuffer<GPUStructs::Mesh>> MeshDataBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::ReflectionProbe>> ReflectionProbeBuffer;
 			ScopePtr<TypedStructuredBuffer<GPUStructs::DebugLine>> DebugLineBuffer;
 		};
@@ -96,8 +96,6 @@ namespace Butterfly
 		const TypedConstantBuffer<GPUStructs::SceneData>& GetSceneDataBuffer() const { return *Frames.Get(FrameIndex).SceneDataBuffer; }
 		const MaterialLibrary& GetMaterialLibrary() const { return *Frames.Get(FrameIndex).Materials; }
 		const TypedStructuredBuffer<GPUStructs::Light>& GetLightDataBuffer() const { return *Frames.Get(FrameIndex).LightDataBuffer; }
-		const TypedStructuredBuffer<GPUStructs::Model>& GetModelDataBuffer() const { return *Frames.Get(FrameIndex).ModelDataBuffer; }
-		const TypedStructuredBuffer<GPUStructs::Mesh>& GetMeshDataBuffer() const { return *Frames.Get(FrameIndex).MeshDataBuffer; }
 		const TypedStructuredBuffer<GPUStructs::ReflectionProbe>& GetReflectionProbeBuffer() const { return *Frames.Get(FrameIndex).ReflectionProbeBuffer; }
 		const TypedStructuredBuffer<GPUStructs::DebugLine>& GetDebugLineBuffer() const { return *Frames.Get(FrameIndex).DebugLineBuffer; }
 	};

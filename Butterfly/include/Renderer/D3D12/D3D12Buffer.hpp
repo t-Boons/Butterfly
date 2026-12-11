@@ -109,6 +109,11 @@ namespace Butterfly
 			m_numWritten = 0;
 		}
 
+		uint32_t Size() const
+		{
+			return static_cast<uint32_t>(Data.size());
+		}
+
 		std::vector<T> Data;
 		
 		private:

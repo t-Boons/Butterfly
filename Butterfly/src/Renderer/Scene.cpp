@@ -9,6 +9,7 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/ReflectionProbeComponent.hpp"
 #include "Level/Registry/IDComponent.hpp"
+#include "Renderer/FrustumCulling.hpp"
 
 namespace Butterfly
 {
@@ -17,9 +18,9 @@ namespace Butterfly
     {
     }
 
-    void SceneBuilder::AddObject(const MeshProxy& object)
+    void SceneBuilder::AddObject(const ModelProxy& object)
     {
-        m_sceneData.Objects.push_back(object);
+        m_sceneData.RenderObjectCuller.AddModelProxy(object);
     }
 
     void SceneBuilder::AddLight(const LightProxy& light)
@@ -62,10 +63,10 @@ namespace Butterfly
             AssetManager &as = Application::Get().GetAssetManager();
             MeshAsset *mesh = as.Resolve<MeshAsset>(meshRenderer.GetMeshHandle());
 
-            MeshProxy object;
+            ModelProxy object;
             object.Mesh = mesh;
             object.Entity = entity;
-            object.Transform = transform.GetWorldMatrix();
+            object.ModelMatrix = transform.GetWorldMatrix();
 
             builder.AddObject(object);
         }
@@ -73,7 +74,7 @@ namespace Butterfly
         for (const auto &[entity, lightComponent, transform, idComponent] : Application::Get().GetLevel().GetEntityRegistry().view<LightComponent, TransformComponent, IDComponent>().each())
         {
             LightProxy light;
-            light.Type = static_cast<uint32_t>(lightComponent.GetType());
+            light.Type = lightComponent.GetType();
             light.Color = lightComponent.GetColor();
             light.Range = lightComponent.GetRange();
             light.InnerConeAngleCos = glm::cos(glm::radians(lightComponent.GetInnerConeAngle() * 0.5f));
@@ -148,12 +149,6 @@ namespace Butterfly
             Frames.Get(i).ReflectionProbeBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::ReflectionProbe>>(desc);
         }
 
-        desc.NumElements = 512;
-        for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
-        {
-            Frames.Get(i).ModelDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Model>>(desc);
-            Frames.Get(i).MeshDataBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::Mesh>>(desc);
-        }
         desc.NumElements = NUM_DEBUG_VERTICES;
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {

@@ -34,7 +34,7 @@ namespace Butterfly
 	class ReflectionProbePass
 	{
 	public:
-		static void AddPass(GraphBuilder &builder, SceneData& sceneData, const ViewData& viewData, uint32_t probeIndex, uint32_t face);
+		static void AddPass(GraphBuilder &builder, SceneData& sceneData, uint32_t probeIndex, uint32_t face);
 	};
 
 	class DebugLinesPass

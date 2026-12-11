@@ -172,19 +172,12 @@ namespace Butterfly
 	{
 		builder.AddPass("ShadowMap", [&viewData, &sceneData](D3D12CommandList& list)
 			{
-				const std::array<ShadowMap, MAX_SHADOW_MAPS>& shadowMaps = viewData.ShadowMaps.GetShadowMaps();
-				const auto& firstValidShadow = std::find_if(shadowMaps.begin(), shadowMaps.end(), [](const ShadowMap& l) { return l.ShadowMapTexture != nullptr; });
-				if (firstValidShadow == shadowMaps.end())
+				if(viewData.ShadowMaps.GetNumShadowMaps(sceneData.FrameIndex) == 0)
 				{
 					return;
 				}
 
 				list.StartRasterPass("ShadowMap Pass");
-
-				list.SetRenderTargets({ .DepthStencilTarget = firstValidShadow->ShadowMapTexture.get() });
-				list.ClearRenderTargets({ .DepthStencilTarget = firstValidShadow->ShadowMapTexture.get() });
-
-				list.SetViewport(RenderViewport::FromTexture(*firstValidShadow->ShadowMapTexture));
 
 				GraphicsPSOInfo pso;
 				pso.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
@@ -194,22 +187,20 @@ namespace Butterfly
 				pso.VertexShader = D3D12Device::GetOrCreateShader("ShadowMap_vs.hlsl");
 				list.SetGraphicsPSO(pso);
 
-				for (uint32_t shadowMapIndex = 0; shadowMapIndex < MAX_SHADOW_MAPS; shadowMapIndex++)
+				const uint32_t numShadowMaps = viewData.ShadowMaps.GetNumShadowMaps(sceneData.FrameIndex);
+				for (uint32_t shadowMapIndex = 0; shadowMapIndex < numShadowMaps; shadowMapIndex++)
 				{
-					const ShadowMap& shadowMap = shadowMaps[shadowMapIndex];
-
-					if (!shadowMap.ShadowMapTexture)
-					{
-						continue;
-					}
-
+					const GPUStructs::ShadowMap& shadowMap = viewData.ShadowMaps.GetShadowMap(sceneData.FrameIndex, shadowMapIndex);
+					Texture& shadowMapTexture = viewData.ShadowMaps.GetShadowMapTexture(sceneData.FrameIndex, shadowMapIndex);
+					
 					for (uint32_t slice = 0; slice < shadowMap.NumSlices; slice++)
 					{
-						list.SetRenderTargets({ .DepthStencilTarget = shadowMap.ShadowMapTexture.get(), .DepthStencilSlice = slice });
-						list.ClearRenderTargets({ .DepthStencilTarget = shadowMap.ShadowMapTexture.get(), .Slice = slice });
+						list.SetRenderTargets({ .DepthStencilTarget = &shadowMapTexture, .DepthStencilSlice = slice });
+						list.ClearRenderTargets({ .DepthStencilTarget = &shadowMapTexture, .Slice = slice });
 
+						list.SetViewport(RenderViewport::FromTexture(shadowMapTexture));
 
-						for (const auto& renderObject : viewData.ShadowRenderObjects[shadowMapIndex][slice])
+						for (const auto& renderObject : viewData.ShadowMaps.GetCulledRenderProxies(sceneData.FrameIndex, shadowMapIndex, slice).Data)
 						{
 							MeshAsset* mesh = renderObject.MeshAsset;
 
@@ -224,22 +215,20 @@ namespace Butterfly
 								.Add(slice)
 								.Submit();
 
-
-								
 							list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 						}
 					}
 				}
 
-				list.EndRasterPass();
-
-				for (const ShadowMap& shadowMap : shadowMaps)
+				for (const auto& [uuid, shadowMapEntry] : viewData.ShadowMaps.GetShadowMapEntries())
 				{
-					if (shadowMap.ShadowMapTexture)
+					if (shadowMapEntry.ShadowMapTexture)
 					{
-						shadowMap.ShadowMapTexture->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+						shadowMapEntry.ShadowMapTexture->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 					}
 				}
+
+				list.EndRasterPass();
 			});
 	}
 
@@ -263,7 +252,7 @@ namespace Butterfly
 
 				list.SetGraphicsPSO(psoInfo);
 
-				for (const RenderProxy& renderObject : viewData.CulledRenderObjects)
+				for (const RenderProxy& renderObject : viewData.CulledRenderProxies.Data)
 				{
 					MeshAsset* mesh = renderObject.MeshAsset;
 
@@ -294,7 +283,7 @@ namespace Butterfly
 			});
 	}
 
-	void ReflectionProbePass::AddPass(GraphBuilder &builder, SceneData& sceneData, const ViewData& viewData, uint32_t probeIndex, uint32_t face)
+	void ReflectionProbePass::AddPass(GraphBuilder &builder, SceneData& sceneData, uint32_t probeIndex, uint32_t face)
 	{
 		const UUID& probeID = sceneData.ReflectionProbes[probeIndex].ReflectionProbeEntityID;
 		const auto probeMap = sceneData.ReflectionProbeMapCache.find(probeID);
@@ -302,8 +291,8 @@ namespace Butterfly
 		{
 			return;
 		}
-
-		builder.AddPass("ReflectionProbePass", [&sceneData, &viewData, &reflectionProbeMap = probeMap->second, probeIndex, face](D3D12CommandList &list)
+		/*
+		builder.AddPass("ReflectionProbePass", [&sceneData, &reflectionProbeMap = probeMap->second, probeIndex, face](D3D12CommandList &list)
 			{
 				if (sceneData.SkyEnviroment.Color)
 				{
@@ -353,7 +342,7 @@ namespace Butterfly
 				for (uint32_t i = 0; i < sceneData.Objects.size(); i++)
 				{
 					const uint32_t objectIndex = i;
-					MeshProxy &meshObject = sceneData.Objects[i];
+					ModelProxy &meshObject = sceneData.Objects[i];
 					MeshAsset *mesh = meshObject.Mesh;
 
 					list.SetIndexBuffer(*mesh->GPUIndices);
@@ -362,7 +351,6 @@ namespace Butterfly
 					{
 						ShaderVariableBuilder(list)
 							.Add(sceneData.GetSceneDataBuffer().GetCBV())
-							.Add(viewData.GetViewDataBuffer().GetCBV())
 
 							.Add(probeIndex)
 							.Add(face)
@@ -392,7 +380,7 @@ namespace Butterfly
 					GraphicsCommands::GenerateIrradiance(list, *reflectionProbeMap.Color, *reflectionProbeMap.Irradiance, 32);
 					GraphicsCommands::GeneratePrefilter(list, *reflectionProbeMap.Color, *reflectionProbeMap.Prefilter);
 				}
-			});
+			});*/
 	}
 
 	void DebugLinesPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)

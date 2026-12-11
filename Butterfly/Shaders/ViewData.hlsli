@@ -13,14 +13,15 @@ struct ViewData
 
     ShadowMap GetShadowMap(int index)
     {
+        if (index < 0 || index >= NumShadowMaps)
+        {
+            ShadowMap shadowMap = (ShadowMap)0;
+            shadowMap.ShadowMapTextureIndex = -1;
+            return shadowMap;
+        }
+
         StructuredBuffer<ShadowMap> shadowMapBuffer = ResourceDescriptorHeap[ShadowMapBuffer];
         return shadowMapBuffer[index];
-    }
-
-    float GetCameraDepth(float3 worldPosition)
-    {
-        float3 forward = mul(Camera.InvView, float4(0.0, 0.0, 1.0, 0.0)).xyz;
-        return dot(worldPosition - Camera.Position, forward);
     }
 };
 

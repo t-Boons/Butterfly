@@ -68,6 +68,7 @@ add_library(Butterfly STATIC
     src/Renderer/View.cpp
     src/Renderer/Scene.cpp
     src/Renderer/DebugRenderer.cpp
+    src/Renderer/FrustumCulling.cpp
 
 
     src/Renderer/Graph/Graph.cpp
