@@ -1,56 +1,12 @@
 #include "Renderer/ShadowMap.hpp"
 #include "Renderer/D3D12/D3D12Api.hpp"
-#include "Level/Registry/TransformComponent.hpp"
-
 #include "Renderer/Scene.hpp"
 #include "Renderer/View.hpp"
 
 namespace Butterfly
 {
-	namespace Utils
+	namespace
 	{
-		TextureDesc ShadowMapTextureDesc(uint32_t resolution, const std::string& name, LightType type)
-		{
-			TextureDesc desc;
-			desc.Width = resolution;
-			desc.Height = resolution;
-			desc.Format = DXGI_FORMAT_D32_FLOAT;
-			desc.ViewTypes = TextureDesc::ViewType::DepthStencilable | TextureDesc::ViewType::ShaderResource;
-			desc.DebugName = name;
-
-			if (type == LightType::Directional)
-			{
-				desc.ArraySize = MAX_CASCADES;
-			}
-
-			if (type == LightType::Point)
-			{
-				desc.ArraySize = CUBEMAP_SLICES;
-			}
-
-			if (type == LightType::Spot)
-			{
-				desc.ArraySize = 1;
-			}
-
-			return desc;
-		}
-
-		int GetShadowMapTextureView(const UUID& lightID, Texture& texture,LightType type)
-		{
-			switch(type)
-			{
-				case LightType::Directional:
-					return texture.GetSRV(SRVTextureViewInfo::Texture2DArray()).GetViewIndex();
-				case LightType::Point:
-					return texture.GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
-				case LightType::Spot:
-					return texture.GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
-				default:
-					return -1;
-			}
-		}
-
 		std::array<glm::vec3, 8> GetFrustumCorners(const glm::mat4& viewProjection)
 		{
 			const glm::mat4 inverseViewProjection = glm::inverse(viewProjection);
@@ -65,209 +21,283 @@ namespace Butterfly
 			return out;
 		}
 
-		void GetCascadeSplitDirectionalLight(const std::array<float, MAX_CASCADES>& cascadeSplits, const std::array<glm::vec3, 8>& frustumCorners, float cameraNear, float cameraFar, const glm::vec3& lightDirection, float shadowMapSize, std::array<glm::mat4, CUBEMAP_SLICES>& lightProjections, std::array<float, MAX_CASCADES>& texelSizes)
+		void FitDirectionalCascade(const std::array<glm::vec3, 8>& corners, const LightProxy& light, glm::mat4& viewProjection, float& texelSize)
 		{
-			float previousSplit = cameraNear;
-			const glm::vec3 direction = glm::normalize(lightDirection);
-
+			const glm::vec3 direction = glm::normalize(light.Direction);
 			glm::vec3 up(0.0f, 1.0f, 0.0f);
 			if (glm::abs(glm::dot(direction, up)) > 0.99f)
 			{
 				up = glm::vec3(0.0f, 0.0f, 1.0f);
 			}
 
-			for (uint32_t cascade = 0; cascade < MAX_CASCADES; ++cascade)
-			{
-				const float splitNear = previousSplit;
-				const float splitFar = cascadeSplits[cascade];
-				previousSplit = splitFar;
+			glm::vec3 center(0.0f);
+			for (const glm::vec3& corner : corners) center += corner;
+			center /= 8.0f;
 
-				const float nearT = (splitNear - cameraNear) / (cameraFar - cameraNear);
-				const float farT = (splitFar - cameraNear) / (cameraFar - cameraNear);
+			float radius = 0.0f;
+			for (const glm::vec3& corner : corners)
+			{
+				radius = glm::max(radius, glm::length(corner - center));
+			}
+			radius = glm::ceil(radius * 16.0f) / 16.0f;
+
+			texelSize = (2.0f * radius) / light.ShadowResolution;
+			const glm::mat4 rotView = glm::lookAt(glm::vec3(0.0f), direction, up);
+
+			glm::vec3 centerLS = glm::vec3(rotView * glm::vec4(center, 1.0f));
+			centerLS.x = glm::floor(centerLS.x / texelSize) * texelSize;
+			centerLS.y = glm::floor(centerLS.y / texelSize) * texelSize;
+
+			center = glm::vec3(glm::inverse(rotView) * glm::vec4(centerLS, 1.0f));
+
+			const float farLength = radius * 3.0f;
+			const glm::vec3 lightPosition = center - direction * farLength;
+			const glm::mat4 lightView = glm::lookAt(lightPosition, center, up);
+
+			const glm::mat4 lightProjection = glm::ortho(-radius, radius, -radius, radius, 0.1f, farLength * 2.0f);
+			viewProjection = lightProjection * lightView;
+		}
+
+		GPUStructs::ShadowMap BuildViewShadow(const LightProxy& light, const CameraData& camera, Texture& texture)
+		{
+			GPUStructs::ShadowMap shadow{};
+			shadow.NumSlices = std::clamp(light.NumCascades, 1, MAX_CASCADES);
+			shadow.CascadeSplits = light.CascadeSplits;
+			shadow.ShadowMapTextureIndex = texture.GetSRV(SRVTextureViewInfo::Texture2DArray()).GetViewIndex();
+			shadow.Resolution = static_cast<float>(light.ShadowResolution);
+
+			const auto corners = GetFrustumCorners(camera.ViewProjection);
+			float previousSplit = camera.Near;
+			for (int cascade = 0; cascade < shadow.NumSlices; ++cascade)
+			{
+				const float split = shadow.CascadeSplits[cascade];
+				const float nearT = (previousSplit - camera.Near) / (camera.Far - camera.Near);
+				const float farT = (split - camera.Near) / (camera.Far - camera.Near);
+				previousSplit = split;
 
 				std::array<glm::vec3, 8> cascadeCorners;
-				for (uint32_t i = 0; i < 4; ++i)
+				for (size_t i = 0; i < 4; ++i)
 				{
-					cascadeCorners[i] = glm::mix(frustumCorners[i], frustumCorners[i + 4], nearT);
-					cascadeCorners[i + 4] = glm::mix(frustumCorners[i], frustumCorners[i + 4], farT);
+					cascadeCorners[i] = glm::mix(corners[i], corners[i + 4], nearT);
+					cascadeCorners[i + 4] = glm::mix(corners[i], corners[i + 4], farT);
 				}
-
-				glm::vec3 center(0.0f);
-				for (const glm::vec3& corner : cascadeCorners) center += corner;
-				center /= 8.0f;
-
-				float radius = 0.0f;
-				for (const glm::vec3& corner : cascadeCorners)
-				{
-					radius = glm::max(radius, glm::length(corner - center));
-				}
-				radius = glm::ceil(radius * 16.0f) / 16.0f;
-
-				const float texelSize = (2.0f * radius) / shadowMapSize;
-				const glm::mat4 rotView = glm::lookAt(glm::vec3(0.0f), direction, up);
-
-				glm::vec3 centerLS = glm::vec3(rotView * glm::vec4(center, 1.0f));
-				centerLS.x = glm::floor(centerLS.x / texelSize) * texelSize;
-				centerLS.y = glm::floor(centerLS.y / texelSize) * texelSize;
-
-				center = glm::vec3(glm::inverse(rotView) * glm::vec4(centerLS, 1.0f));
-
-				float farLength = radius * 3.0f;
-				const glm::vec3 lightPosition = center - direction * farLength;
-				const glm::mat4 lightView = glm::lookAt(lightPosition, center, up);
-
-				const glm::mat4 lightProjection = glm::ortho(-radius, radius, -radius, radius, 0.1f, farLength * 2.0f);
-				lightProjections[cascade] = lightProjection * lightView;
-				texelSizes[cascade] = texelSize;
+				FitDirectionalCascade(cascadeCorners, light, shadow.LightViewProjections[cascade], shadow.TexelSizes[cascade]);
 			}
-		}
-	}
-
-	ShadowMapBuffer::ShadowMapBuffer()
-	{
-		for(uint32_t i = 0; i < NUM_RENDER_BUFFERS; i++)
-		{
-			TypedStructuredBufferDesc desc;
-			desc.NumElements = MAX_SHADOW_MAPS;
-			desc.HeapType = HeapType::Upload;
-			m_gpuShadowMapsBuffer.Get(i) = MakeScope<TypedStructuredBuffer<GPUStructs::ShadowMap>>(desc);
-		}
-	}
-
-	void ShadowMapBuffer::Start(uint32_t frameIndex)
-	{
-		BF_CORE_ASSERT(m_currentFrameIndex == -1, "Start called while another frame is active");
-
-		m_currentFrameIndex = frameIndex;
-		m_gpuShadowMapsBuffer.Get(frameIndex)->Clear();
-		m_shadowMapCacheIDs.clear();
-
-		for (auto& [key, entry] : m_shadowTextures)
-		{
-			entry.Used = false;
-		}
-	}
-
-	void ShadowMapBuffer::End()
-	{
-		BF_CORE_ASSERT(m_currentFrameIndex != -1, "End called without an active frame");
-		m_gpuShadowMapsBuffer.Get(m_currentFrameIndex)->Write();
-		m_currentFrameIndex = -1;
-
-		std::erase_if(m_shadowTextures, [](const auto& pair) { return !pair.second.Used; });
-	}
-
-	int ShadowMapBuffer::CreateShadowMap(const UUID &lightID, const ShadowMapCreateInfo &info, FrustumCuller& culler)
-	{
-		BF_CORE_ASSERT(m_currentFrameIndex != -1, "CreateShadowMap called without an active frame");
-
-		if(m_gpuShadowMapsBuffer.Get(m_currentFrameIndex)->Data.size() >= MAX_SHADOW_MAPS)
-		{
-			BF_CORE_LOG_WARN("GPU CSM Shadow Maps buffer is full");
-			return -1;
+			return shadow;
 		}
 
-		GPUStructs::ShadowMap shadow;
-		shadow.ShadowMapTextureIndex = FetchShadowMapView(lightID, info);
-
-		if (info.Type == LightType::Directional)
+		GPUStructs::ShadowMap BuildProbeShadow(const LightProxy& light, const ReflectionProbeProxy& probe, Texture& texture)
 		{
-			shadow.NumSlices = info.NumCascades;
-			shadow.CascadeSplits = info.CascadeSplits;
-
-			const auto corners = Utils::GetFrustumCorners(info.CamViewProjection);
-			Utils::GetCascadeSplitDirectionalLight(info.CascadeSplits, corners, info.CamNear, info.CamFar, info.LightDirection, info.Resolution,
-												   shadow.LightViewProjections, shadow.TexelSizes);
-		}
-
-		if (info.Type == LightType::Point)
-		{
-			shadow.NumSlices = CUBEMAP_SLICES;
-
-			std::array<glm::mat4, CUBEMAP_SLICES> shadowViews;
-			Utils::GetCubemapViewMatrices(info.LightPosition, shadowViews, 0.1f, info.Range);
-			
-			const glm::mat4 shadowProj = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, info.Range);
-			for (uint32_t face = 0; face < CUBEMAP_SLICES; face++)
-			{
-				shadow.LightViewProjections[face] = shadowProj * shadowViews[face];
-			}
-		}
-
-		if (info.Type == LightType::Spot)
-		{
+			GPUStructs::ShadowMap shadow{};
 			shadow.NumSlices = 1;
+			shadow.CascadeSplits[0] = ReflectionProbeProxy::FarPlane;
+			shadow.ShadowMapTextureIndex = texture.GetSRV(SRVTextureViewInfo::Texture2DArray()).GetViewIndex();
+			shadow.Resolution = static_cast<float>(light.ShadowResolution);
 
-			const float halfAngle = glm::acos(glm::clamp(info.OuterConeAngleCos, -1.0f, 1.0f));
+			std::array<glm::vec3, 8> corners;
+			size_t index = 0;
+			for (float z : { -1.0f, 1.0f })
+			{
+				for (float y : { -1.0f, 1.0f })
+				{
+					for (float x : { -1.0f, 1.0f })
+					{
+						corners[index++] = probe.Position + glm::vec3(x, y, z) * ReflectionProbeProxy::FarPlane;
+					}
+				}
+			}
+			FitDirectionalCascade(corners, light, shadow.LightViewProjections[0], shadow.TexelSizes[0]);
+			return shadow;
+		}
+
+		GPUStructs::ShadowMap BuildPunctualShadow(const LightProxy& light, Texture& texture)
+		{
+			GPUStructs::ShadowMap shadow{};
+			shadow.Resolution = static_cast<float>(light.ShadowResolution);
+			if (light.Type == LightType::Point)
+			{
+				shadow.NumSlices = CUBEMAP_SLICES;
+				shadow.ShadowMapTextureIndex = texture.GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
+
+				std::array<glm::mat4, CUBEMAP_SLICES> shadowViews;
+				Utils::GetCubemapViewMatrices(light.Position, shadowViews, 0.1f, light.Range);
+
+				const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.Range);
+				for (uint32_t face = 0; face < CUBEMAP_SLICES; ++face)
+				{
+					shadow.LightViewProjections[face] = projection * shadowViews[face];
+				}
+				return shadow;
+			}
+
+			shadow.NumSlices = 1;
+			shadow.ShadowMapTextureIndex = texture.GetSRV(SRVTextureViewInfo::Texture2D()).GetViewIndex();
+
+			const float halfAngle = glm::acos(glm::clamp(light.OuterConeAngleCos, -1.0f, 1.0f));
 			const float fov = glm::clamp(2.0f * halfAngle, glm::radians(0.1f), glm::radians(175.0f));
-			const glm::mat4 shadowProj = glm::perspective(fov, 1.0f, 0.1f, info.Range);
-			shadow.LightViewProjections[0] = shadowProj * glm::lookAt(info.LightPosition, info.LightPosition + info.LightDirection, glm::vec3(0.0f, 1.0f, 0.0f));
+			const glm::mat4 projection = glm::perspective(fov, 1.0f, 0.1f, light.Range);
+			shadow.LightViewProjections[0] = projection * glm::lookAt(light.Position, light.Position + light.Direction, glm::vec3(0.0f, 1.0f, 0.0f));
+			return shadow;
 		}
 
-
-		auto it = m_shadowTextures.find(lightID);
-		for(uint32_t slice = 0; slice < shadow.NumSlices; ++slice)
+		void CullShadowDraw(ShadowMapDraw& draw, FrustumCuller& culler)
 		{
-			culler.SetCullingFrustum(shadow.LightViewProjections[slice]);
-			CulledRenderProxies culled;
-			culler.FetchCulledRenderProxies(culled);
-			it->second.CulledProxies[slice] = std::move(culled);
+			for (int slice = 0; slice < draw.Data.NumSlices; ++slice)
+			{
+				culler.SetCullingFrustum(draw.Data.LightViewProjections[slice]);
+				culler.FetchCulledRenderProxies(draw.CulledProxies[slice]);
+			}
 		}
 
-		auto &gpuBuffer = m_gpuShadowMapsBuffer.Get(m_currentFrameIndex)->Data;
-		gpuBuffer.push_back(shadow);
-		m_shadowMapCacheIDs.push_back(lightID);
-		return static_cast<uint32_t>(gpuBuffer.size() - 1);
+
+		void UploadShadowMaps(ScopePtr<TypedStructuredBuffer<GPUStructs::ShadowMap>>& buffer, uint32_t numLights,
+			const std::vector<ShadowMapDraw>& draws, const std::vector<ShadowMapDraw>& sceneDraws = {})
+		{
+			if (!buffer || buffer->GetNumElements() < numLights)
+			{
+				TypedStructuredBufferDesc desc;
+				desc.NumElements = std::max(numLights, static_cast<uint32_t>(MAX_SHADOW_MAPS));
+				desc.HeapType = HeapType::Upload;
+				buffer = MakeScope<TypedStructuredBuffer<GPUStructs::ShadowMap>>(desc);
+			}
+
+			buffer->Clear();
+			buffer->Data.resize(numLights);
+			for (const auto& draw : sceneDraws)
+			{
+				buffer->Data[draw.LightIndex] = draw.Data;
+			}
+			for (const auto& draw : draws)
+			{
+				buffer->Data[draw.LightIndex] = draw.Data;
+			}
+			buffer->Write();
+		}
 	}
 
-	const CulledRenderProxies& ShadowMapBuffer::GetCulledRenderProxies(uint32_t frameIndex, int shadowMapIndex, int slice) const
+	Texture* ShadowMapBuffer::CreateShadowMap(const UUID& lightID, LightType type, uint32_t resolution, uint64_t frameNumber, uint32_t numCascades)
 	{
-		const UUID& id = m_shadowMapCacheIDs[shadowMapIndex];
-		const auto it = m_shadowTextures.find(id);
-		BF_CORE_ASSERT(it != m_shadowTextures.end(), "Shadow map texture not found for the given ID: %s", id.ToString().c_str());
-		return it->second.CulledProxies[slice];
-	}
+		if (m_frameNumber != frameNumber)
+		{
+			// Keep textures requested last frame so the current frame can reuse them.
+			for (auto it = m_shadowTextures.begin(); it != m_shadowTextures.end();)
+			{
+				if (it->second.LastUsedFrame != m_frameNumber)
+				{
+					it = m_shadowTextures.erase(it);
+				}
+				else
+				{
+					++it;
+				}
+			}
+			m_frameNumber = frameNumber;
+		}
 
-	int ShadowMapBuffer::FetchShadowMapView(const UUID& lightID, const ShadowMapCreateInfo& info)
-	{
+		uint32_t numSlices = 1;
+		switch (type)
+		{
+			case LightType::Directional: numSlices = numCascades; break;
+			case LightType::Point: numSlices = CUBEMAP_SLICES; break;
+			case LightType::Spot: break;
+		}
+
 		auto& entry = m_shadowTextures[lightID];
-		if (!entry.ShadowMapTexture || entry.Type != info.Type || entry.ShadowMapTexture->GetWidth() != info.Resolution)
+		if (!entry.ShadowMapTexture || entry.Type != type || entry.ShadowMapTexture->GetWidth() != resolution
+			|| entry.ShadowMapTexture->GetArraySize() != numSlices)
 		{
-			TextureDesc desc = Utils::ShadowMapTextureDesc(info.Resolution, "ShadowMap: " + lightID.ToString(), info.Type);
+			TextureDesc desc;
+			desc.Width = resolution;
+			desc.Height = resolution;
+			desc.Format = DXGI_FORMAT_D32_FLOAT;
+			desc.ViewTypes = TextureDesc::DepthStencilable | TextureDesc::ShaderResource;
+			desc.ArraySize = numSlices;
+			desc.DebugName = "ShadowMap: " + lightID.ToString();
+
 			entry.ShadowMapTexture = D3D12Device::CreateTexture(desc);
-			entry.Type = info.Type;
+			entry.Type = type;
 		}
-		entry.Used = true;
-		return Utils::GetShadowMapTextureView(lightID, *entry.ShadowMapTexture, entry.Type);
+		entry.LastUsedFrame = frameNumber;
+		return entry.ShadowMapTexture.get();
 	}
 
-	const GPUStructs::ShadowMap& ShadowMapBuffer::GetShadowMap(uint32_t frameIndex, int shadowMapIndex) const
+	void SceneDataShadows::Collect(const std::vector<LightProxy>& lights, uint32_t numLights, FrustumCuller& culler, uint32_t frameIndex)
 	{
-		return m_gpuShadowMapsBuffer.Get(frameIndex)->Data[shadowMapIndex];
+		++m_frameNumber;
+		m_draws.clear();
+		for (uint32_t lightIndex = 0; lightIndex < numLights; ++lightIndex)
+		{
+			const auto& light = lights[lightIndex];
+			if (!light.CastShadows || light.Type == LightType::Directional)
+			{
+				continue;
+			}
+
+			auto& draw = m_draws.emplace_back();
+			draw.LightIndex = lightIndex;
+			draw.DepthTexture = m_textures.CreateShadowMap(light.LightEntityID, light.Type, light.ShadowResolution, m_frameNumber);
+			draw.Data = BuildPunctualShadow(light, *draw.DepthTexture);
+			CullShadowDraw(draw, culler);
+		}
+
+		if (m_draws.empty())
+		{
+			m_textures = {};
+		}
+		UploadShadowMaps(m_buffers.Get(frameIndex), numLights, m_draws);
 	}
 
-	int ShadowMapBuffer::GetNumShadowMaps(uint32_t frameIndex) const
+	void ViewDataShadows::Collect(SceneData& scene, const CameraData& camera)
 	{
-		return static_cast<int>(m_gpuShadowMapsBuffer.Get(frameIndex)->Data.size());
+		++m_frameNumber;
+		m_draws.clear();
+		const uint32_t numLights = scene.GetLightDataBuffer().GetNumWritten();
+		for (uint32_t lightIndex = 0; lightIndex < numLights; ++lightIndex)
+		{
+			const auto& light = scene.Lights[lightIndex];
+			if (!light.CastShadows || light.Type != LightType::Directional)
+			{
+				continue;
+			}
+
+			auto& draw = m_draws.emplace_back();
+			draw.LightIndex = lightIndex;
+			draw.DepthTexture = m_textures.CreateShadowMap(light.LightEntityID, light.Type, light.ShadowResolution, m_frameNumber);
+			draw.Data = BuildViewShadow(light, camera, *draw.DepthTexture);
+			CullShadowDraw(draw, scene.RenderObjectCuller);
+		}
+
+		if (m_draws.empty())
+		{
+			m_textures = {};
+		}
+		UploadShadowMaps(m_buffers.Get(scene.FrameIndex), numLights, m_draws, scene.Shadows.GetDraws());
 	}
 
-	uint32_t ShadowMapBuffer::GetSRVIndex(uint32_t frameIndex) const
+	void ReflectionProbeShadows::Collect(SceneData& scene, const ReflectionProbeProxy& probe)
 	{
-		return m_gpuShadowMapsBuffer.Get(frameIndex)->GetSRV().GetViewIndex();
-	}
+		++m_frameNumber;
+		m_draws.clear();
+		const uint32_t numLights = scene.GetLightDataBuffer().GetNumWritten();
+		for (uint32_t lightIndex = 0; lightIndex < numLights; ++lightIndex)
+		{
+			const auto& light = scene.Lights[lightIndex];
+			if (!light.CastShadows || light.Type != LightType::Directional)
+			{
+				continue;
+			}
 
-	Texture& ShadowMapBuffer::GetShadowMapTexture(int frameIndex, int shadowMapIndex) const
-	{
-		const UUID& id = m_shadowMapCacheIDs[shadowMapIndex];
+			auto& draw = m_draws.emplace_back();
+			draw.LightIndex = lightIndex;
+			draw.DepthTexture = m_textures.CreateShadowMap(light.LightEntityID, light.Type, light.ShadowResolution, m_frameNumber, 1);
+			draw.Data = BuildProbeShadow(light, probe, *draw.DepthTexture);
+			CullShadowDraw(draw, scene.RenderObjectCuller);
+		}
 
-		auto it = m_shadowTextures.find(id);
-		BF_CORE_ASSERT(it != m_shadowTextures.end(), "Shadow map texture not found for the given ID: %s", id.ToString().c_str());
-
-		return *it->second.ShadowMapTexture;
-	}
-
-	const std::unordered_map<UUID, ShadowMapBuffer::ShadowMapCacheEntry>& ShadowMapBuffer::GetShadowMapEntries() const
-	{
-		return m_shadowTextures;
+		if (m_draws.empty())
+		{
+			m_textures = {};
+		}
+		UploadShadowMaps(m_buffers.Get(scene.FrameIndex), numLights, m_draws, scene.Shadows.GetDraws());
 	}
 }

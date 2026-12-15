@@ -168,16 +168,17 @@ namespace Butterfly
 			});
 	}
 
-	void ShadowRenderPipelineStage::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
+	void ShadowMapPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const std::vector<ShadowMapDraw>& draws,
+		const ShaderResourceView& shadowMaps, const char* name)
 	{
-		builder.AddPass("ShadowMap", [&viewData, &sceneData](D3D12CommandList& list)
-			{
-				if(viewData.ShadowMaps.GetNumShadowMaps(sceneData.FrameIndex) == 0)
-				{
-					return;
-				}
+		if (draws.empty())
+		{
+			return;
+		}
 
-				list.StartRasterPass("ShadowMap Pass");
+		builder.AddPass(name, [&sceneData, &draws, &shadowMaps, name](D3D12CommandList& list)
+			{
+				list.StartRasterPass(name);
 
 				GraphicsPSOInfo pso;
 				pso.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
@@ -187,30 +188,27 @@ namespace Butterfly
 				pso.VertexShader = D3D12Device::GetOrCreateShader("ShadowMap_vs.hlsl");
 				list.SetGraphicsPSO(pso);
 
-				const uint32_t numShadowMaps = viewData.ShadowMaps.GetNumShadowMaps(sceneData.FrameIndex);
-				for (uint32_t shadowMapIndex = 0; shadowMapIndex < numShadowMaps; shadowMapIndex++)
+				for (const auto& draw : draws)
 				{
-					const GPUStructs::ShadowMap& shadowMap = viewData.ShadowMaps.GetShadowMap(sceneData.FrameIndex, shadowMapIndex);
-					Texture& shadowMapTexture = viewData.ShadowMaps.GetShadowMapTexture(sceneData.FrameIndex, shadowMapIndex);
-					
-					for (uint32_t slice = 0; slice < shadowMap.NumSlices; slice++)
+					Texture& depthTexture = *draw.DepthTexture;
+					list.SetViewport(RenderViewport::FromTexture(depthTexture));
+
+					for (int slice = 0; slice < draw.Data.NumSlices; ++slice)
 					{
-						list.SetRenderTargets({ .DepthStencilTarget = &shadowMapTexture, .DepthStencilSlice = slice });
-						list.ClearRenderTargets({ .DepthStencilTarget = &shadowMapTexture, .Slice = slice });
+						const auto depthSlice = static_cast<uint32_t>(slice);
+						list.SetRenderTargets({ .DepthStencilTarget = &depthTexture, .DepthStencilSlice = depthSlice });
+						list.ClearRenderTargets({ .DepthStencilTarget = &depthTexture, .Slice = depthSlice });
 
-						list.SetViewport(RenderViewport::FromTexture(shadowMapTexture));
-
-						for (const auto& renderObject : viewData.ShadowMaps.GetCulledRenderProxies(sceneData.FrameIndex, shadowMapIndex, slice).Data)
+						for (const auto& renderObject : draw.CulledProxies[slice].Data)
 						{
 							MeshAsset* mesh = renderObject.MeshAsset;
 
 							list.SetIndexBuffer(*mesh->GPUIndices);
-
 							ShaderVariableBuilder(list)
-								.Add(mesh->GPUPositions->GetSRV())
 								.Add(sceneData.GetSceneDataBuffer().GetCBV())
-								.Add(viewData.GetViewDataBuffer().GetCBV())
-								.Add(shadowMapIndex)
+								.Add(mesh->GPUPositions->GetSRV())
+								.Add(shadowMaps)
+								.Add(static_cast<int>(draw.LightIndex))
 								.Add(renderObject.ModelDataArrayIndex)
 								.Add(slice)
 								.Submit();
@@ -220,17 +218,15 @@ namespace Butterfly
 					}
 				}
 
-				for (const auto& [uuid, shadowMapEntry] : viewData.ShadowMaps.GetShadowMapEntries())
+				for (const auto& draw : draws)
 				{
-					if (shadowMapEntry.ShadowMapTexture)
-					{
-						shadowMapEntry.ShadowMapTexture->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
-					}
+					draw.DepthTexture->GetResource().TransitionAll(list, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
 				}
 
 				list.EndRasterPass();
 			});
 	}
+
 
 	void ForwardRenderPass::AddPass(GraphBuilder& builder,const SceneData& sceneData, const ViewData& viewData)
 	{
@@ -283,105 +279,69 @@ namespace Butterfly
 			});
 	}
 
-	void ReflectionProbePass::AddPass(GraphBuilder &builder, SceneData& sceneData, uint32_t probeIndex, uint32_t face)
+	void ReflectionProbePass::AddPass(GraphBuilder& builder, SceneData& sceneData, uint32_t probeIndex, uint32_t face)
 	{
-		const UUID& probeID = sceneData.ReflectionProbes[probeIndex].ReflectionProbeEntityID;
-		const auto probeMap = sceneData.ReflectionProbeMapCache.find(probeID);
-		if (probeMap == sceneData.ReflectionProbeMapCache.end())
-		{
-			return;
-		}
-		/*
-		builder.AddPass("ReflectionProbePass", [&sceneData, &reflectionProbeMap = probeMap->second, probeIndex, face](D3D12CommandList &list)
+		const auto& probe = sceneData.ReflectionProbes[probeIndex];
+		auto& probeMap = sceneData.ReflectionProbeMapCache.at(probe.ReflectionProbeEntityID);
+
+		CulledRenderProxies culled;
+		sceneData.RenderObjectCuller.SetCullingFrustum(sceneData.GetReflectionProbeBuffer().Data[probeIndex].ViewProjection[face]);
+		sceneData.RenderObjectCuller.FetchCulledRenderProxies(culled);
+
+		builder.AddPass("Reflection Probe", [&sceneData, &probeMap, culled = std::move(culled), probeIndex, face](D3D12CommandList& list)
 			{
 				if (sceneData.SkyEnviroment.Color)
 				{
-					GraphicsCommands::Blit(list, *sceneData.SkyEnviroment.Color, *reflectionProbeMap.Color, face, face);
+					GraphicsCommands::Blit(list, *sceneData.SkyEnviroment.Color, *probeMap.Color, face, face);
 				}
 
-				list.StartRasterPass("Reflection Probe Pass");
+				list.StartRasterPass("Reflection Probe");
+				list.SetRenderTargets({ .ColorTargets = { probeMap.Color.get() }, .DepthStencilTarget = probeMap.Depth.get(),
+					.ColorSlice = face, .DepthStencilSlice = face });
+				list.ClearRenderTargets({ .ColorTarget = sceneData.SkyEnviroment.Color ? nullptr : probeMap.Color.get(),
+					.DepthStencilTarget = probeMap.Depth.get(), .ClearColor = sceneData.SkyEnviroment.SkyColor, .Slice = face });
+				list.SetViewport(RenderViewport::FromTexture(*probeMap.Color));
 
-				list.ClearRenderTargets({
-					.ColorTarget = sceneData.SkyEnviroment.Color ? nullptr : reflectionProbeMap.Color.get(),
-					.DepthStencilTarget = reflectionProbeMap.Depth.get(),
-					.ClearColor = sceneData.SkyEnviroment.SkyColor,
-					.Slice = face
-				});
+				GraphicsPSOInfo pso;
+				pso.DepthStencil.EnableDepth = true;
+				pso.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
+				auto* shader = D3D12Device::GetOrCreateCombinedShader("ReflectionProbe_vs_ps.hlsl", {});
+				pso.VertexShader = shader->GetVertexShader();
+				pso.PixelShader = shader->GetPixelShader();
+				list.SetGraphicsPSO(pso);
 
-				GraphicsHelpers::SetFullscreenViewportAndRect(list, reflectionProbeMap.Color->GetWidth(), reflectionProbeMap.Color->GetHeight());
-
-				GraphicsPSOInfo psoInfo;
-				psoInfo.DepthStencil.EnableDepth = true;
-				psoInfo.Rasterizer.CullMode = D3D12_CULL_MODE_BACK;
-				auto* shader = D3D12Device::GetOrCreateCombinedShader("ReflectionProbe_vs_ps.hlsl", { {"OUTPUT_LIT"}, {"USE_SKYBOX"} });
-				psoInfo.VertexShader = shader->GetVertexShader();
-				psoInfo.PixelShader = shader->GetPixelShader();
-
-				list.SetGraphicsPSO(psoInfo);
-
-				SamplerDesc pcssSamplerDesc;
-				pcssSamplerDesc.Desc.Filter = D3D12_FILTER_COMPARISON_MIN_MAG_LINEAR_MIP_POINT;
-				pcssSamplerDesc.Desc.AddressU = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.AddressV = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.AddressW = D3D12_TEXTURE_ADDRESS_MODE_BORDER;
-				pcssSamplerDesc.Desc.MipLODBias = 0.0f;
-				pcssSamplerDesc.Desc.MaxAnisotropy = 1;
-				pcssSamplerDesc.Desc.ComparisonFunc = D3D12_COMPARISON_FUNC_LESS_EQUAL;
-				pcssSamplerDesc.Desc.BorderColor[0] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[1] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[2] = 1.0f;
-				pcssSamplerDesc.Desc.BorderColor[3] = 1.0f;
-				pcssSamplerDesc.Desc.MinLOD = 0.0f;
-				pcssSamplerDesc.Desc.MaxLOD = 0.0f;
-
-				list.SetRenderTargets({.ColorTargets = {reflectionProbeMap.Color.get()},
-									   .DepthStencilTarget = reflectionProbeMap.Depth.get(),
-									   .ColorSlice = face,
-									   .DepthStencilSlice = face});
-
-				for (uint32_t i = 0; i < sceneData.Objects.size(); i++)
+				const auto& shadows = probeMap.Shadows.GetBuffer(sceneData.FrameIndex);
+				for (const RenderProxy& renderObject : culled.Data)
 				{
-					const uint32_t objectIndex = i;
-					ModelProxy &meshObject = sceneData.Objects[i];
-					MeshAsset *mesh = meshObject.Mesh;
+					list.SetIndexBuffer(*renderObject.MeshAsset->GPUIndices);
+					ShaderVariableBuilder(list)
+						.Add(sceneData.GetSceneDataBuffer().GetCBV())
+						.Add(shadows.GetSRV())
+						.Add(probeIndex)
+						.Add(face)
+						.Add(renderObject.ModelDataArrayIndex)
+						.Add(renderObject.ModelDataArrayIndex)
+						.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(renderObject.SubMesh.Material.GetID()))
+						.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
+						.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
+						.Add(D3D12Device::GetOrCreateSampler(SamplerComparisonDesc::LinearMipPointBorder(D3D12_COMPARISON_FUNC_LESS_EQUAL)))
+						.Add(sceneData.SkyEnviroment.Irradiance ? sceneData.SkyEnviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+						.Add(sceneData.SkyEnviroment.Prefilter ? sceneData.SkyEnviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
+						.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
+						.Submit();
 
-					list.SetIndexBuffer(*mesh->GPUIndices);
-
-					for (const MeshAsset::SubMesh &subMesh : mesh->GetSubMeshes())
-					{
-						ShaderVariableBuilder(list)
-							.Add(sceneData.GetSceneDataBuffer().GetCBV())
-
-							.Add(probeIndex)
-							.Add(face)
-
-							.Add(objectIndex)
-							.Add(objectIndex)
-							.Add(sceneData.GetMaterialLibrary().GetMaterialIndex(subMesh.Material.GetID()))
-
-							.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearClamp()))
-							.Add(D3D12Device::GetOrCreateSampler(SamplerDesc::LinearBorder()))
-							.Add(D3D12Device::GetOrCreateSampler(SamplerComparisonDesc::LinearMipPointBorder(D3D12_COMPARISON_FUNC_LESS_EQUAL)))
-
-							.Add(sceneData.SkyEnviroment.Color ? sceneData.SkyEnviroment.Color->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-							.Add(sceneData.SkyEnviroment.Irradiance ? sceneData.SkyEnviroment.Irradiance->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-							.Add(sceneData.SkyEnviroment.Prefilter ? sceneData.SkyEnviroment.Prefilter->GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex() : -1)
-							.Add(SharedRenderResources::Get().GetBRDFLUT().GetSRV(SRVTextureViewInfo::Texture2D()))
-							.Submit();
-
-						list.DrawIndexedInstanced(subMesh.IndexCount, 1, subMesh.IndexOffset, 0, 0);
-					}
+					list.DrawIndexedInstanced(renderObject.SubMesh.IndexCount, 1, renderObject.SubMesh.IndexOffset, 0, 0);
 				}
-
 				list.EndRasterPass();
 
 				if (face == CUBEMAP_SLICES - 1)
 				{
-					GraphicsCommands::GenerateIrradiance(list, *reflectionProbeMap.Color, *reflectionProbeMap.Irradiance, 32);
-					GraphicsCommands::GeneratePrefilter(list, *reflectionProbeMap.Color, *reflectionProbeMap.Prefilter);
+					GraphicsCommands::GenerateIrradiance(list, *probeMap.Color, *probeMap.Irradiance, probeMap.Irradiance->GetWidth());
+					GraphicsCommands::GeneratePrefilter(list, *probeMap.Color, *probeMap.Prefilter);
 				}
-			});*/
+			});
 	}
+
 
 	void DebugLinesPass::AddPass(GraphBuilder& builder, const SceneData& sceneData, const ViewData& viewData)
 	{

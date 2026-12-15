@@ -6,9 +6,11 @@
 #include "Renderer/Material.hpp"
 
 #include "Renderer/FrustumCulling.hpp"
+#include "Renderer/ShadowMap.hpp"
 
 namespace Butterfly
 {
+    class GraphBuilder;
     struct SceneData;
     class SkyEnviromentMap;
     class LightComponent;
@@ -58,6 +60,7 @@ namespace Butterfly
         bool IsEnviromentDirty = false;
 
         FrustumCuller RenderObjectCuller;
+        SceneDataShadows Shadows;
         
         struct SkyEnviromentMap
         {
@@ -75,6 +78,9 @@ namespace Butterfly
             ScopePtr<Texture> Depth;
             ScopePtr<Texture> Irradiance;
             ScopePtr<Texture> Prefilter;
+            ReflectionProbeShadows Shadows;
+            glm::vec3 CapturePosition{};
+            bool NeedsCapture = true;
             uint64_t CurrentFrame = 0;
         };
 
@@ -99,4 +105,7 @@ namespace Butterfly
 		const TypedStructuredBuffer<GPUStructs::ReflectionProbe>& GetReflectionProbeBuffer() const { return *Frames.Get(FrameIndex).ReflectionProbeBuffer; }
 		const TypedStructuredBuffer<GPUStructs::DebugLine>& GetDebugLineBuffer() const { return *Frames.Get(FrameIndex).DebugLineBuffer; }
 	};
+
+    void RenderScene(GraphBuilder& builder, SceneData& data);
+    void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex, GraphBuilder& builder);
 }

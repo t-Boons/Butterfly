@@ -184,7 +184,8 @@ void AssetLibrary::DrawFileCell(const LibraryIcon& icon, const std::string& name
 				}
 			};
 
-			traverse(model->RootNode.get(), entt::null);
+			if(model->RootNode)
+				traverse(model->RootNode.get(), entt::null);
 		}
 	}
 

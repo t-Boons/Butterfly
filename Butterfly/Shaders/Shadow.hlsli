@@ -149,7 +149,7 @@ inline float PCSS_CSM_Shadow(ShadowMap shadowMap, float3 worldPosition, float ca
                              SamplerState blockerSampler, SamplerComparisonState pcssSmp)
 {
     uint cascadeIndex = 0;
-    for (uint i = 0; i < MAX_CASCADES; ++i)
+    for (int i = 0; i < shadowMap.NumSlices; ++i)
     {
         if (cameraDepth <= shadowMap.CascadeSplits[i])
         {

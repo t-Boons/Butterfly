@@ -2,7 +2,7 @@
 #include "Renderer/D3D12/D3D12Api.hpp"
 #include "Renderer/GPUStructs.hpp"
 #include "Renderer/SceneProxy.hpp"
-#include "ShadowMap.hpp"
+#include "Renderer/ShadowMap.hpp"
 
 namespace Butterfly
 {
@@ -37,7 +37,7 @@ namespace Butterfly
 
         PerFrame<Frame> Frames;
         CameraData CurrentCameraData;
-        ShadowMapBuffer ShadowMaps;
+        ViewDataShadows Shadows;
         CulledRenderProxies CulledRenderProxies;
         uint32_t MeshesInLevel = 0;
         glm::ivec2 Size;
@@ -49,7 +49,9 @@ namespace Butterfly
         uint64_t FenceValue = 0;
     };
 
+    class GraphBuilder;
     class IScene;
+    struct SceneData;
     class IViewportClient
     {
     public:
@@ -63,4 +65,7 @@ namespace Butterfly
 
         virtual void OnResize(const glm::ivec2 &size) {}
     };
+
+    void RenderViewport(GraphBuilder& builder, const IViewportClient& viewClient, const SceneData& sceneData, ViewData& viewData);
+    void UpdateViewport(IViewportClient* client, ViewData& data, SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue);
 }

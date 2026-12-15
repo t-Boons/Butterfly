@@ -4,7 +4,6 @@
 #include "Normal.hlsli"
 #include "Surface.hlsli"
 #include "SceneData.hlsli"
-#include "ViewData.hlsli"
 #include "Model.hlsli"
 #include "Light.hlsli"
 #include "Ibl.hlsli"
@@ -13,6 +12,7 @@
 struct ReflectionProbeBindings
 {
     uint sceneDataIndex;
+    uint shadowMapBuffer;
     int reflectionProbeIndex;
     int reflectionProbeProjectionFaceIndex;
 
@@ -24,7 +24,6 @@ struct ReflectionProbeBindings
     int blockerSamplerIndex;
     int pcssShadowSamplerIndex;
 
-    int skyboxTextureIndex;
     int irradianceTextureIndex;
     int prefilterTextureIndex;
     int brdfLUTTextureIndex;
@@ -42,11 +41,6 @@ struct ReflectionProbeBindings
     SamplerState GetLinearClampSmp()
     {
         return SamplerDescriptorHeap[linearClampSamplerIndex];
-    }
-
-    TextureCube<float4> GetSkyboxTexture()
-    {
-        return ResourceDescriptorHeap[skyboxTextureIndex];
     }
 
     TextureCube<float4> GetIrradianceTexture()
@@ -130,11 +124,12 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
     SamplerComparisonState pcssShadowSmp = resources.GetPCSSShadowSmp();
     SamplerState blockerSmp = resources.GetBlockerSmp();
 
+    StructuredBuffer<ShadowMap> shadowMaps = ResourceDescriptorHeap[resources.shadowMapBuffer];
     for (int i = 0; i < sceneData.GetNumLights(); i++)
     {
         Light light = sceneData.GetLight(i);
 
-        ShadowMap shadowMap = viewData.GetShadowMap(light.ShadowMapIndex);
+        ShadowMap shadowMap = shadowMaps[light.ShadowMapIndex];
 
         if (light.Type == 0) // Directional light
         {

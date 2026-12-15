@@ -1,11 +1,12 @@
 #pragma once
-#include "Core/Common.hpp"
-#include "Level/Registry/LightComponent.hpp"
-#include "Renderer/D3D12/D3D12Api.hpp"
+#include "Renderer/D3D12/D3D12Buffer.hpp"
+#include "Renderer/D3D12/D3D12Texture.hpp"
 #include "Renderer/FrustumCulling.hpp"
 
 namespace Butterfly
 {
+	struct CameraData;
+	struct SceneData;
 
 	namespace GPUStructs
 	{
@@ -15,63 +16,76 @@ namespace Butterfly
 			std::array<float, MAX_CASCADES> CascadeSplits;
 			std::array<float, MAX_CASCADES> TexelSizes;
 			int ShadowMapTextureIndex = -1;
-			int NumSlices = -1;
+			int NumSlices = 0;
 			float Resolution = 0.0f;
 		};
 	}
 
-	struct ShadowMapCreateInfo
-	{
-		UUID CacheID;
-		LightType Type = LightType::Directional;
-		glm::mat4 CamViewProjection;
-		float CamNear;
-		float CamFar;
-		glm::vec3 LightDirection;
-		glm::vec3 LightPosition;
-		uint32_t Resolution;
-
-		uint32_t NumCascades;
-		std::array<float, MAX_CASCADES> CascadeSplits{0};
-		float Range;
-		float InnerConeAngleCos;
-		float OuterConeAngleCos;
-	};
-
 	class ShadowMapBuffer
 	{
-		public:
-			ShadowMapBuffer();
+	public:
+		// The cache owns the returned texture. Use it for the current frame.
+		Texture* CreateShadowMap(const UUID& lightID, LightType type, uint32_t resolution, uint64_t frameNumber, uint32_t numCascades = MAX_CASCADES);
 
-			void Start(uint32_t frameIndex);
-			void End();
+	private:
+		struct Entry
+		{
+			ScopePtr<Texture> ShadowMapTexture;
+			LightType Type = LightType::Directional;
+			uint64_t LastUsedFrame = 0;
+		};
 
-			int CreateShadowMap(const UUID& lightID, const ShadowMapCreateInfo& info, FrustumCuller& culler);
+		std::unordered_map<UUID, Entry> m_shadowTextures;
+		uint64_t m_frameNumber = 0;
+	};
 
-			int GetNumShadowMaps(uint32_t frameIndex) const;
-			uint32_t GetSRVIndex(uint32_t frameIndex) const;
-			
-			const GPUStructs::ShadowMap& GetShadowMap(uint32_t frameIndex, int shadowMapIndex) const;
-			Texture& GetShadowMapTexture(int frameIndex, int shadowMapIndex) const;
-			const CulledRenderProxies& GetCulledRenderProxies(uint32_t frameIndex, int shadowMapIndex, int slice) const;
+	struct ShadowMapDraw
+	{
+		Texture* DepthTexture = nullptr;
+		size_t LightIndex = 0;
+		GPUStructs::ShadowMap Data{};
+		std::array<CulledRenderProxies, CUBEMAP_SLICES> CulledProxies;
+	};
 
-			struct ShadowMapCacheEntry
-			{
-				bool Used = false;
-				LightType Type = LightType::Point;
-				ScopePtr<Texture> ShadowMapTexture;
-				std::array<CulledRenderProxies, CUBEMAP_SLICES> CulledProxies;
-			};
+	class SceneDataShadows
+	{
+	public:
+		void Collect(const std::vector<LightProxy>& lights, uint32_t numLights, FrustumCuller& culler, uint32_t frameIndex);
+		const std::vector<ShadowMapDraw>& GetDraws() const { return m_draws; }
+		const TypedStructuredBuffer<GPUStructs::ShadowMap>& GetBuffer(uint32_t frameIndex) const { return *m_buffers.Get(frameIndex); }
 
-			const std::unordered_map<UUID, ShadowMapCacheEntry>& GetShadowMapEntries() const;
-		private:
-			int FetchShadowMapView(const UUID& lightID, const ShadowMapCreateInfo& info);
+	private:
+		ShadowMapBuffer m_textures;
+		std::vector<ShadowMapDraw> m_draws;
+		PerFrame<ScopePtr<TypedStructuredBuffer<GPUStructs::ShadowMap>>> m_buffers;
+		uint64_t m_frameNumber = 0;
+	};
 
-			int m_currentFrameIndex = -1;
-			
-			PerFrame<ScopePtr<TypedStructuredBuffer<GPUStructs::ShadowMap>>> m_gpuShadowMapsBuffer;
-			std::vector<UUID> m_shadowMapCacheIDs;
+	class ViewDataShadows
+	{
+	public:
+		void Collect(SceneData& scene, const CameraData& camera);
+		const std::vector<ShadowMapDraw>& GetDraws() const { return m_draws; }
+		const TypedStructuredBuffer<GPUStructs::ShadowMap>& GetBuffer(uint32_t frameIndex) const { return *m_buffers.Get(frameIndex); }
 
-			std::unordered_map<UUID, ShadowMapCacheEntry> m_shadowTextures;
+	private:
+		ShadowMapBuffer m_textures;
+		std::vector<ShadowMapDraw> m_draws;
+		PerFrame<ScopePtr<TypedStructuredBuffer<GPUStructs::ShadowMap>>> m_buffers;
+		uint64_t m_frameNumber = 0;
+	};
+
+	class ReflectionProbeShadows
+	{
+	public:
+		void Collect(SceneData& scene, const ReflectionProbeProxy& probe);
+		const std::vector<ShadowMapDraw>& GetDraws() const { return m_draws; }
+		const TypedStructuredBuffer<GPUStructs::ShadowMap>& GetBuffer(uint32_t frameIndex) const { return *m_buffers.Get(frameIndex); }
+
+	private:
+		ShadowMapBuffer m_textures;
+		std::vector<ShadowMapDraw> m_draws;
+		PerFrame<ScopePtr<TypedStructuredBuffer<GPUStructs::ShadowMap>>> m_buffers;
+		uint64_t m_frameNumber = 0;
 	};
 }

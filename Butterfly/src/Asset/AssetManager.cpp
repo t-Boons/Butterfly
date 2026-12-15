@@ -11,13 +11,13 @@ namespace Butterfly
 	AssetManager::AssetManager()
     {
 		BF_CORE_LOG_INFO("Initializing Asset Manager");
-
-		m_assetRegistry = MakeScope<AssetRegistry>(*this);
-
+		
 		// Register importers
 		s_importers.push_back(MakeScope<GLTFImporter>());
 		s_importers.push_back(MakeScope<OBJImporter>());
 		s_importers.push_back(MakeScope<ImageImporter>());
+
+		m_assetRegistry = MakeScope<AssetRegistry>(*this);
     }
 
 	AssetManager::~AssetManager()
