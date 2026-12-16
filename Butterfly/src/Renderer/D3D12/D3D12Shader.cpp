@@ -41,8 +41,8 @@ namespace Butterfly
 		uint64_t hash = hashString(filePath);
 		for (const auto& macro : macros)
 		{
-			Utils::SumHash(hash, hashString(macro.Name));
-			Utils::SumHash(hash, hashString(macro.Value));
+			SumHash(hash, hashString(macro.Name));
+			SumHash(hash, hashString(macro.Value));
 		}
 		return hash;
 	}
@@ -50,8 +50,8 @@ namespace Butterfly
 	uint64_t Shader::CalculateHash(const std::string& filePath, const std::vector<ShaderMacro>& macros, ShaderType type, const std::string& entryPoint)
 	{
 		uint64_t hash = CalculateHash(filePath, macros);
-		Utils::SumHash(hash, static_cast<uint32_t>(type));
-		Utils::SumHash(hash, std::hash<std::string>()(entryPoint));
+		SumHash(hash, static_cast<uint32_t>(type));
+		SumHash(hash, std::hash<std::string>()(entryPoint));
 		return hash;
 	}
 
@@ -60,7 +60,7 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT();
 
-		const std::wstring wideEntryPoint = Utils::StringToWString(entryPoint);
+		const std::wstring wideEntryPoint = StringToWString(entryPoint);
 		ComPtr<IDxcResult> result;
 		bool success = false;
 		while (!success)
@@ -103,8 +103,8 @@ namespace Butterfly
 			std::vector<std::wstring> macroValues(macros.size());
 			for (uint32_t i = 0; i < macros.size(); ++i)
 			{
-				macroNames[i] = Utils::StringToWString(macros[i].Name);
-				macroValues[i] = Utils::StringToWString(macros[i].Value);
+				macroNames[i] = StringToWString(macros[i].Name);
+				macroValues[i] = StringToWString(macros[i].Value);
 			}
 
 			for (uint32_t i = 0; i < macros.size(); ++i)

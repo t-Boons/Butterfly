@@ -49,7 +49,7 @@ namespace Butterfly
 
 	struct ReflectionProbeProxy
 	{
-		static constexpr float NearPlane = 0.1f;
+		static constexpr float NearPlane = 0.01f;
 		static constexpr float FarPlane = 100.0f;
 
 		UUID ReflectionProbeEntityID;

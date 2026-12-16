@@ -6,8 +6,8 @@ namespace Butterfly
 	UUID UUID::Generate()
 	{
 		UUID uuid;
-		uuid.m_high = Utils::RandomUint64();
-		uuid.m_low = Utils::RandomUint64();
+		uuid.m_high = RandomUint64();
+		uuid.m_low = RandomUint64();
 
 		return uuid;
 	}

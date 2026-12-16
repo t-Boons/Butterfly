@@ -8,18 +8,18 @@ namespace Butterfly
 	{
 		const std::hash<float> hashFloat;
 		uint64_t hash = 0;
-		Utils::SumHash(hash, desc.Filter);
-		Utils::SumHash(hash, desc.AddressU);
-		Utils::SumHash(hash, desc.AddressV);
-		Utils::SumHash(hash, desc.AddressW);
-		Utils::SumHash(hash, hashFloat(desc.MipLODBias));
-		Utils::SumHash(hash, desc.MaxAnisotropy);
-		Utils::SumHash(hash, desc.ComparisonFunc);
-		Utils::SumHash(hash, hashFloat(desc.MinLOD));
-		Utils::SumHash(hash, hashFloat(desc.MaxLOD));
+		SumHash(hash, desc.Filter);
+		SumHash(hash, desc.AddressU);
+		SumHash(hash, desc.AddressV);
+		SumHash(hash, desc.AddressW);
+		SumHash(hash, hashFloat(desc.MipLODBias));
+		SumHash(hash, desc.MaxAnisotropy);
+		SumHash(hash, desc.ComparisonFunc);
+		SumHash(hash, hashFloat(desc.MinLOD));
+		SumHash(hash, hashFloat(desc.MaxLOD));
 		for (float channel : desc.BorderColor)
 		{
-			Utils::SumHash(hash, hashFloat(channel));
+			SumHash(hash, hashFloat(channel));
 		}
 		return hash;
 	}

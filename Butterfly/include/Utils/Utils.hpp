@@ -6,20 +6,25 @@
 #include "glm/glm.hpp"
 #include "glm/gtc/matrix_transform.hpp"
 
-#define HASH(str) Utils::HashString(str)
+#define HASH(str) HashString(str)
 
 namespace Butterfly
 {
-	namespace Utils
+	namespace
 	{
+		inline uint32_t MaxMips(uint32_t width, uint32_t height)
+		{
+			return 1 + static_cast<uint32_t>(std::floor(std::log2(std::max(width, height))));
+		}
+
 		inline std::wstring StringToWString(const std::string& str)
 		{
 			return std::filesystem::path(str).wstring();
 		}
 
-		constexpr uint32_t Align256(uint32_t value)
+		inline uint32_t Align256(uint32_t size)
 		{
-			return (value + 255) & ~(255);
+			return (size + 255) & ~255u;
 		}
 
 		inline uint64_t RandomUint64()

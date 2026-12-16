@@ -120,7 +120,7 @@ namespace Butterfly
 				shadow.ShadowMapTextureIndex = texture.GetSRV(SRVTextureViewInfo::Cubemap()).GetViewIndex();
 
 				std::array<glm::mat4, CUBEMAP_SLICES> shadowViews;
-				Utils::GetCubemapViewMatrices(light.Position, shadowViews, 0.1f, light.Range);
+				GetCubemapViewMatrices(light.Position, shadowViews, 0.1f, light.Range);
 
 				const glm::mat4 projection = glm::perspective(glm::radians(90.0f), 1.0f, 0.1f, light.Range);
 				for (uint32_t face = 0; face < CUBEMAP_SLICES; ++face)

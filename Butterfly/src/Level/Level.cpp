@@ -65,7 +65,7 @@ namespace Butterfly
 			{
 				if (newEntityName == existingNameComponent.Name)
 				{
-					newEntityName = Utils::IterateDuplicateName(existingNameComponent.Name);
+					newEntityName = IterateDuplicateName(existingNameComponent.Name);
 					duplicateNameFound = true;
 					break;
 				}

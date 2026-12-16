@@ -12,7 +12,7 @@ namespace Butterfly
 		queueDesc.Type = type;
 		queueDesc.Flags = D3D12_COMMAND_QUEUE_FLAG_NONE;
 		ThrowIfFailed(device.GetDevice().CreateCommandQueue(&queueDesc, IID_PPV_ARGS(&m_queue)));
-		m_queue->SetName(Utils::StringToWString(resourceTag).c_str());
+		m_queue->SetName(StringToWString(resourceTag).c_str());
 
 		BF_CORE_LOG_INFO("	D3D12 command queue created: %s", resourceTag.c_str());
 
@@ -32,7 +32,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT();
 
 		BF_CORE_ASSERT(numLists > 0, "D3D12CommandQueue numLists is 0");
-		BF_CORE_ASSERT(Utils::IsArrayPtrValid(numLists, lists), "D3D12CommandQueue Lists provided are invalid");
+		BF_CORE_ASSERT(IsArrayPtrValid(numLists, lists), "D3D12CommandQueue Lists provided are invalid");
 
 		m_queue->ExecuteCommandLists(numLists, lists);
 	}

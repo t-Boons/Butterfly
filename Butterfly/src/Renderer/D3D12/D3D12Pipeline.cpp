@@ -7,29 +7,29 @@ namespace Butterfly
 	{
 		const GraphicsPSOInfo& state = desc.State;
 		uint64_t hash = HASH("GraphicsPSO");
-		Utils::SumHash(hash, state.VertexShader ? state.VertexShader->GetHash() : 0);
-		Utils::SumHash(hash, state.PixelShader ? state.PixelShader->GetHash() : 0);
-		Utils::SumHash(hash, state.PrimitiveTopologyType);
-		Utils::SumHash(hash, desc.DepthStencilFormat);
-		Utils::SumHash(hash, desc.RenderTargets.NumRenderTargets);
+		SumHash(hash, state.VertexShader ? state.VertexShader->GetHash() : 0);
+		SumHash(hash, state.PixelShader ? state.PixelShader->GetHash() : 0);
+		SumHash(hash, state.PrimitiveTopologyType);
+		SumHash(hash, desc.DepthStencilFormat);
+		SumHash(hash, desc.RenderTargets.NumRenderTargets);
 		for (uint32_t i = 0; i < desc.RenderTargets.NumRenderTargets; ++i)
 		{
-			Utils::SumHash(hash, desc.RenderTargets.RTFormats[i]);
+			SumHash(hash, desc.RenderTargets.RTFormats[i]);
 		}
-		Utils::SumHash(hash, state.Rasterizer.CullMode);
-		Utils::SumHash(hash, state.DepthStencil.EnableDepth && desc.DepthStencilFormat != DXGI_FORMAT_UNKNOWN);
-		Utils::SumHash(hash, state.DepthStencil.DepthFunc);
-		Utils::SumHash(hash, state.DepthStencil.WriteMask);
+		SumHash(hash, state.Rasterizer.CullMode);
+		SumHash(hash, state.DepthStencil.EnableDepth && desc.DepthStencilFormat != DXGI_FORMAT_UNKNOWN);
+		SumHash(hash, state.DepthStencil.DepthFunc);
+		SumHash(hash, state.DepthStencil.WriteMask);
 		for (const BlendState& blend : state.DepthStencil.BlendStates)
 		{
-			Utils::SumHash(hash, blend.EnableBlending);
-			Utils::SumHash(hash, blend.SrcBlend);
-			Utils::SumHash(hash, blend.DestBlend);
-			Utils::SumHash(hash, blend.BlendOp);
-			Utils::SumHash(hash, blend.SrcBlendAlpha);
-			Utils::SumHash(hash, blend.DestBlendAlpha);
-			Utils::SumHash(hash, blend.BlendOpAlpha);
-			Utils::SumHash(hash, blend.RenderTargetWriteMask);
+			SumHash(hash, blend.EnableBlending);
+			SumHash(hash, blend.SrcBlend);
+			SumHash(hash, blend.DestBlend);
+			SumHash(hash, blend.BlendOp);
+			SumHash(hash, blend.SrcBlendAlpha);
+			SumHash(hash, blend.DestBlendAlpha);
+			SumHash(hash, blend.BlendOpAlpha);
+			SumHash(hash, blend.RenderTargetWriteMask);
 		}
 		return hash;
 	}
@@ -37,7 +37,7 @@ namespace Butterfly
 	uint64_t D3D12Pipeline::CalculateHash(const ComputePSOInfo& info)
 	{
 		uint64_t hash = HASH("ComputePSO");
-		Utils::SumHash(hash, info.ComputeShader->GetHash());
+		SumHash(hash, info.ComputeShader->GetHash());
 		return hash;
 	}
 

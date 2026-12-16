@@ -77,7 +77,7 @@ namespace Butterfly
 
 		while (FileSystem::Exists(m_assetPath / (stem + extention)))
 		{
-			stem = Utils::IterateDuplicateName(stem);
+			stem = IterateDuplicateName(stem);
 		}
 
 		const std::string newName = stem + extention;

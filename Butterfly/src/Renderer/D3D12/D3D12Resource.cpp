@@ -3,7 +3,7 @@
 
 namespace Butterfly
 {
-	namespace Utils
+	namespace
 	{
 		constexpr D3D12_RESOURCE_STATES WriteStates =
 			D3D12_RESOURCE_STATE_RENDER_TARGET |
@@ -77,7 +77,7 @@ namespace Butterfly
 			m_bufferDescription = m_hwResource->GetDesc();
 
 			// Set its debug name.
-			m_hwResource->SetName(Utils::StringToWString(m_debugName).c_str());
+			m_hwResource->SetName(StringToWString(m_debugName).c_str());
 		}
 
 		D3D12Resource* D3D12Resource::Write(const void* src, uint32_t numBytes, uint32_t offset)
@@ -165,7 +165,7 @@ namespace Butterfly
 
 			auto it = m_currentResourceStates.find(subresourceIndex);
 			const D3D12_RESOURCE_STATES before = (it != m_currentResourceStates.end()) ? it->second : m_wholeState;
-			const D3D12_RESOURCE_STATES after = Utils::ResolveState(before, newState);
+			const D3D12_RESOURCE_STATES after = ResolveState(before, newState);
 
 			if (before == after)
 			{
@@ -196,7 +196,7 @@ namespace Butterfly
 			// The resource has not been divided into subresources.
 			if (m_currentResourceStates.empty())
 			{
-				const D3D12_RESOURCE_STATES after = Utils::ResolveState(m_wholeState, newState);
+				const D3D12_RESOURCE_STATES after = ResolveState(m_wholeState, newState);
 
 				if (m_wholeState == after)
 				{
@@ -222,7 +222,7 @@ namespace Butterfly
 			{
 				auto it = m_currentResourceStates.find(i);
 				const D3D12_RESOURCE_STATES before = (it != m_currentResourceStates.end()) ? it->second : m_wholeState;
-				const D3D12_RESOURCE_STATES after = Utils::ResolveState(before, newState);
+				const D3D12_RESOURCE_STATES after = ResolveState(before, newState);
 
 				if (before != after)
 				{
@@ -266,7 +266,7 @@ namespace Butterfly
 		void D3D12Resource::SetName(const std::string& name)
 		{
 			m_debugName = name;
-			m_hwResource->SetName(Utils::StringToWString(name).c_str());
+			m_hwResource->SetName(StringToWString(name).c_str());
 		}
 
 		D3D12Resource::~D3D12Resource()

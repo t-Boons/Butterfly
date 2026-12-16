@@ -186,10 +186,10 @@ namespace Butterfly
         for(const auto& reflectionProbe : sceneData.ReflectionProbes)
         {
             GPUStructs::ReflectionProbe reflectionProbeData;
-            const glm::mat4 projection = Utils::GetCubemapProjectionMatrix(ReflectionProbeProxy::NearPlane, ReflectionProbeProxy::FarPlane);
+            const glm::mat4 projection = GetCubemapProjectionMatrix(ReflectionProbeProxy::NearPlane, ReflectionProbeProxy::FarPlane);
 
             std::array<glm::mat4, 6> viewMatrices;
-            Utils::GetCubemapViewMatrices(reflectionProbe.Position, viewMatrices, ReflectionProbeProxy::NearPlane, ReflectionProbeProxy::FarPlane);
+            GetCubemapViewMatrices(reflectionProbe.Position, viewMatrices, ReflectionProbeProxy::NearPlane, ReflectionProbeProxy::FarPlane);
 
             for (int i = 0; i < 6; i++)
             {
@@ -290,6 +290,15 @@ namespace Butterfly
     void UpdateScene(const IScene* scene, SceneData& data, uint32_t frameIndex, GraphBuilder& builder)
     {
         data.FrameIndex = frameIndex;
+
+        if(data.IsEnviromentDirty)
+        {
+            for(auto& [id, probe] : data.ReflectionProbeMapCache)
+            {
+                probe.NeedsCapture = true;
+            }
+        }
+
         data.Lights.clear();
         data.ReflectionProbes.clear();
         SceneBuilder sceneBuilder(data);

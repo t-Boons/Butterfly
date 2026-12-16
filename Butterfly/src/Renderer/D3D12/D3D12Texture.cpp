@@ -3,13 +3,8 @@
 
 namespace Butterfly
 {
-	namespace Utils
+	namespace
 	{
-		inline uint32_t MaxMips(uint32_t width, uint32_t height)
-		{
-			return 1 + static_cast<uint32_t>(std::floor(std::log2(std::max(width, height))));
-		}
-
 		inline DXGI_FORMAT SRVCompatibleFormat(DXGI_FORMAT format)
 		{
 			switch (format)
@@ -189,8 +184,7 @@ namespace Butterfly
 			if (v & TextureDesc::RenderTargetable) return D3D12_RESOURCE_STATE_RENDER_TARGET;
 			if (v & TextureDesc::DepthStencilable) return D3D12_RESOURCE_STATE_DEPTH_WRITE;
 			if (v & TextureDesc::UnorderedAccess)  return D3D12_RESOURCE_STATE_UNORDERED_ACCESS;
-			return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE |
-				D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
+			return D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE | D3D12_RESOURCE_STATE_NON_PIXEL_SHADER_RESOURCE;
 		}
 	}
 
@@ -203,7 +197,7 @@ namespace Butterfly
 
 		if (m_desc.NumMips == BF_ALL)
 		{
-			m_desc.NumMips = Utils::MaxMips(desc.Width, desc.Height);
+			m_desc.NumMips = MaxMips(desc.Width, desc.Height);
 		}
 
 		const uint32_t v = m_desc.ViewTypes;
@@ -233,7 +227,7 @@ namespace Butterfly
 			resourceDesc.ClearDepth(m_desc.Format);
 		}
 
-		resourceDesc.InitialState(Utils::GetInitialResourceState(m_desc.ViewTypes));
+		resourceDesc.InitialState(GetInitialResourceState(m_desc.ViewTypes));
 		resourceDesc.SetName(m_desc.DebugName);
 		m_resource = MakeScope<D3D12Resource>(m_device, resourceDesc);
 	}
@@ -283,16 +277,16 @@ namespace Butterfly
 		range.MipCount   = std::min(range.MipCount, mipCount - range.FirstMip);
 		range.SliceCount = std::min(range.SliceCount, sliceCount - range.FirstSlice);
 		uint64_t key = 1;
-		Utils::SumHash(key, info.Range.FirstSlice);
-		Utils::SumHash(key, info.Range.FirstMip);
-		Utils::SumHash(key, info.Range.SliceCount);
-		Utils::SumHash(key, info.Range.MipCount);
+		SumHash(key, info.Range.FirstSlice);
+		SumHash(key, info.Range.FirstMip);
+		SumHash(key, info.Range.SliceCount);
+		SumHash(key, info.Range.MipCount);
 
 		auto it = m_rtvSlices.find(key);
 
 		if (it == m_rtvSlices.end())
 		{
-			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = Utils::CreateRTVDescFromHWTextureDesc(m_desc, info);
+			D3D12_RENDER_TARGET_VIEW_DESC rtvDesc = CreateRTVDescFromHWTextureDesc(m_desc, info);
 			m_rtvSlices[key] = MakeScope<RenderTargetView>(m_device, *m_resource, rtvDesc);
 			it = m_rtvSlices.find(key);
 		}
@@ -312,16 +306,16 @@ namespace Butterfly
 		info.Range.SliceCount = std::min(info.Range.SliceCount, sliceCount - info.Range.FirstSlice);
 
 		uint64_t key = 1;
-		Utils::SumHash(key, info.Range.FirstSlice);
-		Utils::SumHash(key, info.Range.FirstMip);
-		Utils::SumHash(key, info.Range.SliceCount);
-		Utils::SumHash(key, info.Range.MipCount);
+		SumHash(key, info.Range.FirstSlice);
+		SumHash(key, info.Range.FirstMip);
+		SumHash(key, info.Range.SliceCount);
+		SumHash(key, info.Range.MipCount);
 
 		auto it = m_dsvSlices.find(key);
 
 		if (it == m_dsvSlices.end())
 		{
-			D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = Utils::CreateDsvDescFromHWTextureDesc(m_desc, info);
+			D3D12_DEPTH_STENCIL_VIEW_DESC dsvDesc = CreateDsvDescFromHWTextureDesc(m_desc, info);
 			m_dsvSlices[key] = MakeScope<DepthStencilView>(m_device, *m_resource, dsvDesc);
 			it = m_dsvSlices.find(key);
 		}
@@ -346,17 +340,17 @@ namespace Butterfly
 		range.SliceCount = std::min(range.SliceCount, sliceCount - range.FirstSlice);
 
 		uint64_t key = 1;
-		Utils::SumHash(key, range.FirstMip);
-		Utils::SumHash(key, range.MipCount);
-		Utils::SumHash(key, range.FirstSlice);
-		Utils::SumHash(key, range.SliceCount);
-		Utils::SumHash(key, static_cast<uint32_t>(info.SRGB));
-		Utils::SumHash(key, static_cast<uint32_t>(info.Type));
+		SumHash(key, range.FirstMip);
+		SumHash(key, range.MipCount);
+		SumHash(key, range.FirstSlice);
+		SumHash(key, range.SliceCount);
+		SumHash(key, static_cast<uint32_t>(info.SRGB));
+		SumHash(key, static_cast<uint32_t>(info.Type));
 
 		auto it = m_srvSlices.find(key);
 		if (it == m_srvSlices.end())
 		{
-			const D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = Utils::CreateSrvFromHWTextureDesc(m_desc, info);
+			const D3D12_SHADER_RESOURCE_VIEW_DESC srvDesc = CreateSrvFromHWTextureDesc(m_desc, info);
 			it = m_srvSlices.emplace(key, MakeScope<ShaderResourceView>(m_device, *m_resource, srvDesc)).first;
 		}
 
@@ -379,15 +373,15 @@ namespace Butterfly
 		range.SliceCount = std::min(range.SliceCount, sliceCount - range.FirstSlice);
 
 		uint64_t key = 1;
-		Utils::SumHash(key, range.FirstMip);
-		Utils::SumHash(key, range.FirstSlice);
-		Utils::SumHash(key, range.SliceCount);
-		Utils::SumHash(key, static_cast<uint32_t>(info.Type));
+		SumHash(key, range.FirstMip);
+		SumHash(key, range.FirstSlice);
+		SumHash(key, range.SliceCount);
+		SumHash(key, static_cast<uint32_t>(info.Type));
 
 		auto it = m_uavSlices.find(key);
 		if (it == m_uavSlices.end())
 		{
-			const D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = Utils::CreateUavFromHWTextureDesc(m_desc, info);
+			const D3D12_UNORDERED_ACCESS_VIEW_DESC uavDesc = CreateUavFromHWTextureDesc(m_desc, info);
 			it = m_uavSlices.emplace(key, MakeScope<UnorderedAccessView>(m_device, *m_resource, uavDesc)).first;
 		}
 

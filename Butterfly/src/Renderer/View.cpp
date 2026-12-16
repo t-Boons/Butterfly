@@ -44,11 +44,9 @@ namespace Butterfly
 
         if (renderSettings.DrawDebugLines) DebugLinesPass::AddPass(builder, sceneData, viewData);
     }
-
-    void UpdateViewport(IViewportClient* client, ViewData& data, SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue)
+    
+    void ValidateViewport(IViewportClient* client, ViewData& data)
     {
-        BF_PROFILE_EVENT();
-
         glm::ivec2 viewportSize = client->GetViewportSize();
         viewportSize = glm::max(viewportSize, glm::ivec2(1, 1));
 
@@ -70,10 +68,17 @@ namespace Butterfly
 
             client->OnResize(viewportSize);
         }
+    }
+
+    void UpdateViewport(IViewportClient* client, ViewData& data, SceneData& sceneData, uint32_t frameIndex, uint64_t fenceValue)
+    {
+        BF_PROFILE_EVENT();
+
+        ValidateViewport(client, data);
 
         data.FrameIndex = frameIndex;
         data.FenceValue = fenceValue;
-        data.Size = viewportSize;
+        data.Size = glm::max(client->GetViewportSize(), glm::ivec2(1, 1));
 
         CameraData cameraData = client->GetCamera();
 
