@@ -2,7 +2,7 @@
 
 namespace Butterfly
 {
-	LightComponent::LightComponent(const Entity& entity)
+	LightComponent::LightComponent(Entity entity)
 	{
 	}
 }

@@ -9,6 +9,7 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/LightComponent.hpp"
 #include "Level/Registry/CameraComponent.hpp"
+#include "Level/Registry/SplineComponent.hpp"
 #include "Level/Registry/ReflectionProbeComponent.hpp"
 
 namespace Butterfly
@@ -175,6 +176,7 @@ namespace Butterfly
 			SkyboxComponent,
 			LightComponent,
 			CameraComponent,
+			SplineComponent,
 			ReflectionProbeComponent>;
 
 		static void RegisterComponents()
@@ -230,6 +232,10 @@ namespace Butterfly
 				.data<&CameraComponent::SetZFar, &CameraComponent::GetZFar>("ZFar").custom<ComponentProperties>(Serializable{}, InspectProperty{})
 				.data<&CameraComponent::SetCameraIndex, &CameraComponent::GetCameraIndex>("CameraIndex").custom<ComponentProperties>(Serializable{}, InspectProperty{});
 
+			entt::meta_factory<SplineComponent>{}
+			.type("Spline").custom<ComponentProperties>(Serializable{}, InspectComponent{})
+				.data<&SplineComponent::SetPoints, &SplineComponent::GetPoints>("Points").custom<ComponentProperties>(Serializable{}, InspectProperty{});
+
 			entt::meta_factory<ReflectionProbeComponent>{}
 			.type("ReflectionProbe").custom<ComponentProperties>(Serializable{}, InspectComponent{})
 				.data<&ReflectionProbeComponent::SetTypeAsUInt, &ReflectionProbeComponent::GetTypeAsUInt>("Type")
@@ -284,7 +290,11 @@ namespace Butterfly
 		static bool DeserializeComponent(const YAML::Node& node, T& component)
 		{
 			auto type = entt::resolve<T>();
-			YAML::Node componentNode = node[type.name()];
+			const YAML::Node componentNode = FindComponentNode<T>(node, type.name());
+			if (!componentNode)
+			{
+				return false;
+			}
 
 			for (auto [id, data] : type.data())
 			{
@@ -338,7 +348,7 @@ namespace Butterfly
 
 				for (const auto& componentNode : node)
 				{
-					if (!componentNode[componentName])
+					if (!FindComponentNode<T>(componentNode, componentName))
 					{
 						continue;
 					}
@@ -352,6 +362,20 @@ namespace Butterfly
 
 
 	private:
+
+		template<typename T>
+		static YAML::Node FindComponentNode(const YAML::Node& node, std::string_view name)
+		{
+			const YAML::Node componentNode = node[name];
+			if constexpr (std::is_same_v<T, SplineComponent>)
+			{
+				if (!componentNode)
+				{
+					return node["CameraSpline"];
+				}
+			}
+			return componentNode;
+		}
 
 		template<typename Func, typename... Ts>
 		static void RunOnAllComponentsImpl(Func&& func, std::tuple<Ts...>*)

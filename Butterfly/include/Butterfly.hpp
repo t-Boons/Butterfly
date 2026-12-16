@@ -25,6 +25,7 @@
 #include "Level/Registry/NameComponent.hpp"
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Level/Registry/CameraComponent.hpp"
+#include "Level/Registry/SplineComponent.hpp"
 
 #include "Renderer/Renderer.hpp"
 #include "Renderer/ForwardRenderer.hpp"
@@ -53,3 +54,5 @@
 // Utils.
 #include "Utils/Utils.hpp"
 #include "Utils/Profiler.hpp"
+#include "Math/Spline.hpp"
+#include "Math/AABB.hpp"

@@ -8,7 +8,7 @@ namespace Butterfly
 	class LightComponent
 	{
 	public:
-		LightComponent(const Entity& entity);
+		LightComponent(Entity entity);
 
 		LightType GetType() const
 		{

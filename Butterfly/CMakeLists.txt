@@ -26,6 +26,7 @@ add_library(Butterfly STATIC
     src/Level/Level.cpp
     src/Level/Entity.cpp
     src/Level/Registry/TransformComponent.cpp
+    src/Level/Registry/SplineComponent.cpp
     src/Level/Registry/SkyboxComponent.cpp
     src/Level/Registry/LightComponent.cpp
 

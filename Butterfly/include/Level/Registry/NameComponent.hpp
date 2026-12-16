@@ -1,11 +1,12 @@
 #pragma once
+#include "Level/Entity.hpp"
 #include "Core/Common.hpp"
 
 namespace Butterfly
 {
 	struct NameComponent
 	{
-		NameComponent(const Entity& entity)
+		NameComponent(Entity entity)
 		{
 		}
 

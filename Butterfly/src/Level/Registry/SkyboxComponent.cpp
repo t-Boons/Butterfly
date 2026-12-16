@@ -1,9 +1,10 @@
 #include "Level/Registry/SkyboxComponent.hpp"
 #include "Core/Application.hpp"
+#include "Level/Entity.hpp"
 
 namespace Butterfly
 {
-	SkyboxComponent::SkyboxComponent(const Entity& entity)
+	SkyboxComponent::SkyboxComponent(Entity entity)
 	{
 		s_versionCounter++;
 		m_version = s_versionCounter;

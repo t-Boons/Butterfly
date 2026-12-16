@@ -6,6 +6,67 @@
 
 namespace Butterfly
 {
+    static bool DrawQuaternionControl(const char* label, glm::quat& rotation)
+    {
+        glm::vec3 eulerAngles = glm::degrees(glm::eulerAngles(rotation));
+        if (!ImGUIHelpers::DrawVec3Control(label, eulerAngles))
+        {
+            return false;
+        }
+
+        rotation = glm::quat(glm::radians(eulerAngles));
+        return true;
+    }
+
+    template<typename T>
+    static bool DrawVectorControl(const char* label, std::vector<T>& values, const T& defaultValue)
+    {
+        if (!ImGui::TreeNodeEx("##Array", ImGuiTreeNodeFlags_DefaultOpen, "%s (%zu)", label, values.size()))
+        {
+            return false;
+        }
+
+        bool changed = false;
+        size_t removeIndex = values.size();
+        for (size_t index = 0; index < values.size(); ++index)
+        {
+            ImGui::PushID(static_cast<int>(index));
+            ImGui::Text("[%zu]", index);
+            ImGui::SameLine();
+            if (ImGui::SmallButton("Remove"))
+            {
+                removeIndex = index;
+            }
+
+            if constexpr (std::is_same_v<T, glm::quat>)
+            {
+                changed |= DrawQuaternionControl("Value", values[index]);
+            }
+            else
+            {
+                changed |= ImGUIHelpers::DrawVec3Control("Value", values[index]);
+            }
+
+            ImGui::PopID();
+        }
+
+        if (removeIndex < values.size())
+        {
+            values.erase(values.begin() + static_cast<std::ptrdiff_t>(removeIndex));
+            changed = true;
+        }
+
+        if (ImGui::SmallButton("Add"))
+        {
+            values.push_back(defaultValue);
+            changed = true;
+        }
+
+        ImGui::TreePop();
+        return changed;
+    }
+
+
     bool InspectorValue(const entt::meta_data& data, auto& component, entt::meta_any& value, const char* name)
     {
         const entt::meta_type& type = value.type();
@@ -66,16 +127,39 @@ namespace Butterfly
 
         if (type == entt::resolve<glm::quat>())
         {
-            glm::vec3 eulerRotation = glm::degrees(glm::eulerAngles(value.cast<glm::quat>()));
-
-            if (ImGUIHelpers::DrawVec3Control(name, eulerRotation))
+            auto rotation = value.cast<glm::quat>();
+            if (DrawQuaternionControl(name, rotation))
             {
-                value = glm::quat(glm::radians(eulerRotation));
+                value = rotation;
                 data.set(component, value);
             }
 
             return true;
         }
+
+        if (type == entt::resolve<std::vector<glm::vec3>>())
+        {
+            auto& points = value.cast<std::vector<glm::vec3>&>();
+            if (DrawVectorControl(name, points, glm::vec3(0.0f)))
+            {
+                data.set(component, value);
+            }
+
+            return true;
+        }
+
+        if (type == entt::resolve<std::vector<glm::quat>>())
+        {
+            auto& rotations = value.cast<std::vector<glm::quat>&>();
+            const std::string label = std::string(name) + " (degrees)";
+            if (DrawVectorControl(label.c_str(), rotations, glm::quat(1.0f, 0.0f, 0.0f, 0.0f)))
+            {
+                data.set(component, value);
+            }
+
+            return true;
+        }
+
 
         if (type == entt::resolve<float>())
         {

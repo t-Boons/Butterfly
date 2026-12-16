@@ -1,4 +1,5 @@
 #pragma once
+#include "Level/Entity.hpp"
 #include "Core/Common.hpp"
 #include "Asset/AssetTypes.hpp"
 #include "Core/Application.hpp"
@@ -9,7 +10,7 @@ namespace Butterfly
 	class MeshRendererComponent
 	{
 	public:
-		MeshRendererComponent(const Entity& entity)
+		MeshRendererComponent(Entity entity)
 		{
 		}
 

@@ -6,7 +6,7 @@
 
 namespace Butterfly
 {
-	TransformComponent::TransformComponent(const Entity& thisEntity)
+	TransformComponent::TransformComponent(Entity thisEntity)
 		: m_thisEntity(thisEntity)
 	{
 	}

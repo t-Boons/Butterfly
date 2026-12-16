@@ -222,6 +222,27 @@ namespace Butterfly
 		}
 	}
 
+	void LevelViewport::RenderSplines()
+	{
+		auto view = Application::Get().GetLevel().GetEntityRegistry().view<SplineComponent, TransformComponent>();
+		for (auto [entity, camSpline, transform] : view.each())
+		{
+			constexpr int numSegmentIterations = 8;
+
+			const glm::mat4 worldMatrix = transform.GetWorldMatrix();
+			const CubicSpline& spline = camSpline.GetSpline();
+			const uint32_t numSegments = spline.NumSegments();
+			for (uint32_t i = 0; i <  numSegments; i++) for(uint32_t j = 0; j < numSegmentIterations; j++)
+			{
+				const glm::vec3 start = spline.GetSplinePositionFromSegment(i, static_cast<float>(j) / numSegmentIterations);
+				const glm::vec3 end = spline.GetSplinePositionFromSegment(i, static_cast<float>(j + 1) / numSegmentIterations);
+				const glm::vec3 startWorld = glm::vec3(worldMatrix * glm::vec4(start, 1.0f));
+				const glm::vec3 endWorld = glm::vec3(worldMatrix * glm::vec4(end, 1.0f));
+				Application::Get().GetRenderer().GetDebugRenderer().DrawLine(startWorld, endWorld, glm::vec4(0.0f, 1.0f, 1.0f, 0.75f));
+			}
+		}
+	}
+
 	void LevelViewport::OnResize(const glm::ivec2& size)
 	{
 		auto p = m_spectatorCam.GetCamera().GetProjection();
@@ -237,6 +258,7 @@ namespace Butterfly
 		RenderGrid();
 		RenderObjectBoundingBoxes();
 		RenderReflectionProbeBoxes();	
+		RenderSplines();
 
 		ImGuiDockNodeFlags dockspaceFlags = ImGuiDockNodeFlags_NoWindowMenuButton;
 		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport(), dockspaceFlags);

@@ -33,6 +33,19 @@ namespace Butterfly
 			return true;
 		}
 
+		if (value.type() == entt::resolve<std::vector<glm::vec3>>())
+		{
+			node = YAML::Node(value.cast<const std::vector<glm::vec3>&>());
+			return true;
+		}
+
+		if (value.type() == entt::resolve<std::vector<glm::quat>>())
+		{
+			node = YAML::Node(value.cast<const std::vector<glm::quat>&>());
+			return true;
+		}
+
+
 		if (value.type() == entt::resolve<float>())
 		{
 			node = YAML::Node(value.cast<float>());
@@ -116,6 +129,19 @@ namespace Butterfly
 			value.cast<glm::quat&>() = node.as<glm::quat>();
 			return true;
 		}
+
+		if (value.type() == entt::resolve<std::vector<glm::vec3>>())
+		{
+			value.cast<std::vector<glm::vec3>&>() = node.as<std::vector<glm::vec3>>();
+			return true;
+		}
+
+		if (value.type() == entt::resolve<std::vector<glm::quat>>())
+		{
+			value.cast<std::vector<glm::quat>&>() = node.as<std::vector<glm::quat>>();
+			return true;
+		}
+
 
 		if (value.type() == entt::resolve<float>())
 		{

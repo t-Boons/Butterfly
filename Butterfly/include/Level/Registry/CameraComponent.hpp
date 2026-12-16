@@ -13,7 +13,7 @@ namespace Butterfly
 	class CameraComponent
 	{
 	public:
-		CameraComponent(const Entity& entity)
+		CameraComponent(Entity entity)
 		{
 			ValidateProjectionMatrix();
 		}

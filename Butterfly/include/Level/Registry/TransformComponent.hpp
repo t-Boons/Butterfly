@@ -8,7 +8,7 @@ namespace Butterfly
 	class TransformComponent
 	{
 	public:
-		TransformComponent(const Entity& thisEntity);
+		TransformComponent(Entity thisEntity);
 
 		void SetPosition(const glm::vec3& position);
 		void SetRotation(const glm::quat& rotation);

@@ -16,7 +16,7 @@ namespace Butterfly
 	class SkyboxComponent
 	{
 	public:
-		SkyboxComponent(const Entity& entity);
+		SkyboxComponent(Entity entity);
 		void SetTextureHandle(uint32_t side, const AssetHandle<TextureAsset>& handle);
 		void SetTextureHandleHDRI(const AssetHandle<TextureAsset>& handle);
 		const AssetHandle<TextureAsset>& GetTextureHandle(uint32_t side) const;

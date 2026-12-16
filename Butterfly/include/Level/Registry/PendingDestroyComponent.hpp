@@ -6,8 +6,6 @@ namespace Butterfly
 	class Entity;
 	class PendingDestroyComponent
 	{
-		PendingDestroyComponent(const Entity& entity)
-		{
-		}
+		PendingDestroyComponent(Entity);
 	};
 }

@@ -6,7 +6,7 @@ namespace Butterfly
 	class IDComponent
 	{
 	public:
-		IDComponent(const Entity& entity)
+		IDComponent(Entity entity)
 		{
 		}
 

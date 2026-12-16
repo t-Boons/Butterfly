@@ -1,9 +1,9 @@
 #pragma once
+#include "Level/Entity.hpp"
 #include <cstdint>
 
 namespace Butterfly
 {
-	class Entity;
 
 	enum class ReflectionProbeType : uint32_t
 	{
@@ -25,7 +25,7 @@ namespace Butterfly
 	class ReflectionProbeComponent
 	{
 	public:
-		explicit ReflectionProbeComponent(const Entity&) {}
+		explicit ReflectionProbeComponent(Entity) {}
 
 		ReflectionProbeType GetType() const { return static_cast<ReflectionProbeType>(m_type); }
 		void SetType(ReflectionProbeType type) { SetTypeAsUInt(static_cast<uint32_t>(type)); }

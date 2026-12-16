@@ -20,6 +20,10 @@
 
 namespace Butterfly
 {
+	PendingDestroyComponent::PendingDestroyComponent(Entity)
+	{
+	}
+
 	Level::Level()
 	{
 		BF_CORE_LOG_INFO("Creating Level");
