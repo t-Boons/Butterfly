@@ -215,7 +215,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		AssetFileMetadata meta;
-		Application::Get().GetAssetManager().GetAssetRegistry().NewFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
+		Application::Get().GetAssetManager().GetAssetRegistry().OverwriteFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
 	}
 
 	void LevelManager::SaveCopyOfCurrentLevel()
@@ -223,7 +223,7 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		AssetFileMetadata meta;
-		Application::Get().GetAssetManager().GetAssetRegistry().OverwriteFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
+		Application::Get().GetAssetManager().GetAssetRegistry().NewFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
 	}
 
 	void LevelManager::SetActiveLevel(ScopePtr<Level> level)

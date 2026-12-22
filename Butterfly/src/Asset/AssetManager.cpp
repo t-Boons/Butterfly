@@ -5,6 +5,7 @@
 #include "Asset/Importer/GLTFImporter.hpp"
 #include "Asset/Importer/OBJImporter.hpp"
 #include "Asset/Importer/ImageImporter.hpp"
+#include "Asset/Importer/LevelImporter.hpp"
 
 namespace Butterfly
 {
@@ -16,6 +17,7 @@ namespace Butterfly
 		s_importers.push_back(MakeScope<GLTFImporter>());
 		s_importers.push_back(MakeScope<OBJImporter>());
 		s_importers.push_back(MakeScope<ImageImporter>());
+		s_importers.push_back(MakeScope<LevelImporter>());
 
 		m_assetRegistry = MakeScope<AssetRegistry>(*this);
     }

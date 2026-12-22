@@ -1,4 +1,5 @@
 #pragma once
+#include "Asset/Asset.hpp"
 #include "Core/Common.hpp"
 #include "Level/Registry/PendingDestroyComponent.hpp"
 
@@ -9,6 +10,8 @@ namespace Butterfly
 	class Level : public NonCopyableNonMoveable
 	{
 	public:
+		static AssetType GetType() { return { "Level" }; }
+
 		static std::string Serialize(const Level& level);
 		static ScopePtr<Level> Deserialize(const std::string& name, const std::string& text);
 		static ScopePtr<Level> DeserializeFromFilePath(const std::filesystem::path& filePath);

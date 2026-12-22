@@ -38,6 +38,7 @@ add_library(Butterfly STATIC
     src/Asset/Importer/ImageImporter.cpp
     src/Asset/Importer/OBJImporter.cpp
     src/Asset/Importer/GLTFImporter.cpp
+    src/Asset/Importer/LevelImporter.cpp
     src/Asset/Importer/MikkTSpaceWrapper.cpp
     
     src/Serialization/ENTT/ComponentRegistry.cpp
