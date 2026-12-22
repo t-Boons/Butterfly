@@ -51,6 +51,10 @@ namespace Butterfly
 
 		if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_Y))
 		{
+			Application::Get().GetLevel().SaveCopyOfCurrentLevel();
+		}
+				if (Application::Get().GetWindow().GetInput().IsKeyDown(BFB_U))
+		{
 			Application::Get().GetLevel().SaveCurrentLevel();
 		}
 	}

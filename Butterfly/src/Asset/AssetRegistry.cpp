@@ -19,22 +19,47 @@ namespace Butterfly
 
 	void AssetRegistry::Register(const AssetFileMetadata& meta)
 	{
-		BF_CORE_LOG_TRACE("Registering asset file: %ls", meta.Path.filename().c_str());
-		m_registeredFiles[meta.SourceFileID] = meta;
-		for (auto& asset : meta.Assets)
+		auto [it, inserted] = m_registeredFiles.insert_or_assign(meta.SourceFileID, meta);
+
+		BF_CORE_LOG_TRACE("%s asset file entry: %s", inserted ? "Registering new" : "Overwriting existing", meta.Path.filename().string().c_str());
+
+		m_registeredFilePaths[meta.Path.string()] = meta.SourceFileID;
+
+		for (const auto& [assetID, asset] : meta.Assets)
 		{
-			m_registeredAssets[asset.first] = asset.second;
+			m_registeredAssets[assetID] = asset;
 		}
 	}
 
 	void AssetRegistry::UnRegister(const AssetFileMetadata& meta)
 	{
-		BF_CORE_LOG_TRACE("Unregistering asset file: %ls", meta.Path.filename().c_str());
+		BF_CORE_LOG_TRACE("Unregistering asset file: %s", meta.Path.filename().string().c_str());
 		for (auto& asset : meta.Assets)
 		{
 			m_registeredAssets.erase(asset.first);
 		}
 		m_registeredFiles.erase(meta.SourceFileID);
+		m_registeredFilePaths.erase(meta.Path.string());
+	}
+
+	bool AssetRegistry::GetMetaFromFilePath(const std::filesystem::path& filePath, AssetFileMetadata& meta) const
+	{
+		auto it = m_registeredFilePaths.find(filePath.string());
+		if (it != m_registeredFilePaths.end())
+		{
+			auto fileIt = m_registeredFiles.find(it->second);
+			if (fileIt != m_registeredFiles.end())
+			{
+				meta = fileIt->second;
+			}
+
+			return true;
+		}
+		else
+		{
+			BF_CORE_LOG_ERROR("No metadata found for file path: %s", filePath.string().c_str());
+			return false;
+		}
 	}
 
 	void AssetRegistry::RenameFileAndMeta(const UUID& id, const std::filesystem::path& newPath)
@@ -63,6 +88,36 @@ namespace Butterfly
 			return;
 		}
 		it->second.Path = newFilePath;
+		m_registeredFilePaths.erase(it->second.Path.string());
+		m_registeredFilePaths[newFilePath.string()] = id;
+	}
+
+	bool AssetRegistry::OverwriteFile(const std::string& name, const std::string& extention, const std::string& contents, AssetFileMetadata& meta)
+	{
+		const std::string fileName = name + extention;
+
+		if(!FileSystem::Exists(m_assetPath / fileName))
+		{
+			BF_CORE_LOG_ERROR("Unable to overwrite file, file does not exist: %s", fileName.c_str());
+			return false;
+		}
+
+		AssetFileMetadata oldMeta;
+		if(!GetMetaFromFilePath(m_assetPath / fileName, oldMeta))
+		{
+			BF_CORE_LOG_ERROR("Unable to get metadata for file to overwrite: %s", fileName.c_str());
+			return false;
+		}
+
+		if (FileSystem::WriteText(oldMeta.Path, contents))
+		{
+			BF_CORE_LOG_TRACE("Overwriting asset file: %s", oldMeta.Path.filename().string().c_str());
+		}
+		else
+		{
+			BF_CORE_LOG_ERROR("Unable to overwrite file in assets directory: %s", fileName.c_str());
+			return false;
+		}
 	}
 
 
@@ -119,7 +174,6 @@ namespace Butterfly
 		}
 
 		UnRegister(it->second);
-
 
 		return true;
 	}

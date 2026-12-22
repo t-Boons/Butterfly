@@ -12,6 +12,7 @@ namespace Butterfly
 
 		void Tick();
 		double GetElapsed() const { return m_elapsedTime; }
+		float GetElapsedFloat() const { return static_cast<float>(m_elapsedTime); }
 		float GetDeltaTime() const { return m_deltaTime; }
 
 	private:

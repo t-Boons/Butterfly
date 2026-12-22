@@ -38,6 +38,20 @@ namespace Butterfly
 		m_scene.reset();
 	}
 
+	Entity Level::FindEntityByName(const std::string& name)
+	{
+		auto view = m_registry.view<NameComponent>();
+		for (auto entity : view)
+		{
+			const auto& nameComponent = view.get<NameComponent>(entity);
+			if (nameComponent.Name == name)
+			{
+				return Entity(entity);
+			}
+		}
+		return Entity(entt::null);
+	}
+
 	entt::entity Level::CreateEntity(const std::string &name)
 	{
 		BF_PROFILE_EVENT()
@@ -103,7 +117,6 @@ namespace Butterfly
 			entitiesNode.push_back(entityNode);
 		}
 
-		root["LevelName"] = level.m_name;
 		root["Level"] = entitiesNode;
 
 		YAML::Emitter out;
@@ -115,19 +128,19 @@ namespace Butterfly
 	{
 		BF_PROFILE_EVENT()
 
-		return Deserialize(FileSystem::ReadText(filePath));
+		return Deserialize(filePath.stem().string(), FileSystem::ReadText(filePath));
 	}
 
-	ScopePtr<Level> Level::Deserialize(const std::string& text)
+	ScopePtr<Level> Level::Deserialize(const std::string& name, const std::string& text)
 	{
 		BF_PROFILE_EVENT()
 
 		ScopePtr<Level> out = MakeScope<Level>();
 		YAML::Node node = YAML::Load(text);
 		YAML::Node level = node["Level"];
-		out->m_name = node["LevelName"].as<std::string>();
 		out->m_registry.clear();
 		
+		out->m_name = name;
 		BF_CORE_LOG_INFO("Deserializing Level: %s", out->m_name.c_str());
 
 		for (const auto& entityNode : level)
@@ -203,6 +216,14 @@ namespace Butterfly
 
 		AssetFileMetadata meta;
 		Application::Get().GetAssetManager().GetAssetRegistry().NewFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
+	}
+
+	void LevelManager::SaveCopyOfCurrentLevel()
+	{
+		BF_PROFILE_EVENT()
+
+		AssetFileMetadata meta;
+		Application::Get().GetAssetManager().GetAssetRegistry().OverwriteFile(m_activeLevel->GetName(), ".bflevel", Level::Serialize(*m_activeLevel), meta);
 	}
 
 	void LevelManager::SetActiveLevel(ScopePtr<Level> level)

@@ -10,7 +10,7 @@ namespace Butterfly
 	{
 	public:
 		static std::string Serialize(const Level& level);
-		static ScopePtr<Level> Deserialize(const std::string& text);
+		static ScopePtr<Level> Deserialize(const std::string& name, const std::string& text);
 		static ScopePtr<Level> DeserializeFromFilePath(const std::filesystem::path& filePath);
 
 		Level();
@@ -60,6 +60,8 @@ namespace Butterfly
 			return &m_registry.get<T>(entity);
 		}
 
+		Entity FindEntityByName(const std::string& name);
+
 		template<typename T>
 		void RemoveComponent(entt::entity entity)
 		{
@@ -77,6 +79,7 @@ namespace Butterfly
 		}
 
 		const entt::registry& GetRegistry() const { return m_registry; }
+		entt::registry& GetRegistry() { return m_registry; }
 		const std::string& GetName() const { return m_name; }
 
 		std::string m_name;
@@ -94,6 +97,7 @@ namespace Butterfly
 		void Tick();
 
 		void SaveCurrentLevel();
+		void SaveCopyOfCurrentLevel();
 		void SetActiveLevel(ScopePtr<Level> level);
 		const Level& GetActiveLevel() const { return *m_activeLevel; }
 		Level& GetActiveLevel() { return *m_activeLevel; }

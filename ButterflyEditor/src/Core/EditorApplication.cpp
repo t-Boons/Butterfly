@@ -19,6 +19,24 @@ namespace Butterfly
 		BF_PROFILE_EVENT()
 
 		m_editorViewport->Tick();
+
+
+		Entity spline;	
+		Entity camera;
+		camera = Application::Get().GetLevel().GetActiveLevel().FindEntityByName("Camera");
+		spline = Application::Get().GetLevel().GetActiveLevel().FindEntityByName("Spline");
+
+		SplineComponent* splineComponent = spline ? spline.TryGetComponent<SplineComponent>() : nullptr;
+		TransformComponent* cameraTransform = camera ? camera.TryGetComponent<TransformComponent>() : nullptr;
+
+		static float t = 0;	
+		if(splineComponent && cameraTransform)
+		{
+			t += Application::Get().GetTime().GetDeltaTime() * 0.025f;
+			t = fmod(t, 1.0f);
+			const glm::vec3 position = splineComponent->GetWorldPositionAlongSpline(t);
+			cameraTransform->SetPosition(position);
+		}
 	}
 
 	void EditorApplication::OnShutdown()
