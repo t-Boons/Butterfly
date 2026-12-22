@@ -151,7 +151,7 @@ void AssetLibrary::DrawFileCell(const LibraryIcon& icon, const std::string& name
 	{
 		m_renameID = UUID();
 
-		if (ext == ".bflevel")
+		if (ext == BF_BFLEVEL_FILE_EXTENTION)
 		{
 			EditorApplication::Get().GetEditorViewport().QueueLevelLoad(meta.Path);
 		}
@@ -288,7 +288,7 @@ void AssetLibrary::DrawFileCell(const LibraryIcon& icon, const std::string& name
 
 				LibraryIcon icon;
 				icon.IconCode = FontAwesome::File;
-				if (ext == ".bflevel")
+				if (ext == BF_BFLEVEL_FILE_EXTENTION)
 					icon.IconCode = FontAwesome::CubeStack;
 				else if (ext == ".obj" || ext == ".gltf" || ext == ".glb")
 					icon.IconCode = FontAwesome::Cube;

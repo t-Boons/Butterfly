@@ -11,7 +11,7 @@ namespace Butterfly
 	{
 		std::string extension = fileExtention;
 		std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
-		return extension == ".bfscene";
+		return extension == BF_BFLEVEL_FILE_EXTENTION;
 	}
 
 	bool LevelImporter::CanImportType(const AssetType& type) const

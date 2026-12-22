@@ -63,6 +63,8 @@
 #define MAX_LIGHTS 8
 #define MAX_SHADOW_MAPS MAX_LIGHTS
 
+#define BF_BFLEVEL_FILE_EXTENTION ".bflevel"
+
 namespace Butterfly
 {
     template <typename T>
