@@ -31,6 +31,7 @@ namespace Butterfly
         struct Frame
         {
             ScopePtr<TypedConstantBuffer<GPUStructs::ViewData>> ViewDataBuffer;
+            ScopePtr<TypedStructuredBuffer<GPUStructs::ReflectionProbeModelIndices>> ReflectionProbeModelIndicesBuffer;
         };
 
         const TypedConstantBuffer<GPUStructs::ViewData>& GetViewDataBuffer() const { return *Frames.Get(FrameIndex).ViewDataBuffer; }

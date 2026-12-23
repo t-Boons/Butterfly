@@ -110,29 +110,27 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
 
     Surface surface = GetSurface(material, pixelInput.fragPos, pixelInput.position.w, pixelInput.normal, pixelInput.tangent, pixelInput.texCoord, viewData.Camera.Position);
 
-    bool shouldSampleReflectionProbe = false;
+    ReflectionProbeModelIndices reflectionProbeModelIndices = viewData.GetReflectionProbeModelIndices(resources.modelIndex);
 
-    if(sceneData.GetNumReflectionProbes() > 0)
-        shouldSampleReflectionProbe = true;
-    else
-        shouldSampleReflectionProbe = false;
-
-    if(shouldSampleReflectionProbe)
-    {
-        ReflectionProbe probe = sceneData.GetReflectionProbe(0);
-        if(!IsPointInsideAabb(pixelInput.fragPos, probe.WorldMin, probe.WorldMax))
-            shouldSampleReflectionProbe = false;
-    }
-
-
+    float remainingWeight;
     float3 lighting;
-    if(!shouldSampleReflectionProbe)
+    EvaluateReflectionProbeLightAndWeightFromIndices(surface, 
+                        reflectionProbeModelIndices, 
+                                          sceneData.GetReflectionProbeBuffer(), 
+                                            resources.GetBrdfLUTTexture(), 
+                                     resources.GetLinearClampSmp(),
+                                    remainingWeight, 
+                                           lighting);
+
+    // If the sum of probe weights is less than 1, use the remaining weight for sky or ambient lighting.
+    if(remainingWeight > 0.0)
     {
+
         if(resources.irradianceTextureIndex >= 0)
         {
             float3 reflectedDirection = reflect(-surface.ViewDir, surface.Normal);
 
-            lighting = EvaluateIBL(surface,
+            lighting += remainingWeight * EvaluateIBL(surface,
                                 reflectedDirection,
                                 resources.GetIrradianceTexture(),
                                 resources.GetPrefilterTexture(),
@@ -141,13 +139,8 @@ float4 PSMain(V2P pixelInput) : SV_TARGET0
         }
         else
         {
-            lighting = EvaluateAmbientLight(surface, float3(0.05, 0.05, 0.07));
+            lighting += remainingWeight * EvaluateAmbientLight(surface, float3(0.05, 0.05, 0.07));
         }
-    }
-    else
-    {
-        ReflectionProbe probe = sceneData.GetReflectionProbe(0);
-        lighting = EvaluateReflectionProbe(surface, probe, resources.GetBrdfLUTTexture(), resources.GetLinearClampSmp());
     }
     
 

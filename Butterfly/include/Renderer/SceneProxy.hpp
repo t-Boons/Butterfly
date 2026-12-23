@@ -10,6 +10,7 @@ namespace Butterfly
 		MeshAsset* Mesh;
 		glm::mat4 ModelMatrix;
 		entt::entity Entity;
+		AABB WorldBounds;
 	};
 
     struct EnviromentProxy
@@ -45,6 +46,7 @@ namespace Butterfly
 		MeshAsset::SubMesh SubMesh;
 		entt::entity Entity;
 		int ModelDataArrayIndex;
+		AABB WorldBounds;
 	};
 
 	struct ReflectionProbeProxy

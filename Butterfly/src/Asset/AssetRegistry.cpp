@@ -112,6 +112,7 @@ namespace Butterfly
 		if (FileSystem::WriteText(oldMeta.Path, contents))
 		{
 			BF_CORE_LOG_TRACE("Overwriting asset file: %s", oldMeta.Path.filename().string().c_str());
+			return true;
 		}
 		else
 		{

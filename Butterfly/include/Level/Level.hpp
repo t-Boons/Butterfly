@@ -13,8 +13,8 @@ namespace Butterfly
 		static AssetType GetType() { return { "Level" }; }
 
 		static std::string Serialize(const Level& level);
-		static ScopePtr<Level> Deserialize(const std::string& name, const std::string& text);
-		static ScopePtr<Level> DeserializeFromFilePath(const std::filesystem::path& filePath);
+		static RefPtr<Level> Deserialize(const std::string& name, const std::string& text);
+		static RefPtr<Level> DeserializeFromFilePath(const std::filesystem::path& filePath);
 
 		Level();
 		~Level();
@@ -101,7 +101,7 @@ namespace Butterfly
 
 		void SaveCurrentLevel();
 		void SaveCopyOfCurrentLevel();
-		void SetActiveLevel(ScopePtr<Level> level);
+		void SetActiveLevel(RefPtr<Level> level);
 		const Level& GetActiveLevel() const { return *m_activeLevel; }
 		Level& GetActiveLevel() { return *m_activeLevel; }
 
@@ -114,7 +114,7 @@ namespace Butterfly
 	private:
 		void DestroyChildren(entt::entity entity);
 
-		ScopePtr<Level> m_activeLevel;
-		ScopePtr<Level> m_queuedLevel;
+		RefPtr<Level> m_activeLevel;
+		RefPtr<Level> m_queuedLevel;
 	};
 }

@@ -3,6 +3,13 @@
 #include "Surface.hlsli"
 #include "Ibl.hlsli"
 
+#define NUM_PROBES_PER_MODEL 2
+
+struct ReflectionProbeModelIndices
+{
+    int ReflectionProbeIndices[NUM_PROBES_PER_MODEL];
+};
+
 struct ReflectionProbe
 {
     float4x4 ViewProjection[6];
@@ -48,6 +55,12 @@ float3 BoxProjectReflection(float3 reflectionDir, float3 worldPosition, float3 c
     return (worldPosition - capturePosition) + reflectionDir * tExit;
 }
 
+float BoxWeight(float3 p, float3 boxMin, float3 boxMax, float blendDist)
+{
+    float3 d = min(p - boxMin, boxMax - p);
+    float  m = min(d.x, min(d.y, d.z));
+    return saturate(m / blendDist);
+}
 
 float3 EvaluateReflectionProbe(Surface surface, ReflectionProbe probe, Texture2D<float2> brdfLUT, SamplerState linearClampSmp)
 {
@@ -55,4 +68,37 @@ float3 EvaluateReflectionProbe(Surface surface, ReflectionProbe probe, Texture2D
     float3 boxProjectedDir = BoxProjectReflection(reflectionDir, surface.WorldPos, probe.Position, probe.WorldMin, probe.WorldMax);
 
     return EvaluateIBL(surface, boxProjectedDir, probe.GetIrradianceTexture(), probe.GetPrefilterTexture(), brdfLUT, linearClampSmp);
+}
+
+
+void EvaluateReflectionProbeLightAndWeightFromIndices(Surface surface, ReflectionProbeModelIndices reflectionProbeModelIndices, StructuredBuffer<ReflectionProbe> allProbes, Texture2D<float2> brdfLUT, SamplerState linearClampSmp,
+ out float remainingWeight, out float3 lighting)
+{
+    float3 probeLighting[NUM_PROBES_PER_MODEL] = { float3(0,0,0), float3(0,0,0) };
+    float probeWeights[NUM_PROBES_PER_MODEL] = {0.0, 0.0};
+
+    for(int i = 0; i < NUM_PROBES_PER_MODEL; ++i)
+    {
+        // If a valid probe is found.
+        if(reflectionProbeModelIndices.ReflectionProbeIndices[i] >= 0)
+        {
+            // If the computed weight is higher than 0 so it is inside the reflection probe's influence volume.
+            ReflectionProbe probe = allProbes[reflectionProbeModelIndices.ReflectionProbeIndices[i]];
+            float weight = BoxWeight(surface.WorldPos, probe.WorldMin, probe.WorldMax, 0.1);
+            if(weight > 0.0)
+            {
+                // Set the calculated probe light.
+                probeWeights[i] = weight;
+                probeLighting[i] = EvaluateReflectionProbe(surface, probe, brdfLUT, linearClampSmp);
+            }
+        }
+    }
+
+    // Sum up the probe weights and normalize if necessary, remainder should be used for sky or ambient lighting.
+    float probeWeightedSum = probeWeights[0] + probeWeights[1];
+    if (probeWeightedSum > 1.0) { probeWeights[0] /= probeWeightedSum; probeWeights[1] /= probeWeightedSum; probeWeightedSum = 1.0; }
+
+    float3 probeLightingSum = probeWeights[0] * probeLighting[0] + probeWeights[1] * probeLighting[1];
+    lighting = probeLightingSum;
+    remainingWeight = 1.0 - probeWeightedSum;
 }

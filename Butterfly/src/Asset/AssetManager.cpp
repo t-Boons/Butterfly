@@ -120,7 +120,7 @@ namespace Butterfly
 		return nullptr;
 	}
 
-	bool AssetManager::AssetEntryExists(const UUID& id) const
+	bool AssetManager::AssetExists(const UUID& id) const
 	{
 		return m_entries.find(id) != m_entries.end();
 	}

@@ -11,6 +11,10 @@ namespace Butterfly
         for (uint32_t i = 0; i < NUM_RENDER_BUFFERS; ++i)
         {
             Frames.Get(i).ViewDataBuffer = MakeScope<TypedConstantBuffer<GPUStructs::ViewData>>();
+            TypedStructuredBufferDesc desc;
+            desc.HeapType = HeapType::Upload;
+            desc.NumElements = 1024;
+            Frames.Get(i).ReflectionProbeModelIndicesBuffer = MakeScope<TypedStructuredBuffer<GPUStructs::ReflectionProbeModelIndices>>(desc);
         }
     }
 
@@ -96,6 +100,29 @@ namespace Butterfly
 
         sceneData.RenderObjectCuller.SetCullingFrustum(cameraData.ViewProjection);
         sceneData.RenderObjectCuller.FetchCulledRenderProxies(data.CulledRenderProxies);
+
+        auto& reflectionProbeModelIndicesBuffer = *data.Frames.Get(frameIndex).ReflectionProbeModelIndicesBuffer;
+        const uint32_t numModels = sceneData.RenderObjectCuller.GetModelDataBufferNum(frameIndex);
+        const uint32_t numProbes = sceneData.GetReflectionProbeBuffer().GetNumWritten();
+        reflectionProbeModelIndicesBuffer.Clear();
+        reflectionProbeModelIndicesBuffer.Data.assign(numModels, {{-1, -1}});
+
+        for (const RenderProxy& proxy : data.CulledRenderProxies.Data)
+        {
+            auto& indices = reflectionProbeModelIndicesBuffer.Data[proxy.ModelDataArrayIndex].ReflectionProbeIndices;
+            size_t slot = 0;
+            for (uint32_t probeIndex = 0; probeIndex < numProbes && slot < indices.size(); ++probeIndex)
+            {
+                if (proxy.WorldBounds.IntersectAABB(sceneData.ReflectionProbes[probeIndex].WorldBounds))
+                {
+                    indices[slot++] = static_cast<int>(probeIndex);
+                }
+            }
+        }
+
+        reflectionProbeModelIndicesBuffer.Write();
+        viewDataBuffer.NumReflectionProbeModelIndices = static_cast<int>(reflectionProbeModelIndicesBuffer.GetNumWritten());
+        viewDataBuffer.ReflectionProbeModelIndicesBuffer = reflectionProbeModelIndicesBuffer.GetSRV().GetViewIndex();
 
         viewDataBuffer.NumShadowMaps = static_cast<int>(shadowBuffer.GetNumWritten());
         viewDataBuffer.ShadowMapBuffer = shadowBuffer.GetSRV().GetViewIndex();

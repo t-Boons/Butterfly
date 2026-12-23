@@ -59,6 +59,12 @@ struct SceneData
         StructuredBuffer<ReflectionProbe> reflectionProbeBuffer = ResourceDescriptorHeap[ReflectionProbeBuffer];
         return reflectionProbeBuffer[index];
     }
+
+    StructuredBuffer<ReflectionProbe> GetReflectionProbeBuffer()
+    {
+        StructuredBuffer<ReflectionProbe> reflectionProbeBuffer = ResourceDescriptorHeap[ReflectionProbeBuffer];
+        return reflectionProbeBuffer;
+    }
 };
 
 SceneData GetSceneData(uint sceneDataIndex)

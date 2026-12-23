@@ -124,18 +124,18 @@ namespace Butterfly
 		return out.c_str();
 	}
 
-	ScopePtr<Level> Level::DeserializeFromFilePath(const std::filesystem::path& filePath)
+	RefPtr<Level> Level::DeserializeFromFilePath(const std::filesystem::path& filePath)
 	{
 		BF_PROFILE_EVENT()
 
 		return Deserialize(filePath.stem().string(), FileSystem::ReadText(filePath));
 	}
 
-	ScopePtr<Level> Level::Deserialize(const std::string& name, const std::string& text)
+	RefPtr<Level> Level::Deserialize(const std::string& name, const std::string& text)
 	{
 		BF_PROFILE_EVENT()
 
-		ScopePtr<Level> out = MakeScope<Level>();
+		RefPtr<Level> out = MakeRef<Level>();
 		YAML::Node node = YAML::Load(text);
 		YAML::Node level = node["Level"];
 		out->m_registry.clear();
@@ -226,11 +226,11 @@ namespace Butterfly
 		Application::Get().GetAssetManager().GetAssetRegistry().NewFile(m_activeLevel->GetName(), BF_BFLEVEL_FILE_EXTENTION, Level::Serialize(*m_activeLevel), meta);
 	}
 
-	void LevelManager::SetActiveLevel(ScopePtr<Level> level)
+	void LevelManager::SetActiveLevel(RefPtr<Level> level)
 	{
 		BF_PROFILE_EVENT()
 
-		m_queuedLevel = std::move(level);
+		m_queuedLevel = level;
 	}
 
 	void LevelManager::Tick()
@@ -245,6 +245,7 @@ namespace Butterfly
 			}
 
 			m_activeLevel = std::move(m_queuedLevel);
+			m_queuedLevel = nullptr;
 
 			Application::Get().GetRenderer().GetForwardRenderer().RegisterScene(m_activeLevel->m_scene.get());
 			Application::Get().GetWindow().SetWindowTitle("Butterfly Editor - " + m_activeLevel->GetName());

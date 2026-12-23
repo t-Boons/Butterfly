@@ -45,7 +45,7 @@ namespace Butterfly
 
 		void RemoveAssetEntry(const UUID& id);
 
-		bool AssetEntryExists(const UUID& id) const;
+		bool AssetExists(const UUID& id) const;
 
         template<typename T>
         IAssetImporter* GetImporter(const std::filesystem::path& filePath) const;

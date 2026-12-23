@@ -38,6 +38,9 @@ namespace Butterfly
 			int ShadowMapBuffer;
 			int NumShadowMaps;
 
+			int ReflectionProbeModelIndicesBuffer;
+			int NumReflectionProbeModelIndices;
+
 			CameraData Camera;
 		};
 		// HLSL starts the nested struct on a new constant-buffer register.
@@ -91,6 +94,11 @@ namespace Butterfly
 			int ColorTextureIndex;
 			int IrradianceTextureIndex;
 			int PrefilterTextureIndex;
+		};
+
+		struct ReflectionProbeModelIndices
+		{
+			std::array<int, 2> ReflectionProbeIndices;
 		};
 	}
 }

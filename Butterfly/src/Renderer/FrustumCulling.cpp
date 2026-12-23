@@ -57,8 +57,10 @@ namespace Butterfly
             renderProxy.MeshAsset = meshProxy.Mesh;
             renderProxy.SubMesh = subm;
             renderProxy.ModelDataArrayIndex = modelBufferIndex;
+            renderProxy.WorldBounds = meshProxy.WorldBounds;
 
-            AABB objectBounds = subm.SubBounds.Transform(meshProxy.ModelMatrix);
+            const AABB objectBounds = subm.SubBounds.Transform(meshProxy.ModelMatrix);
+            
             m_renderProxiesAndBounds.push_back({std::move(renderProxy), std::move(objectBounds)});
         }
 

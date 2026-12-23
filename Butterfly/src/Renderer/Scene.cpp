@@ -72,7 +72,7 @@ namespace Butterfly
             object.Mesh = mesh;
             object.Entity = entity;
             object.ModelMatrix = transform.GetWorldMatrix();
-
+            object.WorldBounds = mesh->GetBounds().Transform(object.ModelMatrix);
             builder.AddObject(object);
         }
 
@@ -279,10 +279,11 @@ namespace Butterfly
         SceneDataBuffer->Data.MaterialBuffer = sceneData.Frames.Get(frameIndex).Materials->GetMaterialBuffer().GetSRV().GetViewIndex();
         SceneDataBuffer->Data.NumMaterials = static_cast<int>(sceneData.Frames.Get(frameIndex).Materials->GetNumMaterials());
 
-        SceneDataBuffer->Data.ReflectionProbeBuffer = sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->GetSRV().GetViewIndex();
-        SceneDataBuffer->Data.NumReflectionProbes = static_cast<int>(sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Data.size());
+        auto& reflectionProbeBuffer = *sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer;
+        reflectionProbeBuffer.Write();
+        SceneDataBuffer->Data.ReflectionProbeBuffer = reflectionProbeBuffer.GetSRV().GetViewIndex();
+        SceneDataBuffer->Data.NumReflectionProbes = static_cast<int>(reflectionProbeBuffer.GetNumWritten());
 
-        sceneData.Frames.Get(frameIndex).ReflectionProbeBuffer->Write();
         sceneData.Frames.Get(frameIndex).DebugLineBuffer->Write();
         sceneData.Frames.Get(frameIndex).SceneDataBuffer->Write();
     }
